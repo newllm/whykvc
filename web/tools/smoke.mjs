@@ -627,6 +627,182 @@ async function runRoute(cdp, route, viewport) {
   return evaluate(cdp, expression, ROUTE_TIMEOUT_MS + 4000);
 }
 
+async function checkCodeReader(cdp, viewport, collector) {
+  collector.reset();
+  const problems = [];
+  let state = null;
+  try {
+    state = await evaluate(
+      cdp,
+      `(async () => {
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const waitFor = async (fn, timeout = 7000) => {
+          const deadline = performance.now() + timeout;
+          while (!fn()) {
+            if (performance.now() > deadline) return false;
+            await sleep(30);
+          }
+          await sleep(150);
+          return true;
+        };
+        const probe = async (hash, view, selector) => {
+          location.hash = hash;
+          const ready = await waitFor(() =>
+            document.body.dataset.view === view &&
+            !!document.querySelector("#view-" + view + ".stage-explore") &&
+            !!document.querySelector(selector)
+          );
+          if (!ready) return { ok: false, reason: "did not reach " + hash };
+          const btn = document.querySelector(selector);
+          btn.click();
+          await sleep(150);
+          const modal = document.getElementById("code-reader");
+          if (!modal || modal.hidden) return { ok: false, reason: "reader did not open for " + hash };
+          const info = {
+            lines: modal.querySelectorAll(".ln").length,
+            title: document.getElementById("code-reader-title").textContent,
+            focusInside: modal.contains(document.activeElement),
+            modeVisible: !document.getElementById("code-reader-mode").hidden,
+            highlighted: modal.querySelectorAll(".ln.hl").length,
+          };
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          await sleep(100);
+          return { ok: true, info, closed: modal.hidden, focusBack: document.activeElement === btn };
+        };
+        const probeDoc = async () => {
+          location.hash = "#kv/3";
+          const ready = await waitFor(() =>
+            document.body.dataset.view === "kv" &&
+            !!document.querySelector('#view-kv .kv-sec[data-kv-sec="2"] .doc-foot-link')
+          );
+          if (!ready) return { ok: false, reason: "did not reach the doc link at #kv/3" };
+          const link = document.querySelector('#view-kv .kv-sec[data-kv-sec="2"] .doc-foot-link');
+          link.click();
+          await sleep(180);
+          const modal = document.getElementById("code-reader");
+          const docBody = document.getElementById("code-reader-doc");
+          const nav = document.getElementById("code-reader-nav");
+          if (!modal || modal.hidden || docBody.hidden) {
+            return { ok: false, reason: "markdown reader did not open" };
+          }
+          const info = {
+            headings: docBody.querySelectorAll("h1,h2,h3,h4").length,
+            target: docBody.querySelector(".md-target") ? docBody.querySelector(".md-target").id : "",
+            navOptions: nav.options.length,
+            navVisible: !nav.hidden,
+            meta: document.getElementById("code-reader-meta").textContent,
+            codeHidden: document.getElementById("code-reader-code").hidden,
+          };
+          if (nav.options.length > 2) {
+            nav.value = nav.options[2].value;
+            nav.dispatchEvent(new Event("change", { bubbles: true }));
+            await sleep(100);
+            const target = docBody.querySelector(".md-target");
+            info.jump = !!target && target.id === nav.value;
+          }
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          await sleep(100);
+          return { ok: true, info, closed: modal.hidden, focusBack: document.activeElement === link };
+        };
+
+        const doc = await probe("#gpu/6", "gpu", "#view-gpu .train-code-head .code-file-btn");
+        const kv = await probe("#kv/3", "kv", "#view-kv .kv-sec-code .code-file-btn");
+        const docReader = await probeDoc();
+        // train 章的滑杆/下拉会整块重渲染 body：MutationObserver 必须把两个
+        // 代码文件名按钮补回来，补回后仍能打开阅读框。
+        location.hash = "#train/5";
+        const trainReady = await waitFor(() =>
+          document.body.dataset.view === "train" &&
+          !!document.querySelector("#view-train.stage-explore .train-code-head .code-file-btn")
+        );
+        const train = { ready: trainReady, rerendered: false, before: 0, after: 0, open: false, title: "" };
+        if (trainReady) {
+          train.before = document.querySelectorAll("#view-train .train-code-head .code-file-btn").length;
+          const field = document.querySelector('#view-train [data-field="preset"]');
+          if (field && field.options.length > 1) {
+            field.value = field.options[1].value;
+            field.dispatchEvent(new Event("change", { bubbles: true }));
+            train.rerendered = true;
+            await waitFor(
+              () => document.querySelectorAll("#view-train .train-code-head .code-file-btn").length === train.before,
+              3000
+            );
+            train.after = document.querySelectorAll("#view-train .train-code-head .code-file-btn").length;
+          }
+          const btn = document.querySelector("#view-train .train-code-head .code-file-btn");
+          if (btn) {
+            btn.click();
+            await sleep(150);
+            const modal = document.getElementById("code-reader");
+            train.open = !modal.hidden;
+            train.title = document.getElementById("code-reader-title").textContent;
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            await sleep(80);
+          }
+        }
+        return { doc, kv, docReader, train };
+      })()`,
+      20000
+    );
+  } catch (error) {
+    problems.push(`code reader interaction failed: ${error.message}`);
+  }
+
+  const errors = collector.errors;
+  if (state) {
+    const doc = state.doc || {};
+    const kv = state.kv || {};
+    if (!doc.ok) problems.push(`doc chapter: ${doc.reason || "probe failed"}`);
+    else {
+      if (!doc.closed) problems.push("doc chapter: Esc did not close the reader");
+      if (!doc.focusBack) problems.push("doc chapter: focus did not return to the file button");
+      if (!doc.info.focusInside) problems.push("doc chapter: focus did not move into the reader");
+      if (doc.info.lines < 50) problems.push(`doc chapter: only ${doc.info.lines} code line(s) rendered`);
+      if (!/gpu_sim\.py$/.test(doc.info.title)) problems.push(`doc chapter: unexpected title "${doc.info.title}"`);
+      if (doc.info.modeVisible) problems.push("doc chapter: 只看本节 should be hidden without code ranges");
+    }
+    if (!kv.ok) problems.push(`kv chapter: ${kv.reason || "probe failed"}`);
+    else {
+      if (!kv.closed) problems.push("kv chapter: Esc did not close the reader");
+      if (!kv.focusBack) problems.push("kv chapter: focus did not return to the file button");
+      if (!kv.info.focusInside) problems.push("kv chapter: focus did not move into the reader");
+      if (kv.info.lines < 100) problems.push(`kv chapter: only ${kv.info.lines} code line(s) rendered`);
+      if (!/kv_cache\.py$/.test(kv.info.title)) problems.push(`kv chapter: unexpected title "${kv.info.title}"`);
+      if (!kv.info.highlighted) problems.push("kv chapter: no code range highlighted");
+      if (!kv.info.modeVisible) problems.push("kv chapter: 只看本节 should be available with code ranges");
+    }
+    const docReader = state.docReader || {};
+    if (!docReader.ok) problems.push(`markdown reader: ${docReader.reason || "probe failed"}`);
+    else {
+      if (!docReader.closed) problems.push("markdown reader: Esc did not close the reader");
+      if (!docReader.focusBack) problems.push("markdown reader: focus did not return to the 讲解 link");
+      if (!docReader.info.codeHidden) problems.push("markdown reader: 代码正文 should be hidden");
+      if (docReader.info.headings < 10) problems.push(`markdown reader: only ${docReader.info.headings} heading(s) rendered`);
+      if (!docReader.info.target) problems.push("markdown reader: current section was not highlighted");
+      if (!docReader.info.navVisible || docReader.info.navOptions < 10) {
+        problems.push(`markdown reader: section select has ${docReader.info.navOptions} option(s)`);
+      }
+      if (!docReader.info.jump) problems.push("markdown reader: section select did not jump inside the dialog");
+      if (!/^全文 \d+ 节$/.test(docReader.info.meta)) {
+        problems.push(`markdown reader: meta should only be "全文 N 节", got "${docReader.info.meta}"`);
+      }
+    }
+    const train = state.train || {};
+    if (!train.ready) problems.push("train chapter: did not reach the code section in explore stage");
+    else {
+      if (train.before < 2) problems.push(`train chapter: expected 2 code file buttons, got ${train.before}`);
+      if (train.rerendered && train.after !== train.before) {
+        problems.push(`train chapter: code file buttons disappeared after re-render (${train.before} → ${train.after})`);
+      }
+      if (!train.open) problems.push("train chapter: file button did not open the reader after re-render");
+      if (!/train_tiny\.py$/.test(train.title)) problems.push(`train chapter: unexpected title "${train.title}"`);
+    }
+  }
+  if (errors.length) problems.push(`${errors.length} console error(s)`);
+
+  return { ok: problems.length === 0, problems, errors, state };
+}
+
 async function runViewport(cdp, viewport, collector) {
   const results = [];
   const failures = [];
@@ -709,6 +885,21 @@ async function runViewport(cdp, viewport, collector) {
       log(
         `[${viewport.name}] ${route.padEnd(14)} view=${String(state.view).padEnd(11)} ` +
           `active=${state.activeCount} errors=0 overflow=${overflowPx}px`,
+      );
+    }
+  }
+
+  if (!cdp.closed) {
+    const reader = await checkCodeReader(cdp, viewport, collector);
+    if (!reader.ok) {
+      failures.push({ route: "(code reader)", viewport, errors: reader.errors, problems: reader.problems });
+      fail(`FAIL · ${viewport.name} (code reader): ${reader.problems.join("; ")}`);
+      if (reader.errors.length) printErrors(reader.errors);
+    } else {
+      log(
+        `[${viewport.name}] (reader) code=${reader.state.kv.info.lines} lines / ` +
+          `${reader.state.kv.info.highlighted} highlighted · doc=${reader.state.docReader.info.headings} headings · ` +
+          `train=${reader.state.train.after || reader.state.train.before} buttons after re-render · Esc closed`,
       );
     }
   }

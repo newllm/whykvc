@@ -164,6 +164,15 @@
 - **题库精修**：把 18 道偏定义/背诵的题改成场景或估算题（如「block table 存什么」→「block table [5,1,3] 读下标 9 去哪个块/slot」、「O(N²) 代价」→「4K→32K 分数矩阵涨几倍」），选项顺序保持分散。
 - **导出**：Markdown 增加「开放思考」；原有参考总结、我的总结、反思/归因、测验与整章内容不变。
 
+## 3.66 代码 / Markdown 阅读框：探索阅读里看全文（v3.5）
+
+- **入口**：探索阅读里所有「代码文件」都可点开阅读框：KV 三章小节代码头（`.kv-sec-code .pane-head` 的文件名）、文档章节「仿真代码」头（`.train-code-head` 的文件名，train 章有 `train_tiny.py` / `train_sim.py` 两个）、以及 KV 小节页尾「代码：…」链接；页尾「讲解：…」打开整份 Markdown 文档。Ctrl/⌘ 点击链接仍在新窗口打开原始源码 / `.md`。
+- **代码模式**：`assets/codereader.js` 用 `LK.codeview` 渲染整份文件，保留源码行号；KV 章节按当前 step 的 `codeRanges` 高亮并自动滚到本节起点，可切换「只看本节 / 显示全文」。文档章节的仿真代码原本整份内嵌，阅读框提供更宽的阅读区域与语言高亮。
+- **Markdown 模式**：`build.py` 用同一套 `parse_sections` / `render_md` 生成 `docHTML`（含 H1–H4、标题 id 与正文）与 `docSections`（阅读框下拉目录），打开时按 `step.anchor` 滚到当前小节并加「当前小节」徽标；框内 `#anchor` 目录链接在框内跳转，不会改页面路由。文档章节的滑杆/下拉整块重渲染后，`MutationObserver` 会把代码文件名按钮补回（`data-code-reader` 防重复），离开章节时在 `stopDocChapter` 中断开。
+- **交互**：`role="dialog"` + `aria-modal`，打开后焦点进入对话框，背景 `#main/.topbar/.timeline` 加 `inert` + `aria-hidden`；Esc、✕、点击遮罩关闭；Tab / Shift+Tab 在框内循环；关闭后焦点回到触发按钮。背景滚动锁定（`body.code-reader-open`），切章节/阶段/路由时自动关闭。
+- **主题与尺寸**：暗色深底浅字、亮色浅底深色语法高亮；桌面 `min(1080px, 100%)` × `min(88vh, 960px)`，≤760px 接近全屏、头部操作换行，代码横向滚动；Markdown 正文 38px 内边距、≤760px 收窄到 18px。
+- **单一事实来源不变**：代码读 `data.js` 里已有的 `lines` / `simCode`，Markdown 读 build 期由 `*_READING.md` 生成的 `docHTML` / `docSections`，不复制文档、不新增构建产物。
+
 ## 3.6 LLM 结构（v2.1）
 
 **v2.6 补充**：解剖页增加「LLM = 参数 + 结构 + LLM 包 + 运行时状态」四层：

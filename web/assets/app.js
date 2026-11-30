@@ -772,6 +772,7 @@
   function setStage(ch, stage) {
     if (stage === "summary") stage = "reflect";
     if (!STAGE_NAMES.includes(stage)) return;
+    if (LK.codereader) LK.codereader.close({ restoreFocus: false });
     state.stages[ch] = stage;
     if (stage !== "explore") {
       if (ch === "prefix") stopPrefixPlay();
@@ -818,8 +819,11 @@
         .map((r) => r.start + "–" + r.end).join(" · ") + " 行"
       : "";
     const code = ranges.length
-      ? '<div class="kv-sec-code"><div class="pane-head"><span class="file">' + esc(cfg.codeFile) +
-        '</span><span class="pane-meta">' + rangeLabel + '</span></div>' +
+      ? '<div class="kv-sec-code"><div class="pane-head">' +
+        '<button type="button" class="file code-file-btn" data-code-open="' + i +
+        '" title="打开代码阅读框：' + esc(cfg.codeFile) + '">' + esc(cfg.codeFile) +
+        '<em aria-hidden="true">⤢</em></button>' +
+        '<span class="pane-meta">' + rangeLabel + '</span></div>' +
         '<div class="code-scroll" data-kv-code="' + i + '"></div></div>'
       : "";
     const think = step.think
@@ -837,9 +841,11 @@
       think +
       code +
       '<div class="doc-body">' + step.bodyHTML + "</div>" +
-      '<div class="doc-foot">讲解：<a href="../' + esc(cfg.docFile) + '" target="_blank" rel="noopener">' +
-      esc(cfg.docFile) + '</a> · 代码：<a href="../' + esc(cfg.codeFile) +
-      '" target="_blank" rel="noopener">' + esc(cfg.codeFile) + "</a></div>" +
+      '<div class="doc-foot">讲解：<a href="../' + esc(cfg.docFile) +
+      '" target="_blank" rel="noopener" class="doc-foot-link" data-doc-open="' + i +
+      '" title="打开文档阅读框">' + esc(cfg.docFile) + '</a> · 代码：<a href="../' + esc(cfg.codeFile) +
+      '" target="_blank" rel="noopener" class="code-foot-link" data-code-open="' + i +
+      '" title="打开代码阅读框">' + esc(cfg.codeFile) + "</a></div>" +
       viz +
       "</section>";
   }
@@ -1018,6 +1024,42 @@
     cfg.steps.forEach((step, i) => {
       const slot = flow.querySelector('[data-kv-viz="' + i + '"]');
       if (slot) mountKvFlowViz(ch, i, slot, step);
+    });
+    // 页尾「讲解：」把所有小节对应的阅读文档一次打开（默认定位到当前锚点）。
+    flow.querySelectorAll("[data-doc-open]").forEach((node) => {
+      node.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // Ctrl/⌘ 看原始 Markdown
+        e.preventDefault();
+        if (!LK.codereader || !cfg.d.docHTML) return;
+        const i = +node.dataset.docOpen;
+        const step = cfg.steps[i];
+        LK.codereader.open({
+          file: cfg.docFile,
+          html: cfg.d.docHTML,
+          sections: cfg.d.docSections,
+          anchor: step && step.anchor,
+          raw: "../" + cfg.docFile,
+          trigger: node,
+        });
+      });
+    });
+    // 探索阅读里的小节代码只给片段；点文件名 / 页尾「代码：」打开整份文件。
+    flow.querySelectorAll("[data-code-open]").forEach((node) => {
+      node.addEventListener("click", (e) => {
+        const rawTarget = node.tagName === "A" && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+        if (rawTarget) return; // 允许 Ctrl/⌘ 点击仍在新窗口看源码
+        e.preventDefault();
+        if (!LK.codereader) return;
+        const i = +node.dataset.codeOpen;
+        const step = cfg.steps[i];
+        LK.codereader.open({
+          file: cfg.codeFile,
+          lines: cfg.d.lines,
+          ranges: (step && step.codeRanges) || [],
+          raw: "../" + cfg.codeFile,
+          trigger: node,
+        });
+      });
     });
     flow.dataset.built = "1";
     initKvFlowScroll(ch);
@@ -1203,6 +1245,7 @@
     if (stage === "explore") {
       renderDocChapter(ch, body);
       injectDocSectionNav(ch, body);
+      bindDocCodeReaders(ch, body);
       bindDocScroll(ch);
       main.scrollTop = 0;
       const i = chapterStepIndex(ch);
@@ -1233,6 +1276,7 @@
   }
 
   function stopDocChapter(ch) {
+    stopDocCodeReader(ch);
     const mod = docModule(ch);
     if (mod && typeof mod.stop === "function") mod.stop();
   }
@@ -1244,6 +1288,68 @@
       return;
     }
     mod.render(body, D[ch], world);
+  }
+
+  // 文档章节的「仿真代码」默认整份内嵌；把文件名变成按钮，点开更宽的代码
+  // 阅读框（整份文件 + 行号 + Esc 关闭）。train 章同时有 train_tiny.py 和
+  // train_sim.py 两个代码块，按表头文件名匹配数据里的 simCode / code。
+  const docCodeObservers = {};
+
+  function decorateDocCodeHeads(ch) {
+    const body = docBody(ch);
+    const d = D[ch] || {};
+    const sources = [d.simCode, d.code].filter((s) => s && s.file && s.lines && s.lines.length);
+    if (!body || !sources.length || !LK.codereader) return;
+    body.querySelectorAll(".train-code-head").forEach((head) => {
+      if (head.dataset.codeReader === "1") return;
+      const label = head.firstElementChild;
+      const holder = head.nextElementSibling;
+      if (!label || !holder || !/train-code/.test(holder.className || "")) return;
+      const file = label.textContent.trim();
+      const src = sources.filter((s) => s.file === file)[0] || sources[0];
+      if (!src) return;
+      head.dataset.codeReader = "1";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "code-file-btn";
+      btn.title = "打开代码阅读框：" + file;
+      btn.innerHTML = "<span>" + esc(file) + '</span><em aria-hidden="true">⤢</em>';
+      label.replaceWith(btn);
+      btn.addEventListener("click", () => {
+        LK.codereader.open({
+          file: src.file,
+          lines: src.lines,
+          raw: "../" + src.file,
+          trigger: btn,
+        });
+      });
+    });
+  }
+
+  function stopDocCodeReader(ch) {
+    const obs = docCodeObservers[ch];
+    if (!obs) return;
+    obs.disconnect();
+    delete docCodeObservers[ch];
+  }
+
+  function bindDocCodeReaders(ch, body) {
+    decorateDocCodeHeads(ch);
+    // 文档章节的滑杆/按钮会整块重渲染 body，装饰会丢；用 observer 在每次
+    // 重渲染后补回文件按钮。离开章节时由 stopDocChapter 断开。
+    if (docCodeObservers[ch] || typeof MutationObserver !== "function") return;
+    let decorating = false;
+    const obs = new MutationObserver(() => {
+      if (decorating || state.view !== ch || stageOf(ch) !== "explore") return;
+      decorating = true;
+      try {
+        decorateDocCodeHeads(ch);
+      } finally {
+        decorating = false;
+      }
+    });
+    obs.observe(body, { childList: true, subtree: true });
+    docCodeObservers[ch] = obs;
   }
 
   function bindDocScroll(ch) {
@@ -1494,6 +1600,7 @@
 
   function setView(view) {
     if (!VIEWS.includes(view)) view = "think";
+    if (LK.codereader) LK.codereader.close({ restoreFocus: false });
     DOC_CHAPTERS.forEach((ch) => stopDocChapter(ch));
     if (state.playing) stopPlay(false);
     if (CHAPTERS.includes(state.view) && state.view !== view) stopKvFlowViz(state.view);
@@ -1652,6 +1759,7 @@
     el.next.addEventListener("click", () => navStep(1));
 
     document.addEventListener("keydown", (e) => {
+      if (LK.codereader && LK.codereader.isOpen()) return;
       if (e.target.closest && e.target.closest(".nav-group")) return;
       const tag = (e.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;

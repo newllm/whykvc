@@ -42,7 +42,7 @@ python3 -m http.server 8000
 for f in web/assets/*.js web/assets/viz/*.js; do node --check "$f" || exit 1; done
 
 # 4) 页面回归（headless Chrome + CDP；零 npm 依赖）
-node web/tools/smoke.mjs   # 20 路由 × 1440/760：active view、console error、横向溢出
+node web/tools/smoke.mjs   # 20 路由 × 1440/760 + 代码 / Markdown 阅读框：active view、console error、横向溢出
 ```
 
 CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部署（`.github/workflows/pages.yml`）用 `upload-pages-artifact@v5` + `deploy-pages@v5`，并在部署前按 upload 输出的 `artifact_id` 轮询（`gh api .../artifacts`）等 artifact 可见：刚上传完立刻按名字查会有竞态，报 `No artifacts named "github-pages" were found`（[actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)），**别删这一步或改回 v3/v4 组合**。
@@ -95,7 +95,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 9. **题目与数字**：前测/后测的 `detail` 只写「背景 / 怎么想」，不得出现正确选项原文；选项顺序在写题库时打散，避免答案集中在 A/B；每章章节测验 3 题且 `section` 互不相同，不允许与 think 题重复。题面里的计算数字（如 b2 的 8/7/14、92/15/77、NCCL 的 14/224）在 `build.py` 的 `check_question_numbers` 里用示例公式断言，改题时必须同步改断言。新题优先写成「工程现象 / 数值估算 / 排障场景」，避免「某概念是什么」的定义背诵题。
 10. **容量单位**：内部统一用 byte；展示时容量用十进制 GB/MB（与 GPU 的 24GB/80GB 标称一致），缓存/块大小用 KiB/MiB，消息大小可用 GiB 但必须标清。不要给 GB 数值贴 GiB 标签；`calc.js`、`train.js`、`gpu_sim.py`、`train_sim.py` 必须一致。CPU 分桌面（双通道 ~80 GB/s）与服务器（8 通道 ~400 GB/s）两档，不能把桌面带宽说成服务器。
 11. **名词表**：顶栏一级入口「名词表」，按阅读顺序分 13 章；每组术语必须在该章源文件里出现（`check_glossary` 硬校验），支持跨章搜索，组内「去读这一章」跳到该章探索阅读。
-12. **测试**：`python3 web/tools/build.py` 失败即停；`node web/tools/smoke.mjs` 跑 headless Chrome 20 路由 × 1440/760，检查 active view、console error、横向溢出；CI 跑 build + node --check + smoke。
+12. **测试**：`python3 web/tools/build.py` 失败即停；`node web/tools/smoke.mjs` 跑 headless Chrome 20 路由 × 1440/760 + 代码 / Markdown 阅读框互动，检查 active view、console error、横向溢出；CI 跑 build + node --check + smoke。
 
 ### localStorage 与路由
 
@@ -139,7 +139,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 
 ### 布局与交互
 
-- 顶栏：品牌 + 导航 + 主题开关。五个学习章节下拉 + 一级入口：「认识 GPU」（GPU / NPU 与国产算力 / CUDA 执行模型）、「认识 LLM」（Transformer 与 LLM / LLM 结构 / LLM 训练）、「认识 KVCache」（单请求 KV / Prefix / Paged）、「推理网络」（总览 / NCCL 学习章节 / ECN + DCQCN）、「LLM 优化」（总览 / FlashAttention / LLM 量化 / 投机解码）；一级入口「显存计算器」「名词表」；一级还有「猜猜看 · 前测 / 学习反馈」。触发按钮显示当前所在项（如「认识 KVCache · KV」「LLM 训练 · 训练教程」），`aria-expanded` 同步；点外部、Esc、选中任一项都关闭。窄屏（≤980px）导航换行，不再横向滚动，下拉菜单要夹在视口内。探索阅读统一为「左侧导航 + 1000px 居中正文（28px 内边距）」；KV 三章同样是连续长页：所有 step 一次渲染成上下排列的小节，每节内联该步的 `codeRanges` 代码、讲解和可视化；点击左侧步骤是滚动定位，不是切页；滚动时左侧导航高亮、URL hash、顶部 sticky 当前进度同步；旧单步代码 pane 只在猜猜看和我问你答阶段保留（探索时隐藏），底部 timeline 也隐藏。所有章节的小节都显示「序号 / 总数」和顶部 sticky 当前进度；文档 h2 去掉自带数字、统一用序号徽标，避免与左侧导航重复；小节内不再放按钮，但顶部 sticky 和页尾卡片都提供「进入 💬 我问你答」的导航。代码片段保留源码行号，该 step 没有代码时只显示讲解；右侧 `.kv-main` 是唯一纵向滚动区。猜猜看底部始终有可点的「进入探索阅读」按钮（答完显示「带着猜测进入探索阅读」，未答完显示「先跳过，进入探索阅读」），我问你答底部有「下一章」按钮；两处都不强制回答。不做滚到底/下滑自动跳转，避免误操作；章节顺序：GPU → NPU → CUDA → Transformer → LLM 结构 → 训练 → KV → Prefix → Paged → 网络 → NCCL → ECN → 优化；最后 opt 进入学习反馈。`transformer`/`anatomy`/`net`/`train`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt` 是「左侧步骤导航（可收缩）+ 右侧整篇教程」，没有代码 pane；底部只保留上一步/下一步和计数器，步骤点不再放底部。
+- 顶栏：品牌 + 导航 + 主题开关。五个学习章节下拉 + 一级入口：「认识 GPU」（GPU / NPU 与国产算力 / CUDA 执行模型）、「认识 LLM」（Transformer 与 LLM / LLM 结构 / LLM 训练）、「认识 KVCache」（单请求 KV / Prefix / Paged）、「推理网络」（总览 / NCCL 学习章节 / ECN + DCQCN）、「LLM 优化」（总览 / FlashAttention / LLM 量化 / 投机解码）；一级入口「显存计算器」「名词表」；一级还有「猜猜看 · 前测 / 学习反馈」。触发按钮显示当前所在项（如「认识 KVCache · KV」「LLM 训练 · 训练教程」），`aria-expanded` 同步；点外部、Esc、选中任一项都关闭。窄屏（≤980px）导航换行，不再横向滚动，下拉菜单要夹在视口内。探索阅读统一为「左侧导航 + 1000px 居中正文（28px 内边距）」；KV 三章同样是连续长页：所有 step 一次渲染成上下排列的小节，每节内联该步的 `codeRanges` 代码、讲解和可视化；点击左侧步骤是滚动定位，不是切页；滚动时左侧导航高亮、URL hash、顶部 sticky 当前进度同步；旧单步代码 pane 只在猜猜看和我问你答阶段保留（探索时隐藏），底部 timeline 也隐藏。所有章节的小节都显示「序号 / 总数」和顶部 sticky 当前进度；文档 h2 去掉自带数字、统一用序号徽标，避免与左侧导航重复；小节内不再放按钮，但顶部 sticky 和页尾卡片都提供「进入 💬 我问你答」的导航。代码片段保留源码行号，该 step 没有代码时只显示讲解；右侧 `.kv-main` 是唯一纵向滚动区。探索阅读里点代码文件名 / 页尾「讲解：」「代码：」链接打开**阅读框**：代码模式显示整份源码 + 原行号，KV 按本节 `codeRanges` 高亮并滚到起点，可切换「只看本节 / 显示全文」；Markdown 模式显示整份 `*_READING.md`（build 期 `docHTML` / `docSections`，按 `step.anchor` 定位并标「当前小节」），顶部下拉可跳小节；`role="dialog"` + `aria-modal`，Esc / ✕ / 点遮罩关闭、Tab 在框内循环、关闭后焦点回到触发按钮，切章节/阶段/路由自动关闭；暗/亮主题和 ≤760px 近全屏都要可用。猜猜看底部始终有可点的「进入探索阅读」按钮（答完显示「带着猜测进入探索阅读」，未答完显示「先跳过，进入探索阅读」），我问你答底部有「下一章」按钮；两处都不强制回答。不做滚到底/下滑自动跳转，避免误操作；章节顺序：GPU → NPU → CUDA → Transformer → LLM 结构 → 训练 → KV → Prefix → Paged → 网络 → NCCL → ECN → 优化；最后 opt 进入学习反馈。`transformer`/`anatomy`/`net`/`train`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt` 是「左侧步骤导航（可收缩）+ 右侧整篇教程」，没有代码 pane；底部只保留上一步/下一步和计数器，步骤点不再放底部。
 - 步骤导航：左侧轨道头部显示当前章节名与「当前 / 总数」（如「CUDA 执行模型 · 2 / 9」），下面直接是三阶段（带完成状态与探索进度），探索阶段下面列出全部步骤（标题、进行中/已完成）；折叠按钮把宽度收到 36px 轨道，状态存 `whykvc.stepnav`；窄屏（≤980px）默认收起，展开后阶段为 3 列（隐藏进度文字、保留完成打勾）、步骤列表限高可滚动。非探索阶段仍显示三阶段，只隐藏步骤列表。KV 三章切换用顶栏「认识 KVCache」菜单。
 - `transformer`/`anatomy`/`net`/`train`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt` 已是章节，使用章节左栏：三阶段 + 教程小节列表（每章 6–11 节）；探索阶段点击小节滚动到对应 `h2`，滚动时同步高亮/计数；折叠状态与 KV 章共用一个 `whykvc.stepnav`。
 - 显存计算器与名词表仍是工具，沿用章节导航的轨道语言（`assets/sectionnav.js`）：200px 左栏（面板底色 + 右边框 + 「小节导航 / 当前 / 总数 / 折叠按钮」）、编号 01…；滚动高亮、点击跳转、换预设/拉滑杆后自动重建；折叠到 36px 只留编号，状态存 `whykvc.sectionnav`；≤980px 默认收起成顶部条，展开后列表限高滚动。
@@ -160,7 +160,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 
 - **零依赖**：不引 React/Vue、npm 包、CDN、外部字体；只用原生 HTML/CSS/JS。
 - **经典 `<script>`**（不是 ES module），保证 `file://` 直接打开可用；数据用 `window.LK_DATA` / `window.LK_TRACES` 注入，不用 `fetch`。
-- 新页面/新脚本保持顺序加载：`data.js → traces.js → codeview.js → viz/*.js → workshop/anatomy/calc/train/net/nccl/cuda/ecn/gpu/opt/glossary → sectionnav.js → app.js`。
+- 新页面/新脚本保持顺序加载：`data.js → traces.js → codeview.js → codereader.js → viz/*.js → workshop/anatomy/calc/train/net/nccl/cuda/ecn/gpu/opt/glossary → sectionnav.js → app.js`。
 - **静态资源带版本号**：`web/index.html` 里 CSS/data/JS 的 URL 都带 `?v=YYYY-MM-DD`。改 `web/assets/**` 或 `web/data/**` 后必须同步更新这个版本号，否则 GitHub Pages 缓存会让新旧 HTML/JS 混用（例如旧 app.js 把无 `data-view` 的下拉触发器当 tab，点出 `#undefined`）。
 - 文案中文、代码标识英文；新加的大段说明写进 `web/DESIGN.md` 或 `web/README.md`，不要只藏在代码注释里。
 
@@ -184,7 +184,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 
 ## 9. 当前状态与路线
 
-- 已完成：P0/P1（KV 章、前测/后测/反馈/学习设定）、P2（Prefix 章）、P3（Paged 章）、P4（显存计算器 + 亮色主题 + 响应式 + 无障碍基础）、P5（根 README 入口 + GitHub Pages workflow）、每章三段式、多次提问并入 Prefix 章、我问你答合并、GPU 函数地图、Transformer 与 LLM、LLM 训练与推理网络的三段式章节（NCCL ring 模拟 / RoCE / PD 分离计算器 / 训练计算器 / `net_sim.py` / `train_sim.py` 仿真代码）；推理网络深化两章——NCCL 学习章节（collectives / ring-tree 播放器 / α-β 扫描 / 拓扑 / `nccl_sim.py`，9 节）与 ECN + DCQCN（交换机/服务器配置、leaf-spine/rail-optimized 组网、PFC/ECN 无损、优先级与阈值 / `ecn_sim.py`，10 节）；「认识 GPU」下拉三章——GPU（CPU/GPU/NPU 分工、LLM 适配、显存与 L1/L2 cache、CUDA/ROCm/昇腾/HCU 生态 / `gpu_sim.py`，10 节）、NPU 与国产算力（GPU/NPU/ASIC、厂商地图、软件栈、选型 / `npu_sim.py`，8 节）与 CUDA 执行模型（occupancy / coalescing / roofline / CUDA Graph / `cuda_sim.py`，9 节）；LLM 优化（FlashAttention / PagedAttention / 量化 / 投机解码 / 调度与结构优化 / 选型 / `opt_sim.py`，11 节）；Transformer 与 LLM、LLM 训练归入「认识 LLM」菜单；LLM 结构归入「认识 LLM」三段式章节，显存计算器与名词表作为顶栏一级入口（名词表按 13 章分组、可搜索、build 期校验术语出处）；每章 3 题章节测验 + 总结页 Markdown 导出 + 移动端代码抽屉。
+- 已完成：P0/P1（KV 章、前测/后测/反馈/学习设定）、P2（Prefix 章）、P3（Paged 章）、P4（显存计算器 + 亮色主题 + 响应式 + 无障碍基础）、P5（根 README 入口 + GitHub Pages workflow）、每章三段式、多次提问并入 Prefix 章、我问你答合并、GPU 函数地图、Transformer 与 LLM、LLM 训练与推理网络的三段式章节（NCCL ring 模拟 / RoCE / PD 分离计算器 / 训练计算器 / `net_sim.py` / `train_sim.py` 仿真代码）；推理网络深化两章——NCCL 学习章节（collectives / ring-tree 播放器 / α-β 扫描 / 拓扑 / `nccl_sim.py`，9 节）与 ECN + DCQCN（交换机/服务器配置、leaf-spine/rail-optimized 组网、PFC/ECN 无损、优先级与阈值 / `ecn_sim.py`，10 节）；「认识 GPU」下拉三章——GPU（CPU/GPU/NPU 分工、LLM 适配、显存与 L1/L2 cache、CUDA/ROCm/昇腾/HCU 生态 / `gpu_sim.py`，10 节）、NPU 与国产算力（GPU/NPU/ASIC、厂商地图、软件栈、选型 / `npu_sim.py`，8 节）与 CUDA 执行模型（occupancy / coalescing / roofline / CUDA Graph / `cuda_sim.py`，9 节）；LLM 优化（FlashAttention / PagedAttention / 量化 / 投机解码 / 调度与结构优化 / 选型 / `opt_sim.py`，11 节）；Transformer 与 LLM、LLM 训练归入「认识 LLM」菜单；LLM 结构归入「认识 LLM」三段式章节，显存计算器与名词表作为顶栏一级入口（名词表按 13 章分组、可搜索、build 期校验术语出处）；每章 3 题章节测验 + 总结页 Markdown 导出 + 移动端代码抽屉；探索阅读代码 / Markdown 阅读框（代码文件名 / 「讲解：」→ 整份文件 + 本节高亮，`assets/codereader.js` + build 期 `docHTML` / `docSections`）。
 - 已知缺口（可继续做）：
   - 全局前测/后测仍是跨章 10 题；章节测验已扩到 3 题/章，仍可继续加题/做自适应；
   - GitHub Pages 需要在仓库 Settings → Pages 选择 “GitHub Actions” 才会真正部署。

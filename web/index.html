@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>whykvc · 启发式阅读器</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/style.css?v=2026-11-30-68">
-<link rel="stylesheet" href="assets/nccl.css?v=2026-11-30-68">
-<link rel="stylesheet" href="assets/cuda.css?v=2026-11-30-68">
-<link rel="stylesheet" href="assets/gpu.css?v=2026-11-30-68">
-<link rel="stylesheet" href="assets/npu.css?v=2026-11-30-68">
-<link rel="stylesheet" href="assets/transformer.css?v=2026-11-30-68">
-<link rel="stylesheet" href="assets/ecn.css?v=2026-11-30-68">
-<link rel="stylesheet" href="assets/opt.css?v=2026-11-30-68">
+<link rel="stylesheet" href="assets/style.css?v=2026-11-30-70">
+<link rel="stylesheet" href="assets/nccl.css?v=2026-11-30-70">
+<link rel="stylesheet" href="assets/cuda.css?v=2026-11-30-70">
+<link rel="stylesheet" href="assets/gpu.css?v=2026-11-30-70">
+<link rel="stylesheet" href="assets/npu.css?v=2026-11-30-70">
+<link rel="stylesheet" href="assets/transformer.css?v=2026-11-30-70">
+<link rel="stylesheet" href="assets/ecn.css?v=2026-11-30-70">
+<link rel="stylesheet" href="assets/opt.css?v=2026-11-30-70">
 </head>
 <body data-view="think">
 <a class="skip" href="#main">跳到正文</a>
@@ -327,6 +327,31 @@
 
 </main>
 
+<!-- 阅读框：探索阅读里点代码文件名 / 「代码：」或「讲解：」链接，看整份源码或 Markdown 文档 -->
+<div class="code-reader" id="code-reader" hidden>
+  <div class="code-reader-back" data-code-close></div>
+  <div class="code-reader-panel" role="dialog" aria-modal="true" aria-labelledby="code-reader-title" aria-describedby="code-reader-meta" tabindex="-1">
+    <header class="code-reader-head">
+      <div class="code-reader-title">
+        <b id="code-reader-title">example/kv_cache.py</b>
+        <span id="code-reader-meta">全文 0 行</span>
+      </div>
+      <div class="code-reader-actions">
+        <select class="cr-select" id="code-reader-nav" aria-label="跳到文档小节" hidden></select>
+        <button type="button" class="cr-btn" id="code-reader-mode" aria-pressed="false" hidden>只看本节</button>
+        <a class="cr-btn" id="code-reader-raw" href="#" target="_blank" rel="noopener">在新窗口打开 ↗</a>
+        <button type="button" class="cr-close" id="code-reader-close" data-code-close aria-label="关闭阅读框" title="关闭（Esc）">✕</button>
+      </div>
+    </header>
+    <div class="code-reader-code" id="code-reader-code" tabindex="0" aria-label="代码正文"></div>
+    <div class="code-reader-doc doc-body" id="code-reader-doc" tabindex="0" aria-label="文档正文" hidden></div>
+    <footer class="code-reader-foot">
+      <span id="code-reader-foot-label">阅读框 · Esc 或点击遮罩关闭</span>
+      <span id="code-reader-hint"></span>
+    </footer>
+  </div>
+</div>
+
 <footer class="timeline">
   <button class="nav-btn" id="prev" title="上一步（←）">←</button>
   <div class="dots" id="dots"></div>
@@ -340,26 +365,27 @@
 </noscript>
 
 <!-- bump ?v= below whenever web/assets or web/data change (GitHub Pages caches assets) -->
-<script src="data/data.js?v=2026-11-30-68"></script>
-<script src="data/traces.js?v=2026-11-30-68"></script>
-<script src="assets/codeview.js?v=2026-11-30-68"></script>
-<script src="assets/viz/kv.js?v=2026-11-30-68"></script>
-<script src="assets/viz/prefix.js?v=2026-11-30-68"></script>
-<script src="assets/viz/paged.js?v=2026-11-30-68"></script>
-<script src="assets/workshop.js?v=2026-11-30-68"></script>
-<script src="assets/anatomy.js?v=2026-11-30-68"></script>
-<script src="assets/calc.js?v=2026-11-30-68"></script>
-<script src="assets/transformer.js?v=2026-11-30-68"></script>
-<script src="assets/train.js?v=2026-11-30-68"></script>
-<script src="assets/net.js?v=2026-11-30-68"></script>
-<script src="assets/nccl.js?v=2026-11-30-68"></script>
-<script src="assets/cuda.js?v=2026-11-30-68"></script>
-<script src="assets/gpu.js?v=2026-11-30-68"></script>
-<script src="assets/npu.js?v=2026-11-30-68"></script>
-<script src="assets/opt.js?v=2026-11-30-68"></script>
-<script src="assets/glossary.js?v=2026-11-30-68"></script>
-<script src="assets/ecn.js?v=2026-11-30-68"></script>
-<script src="assets/sectionnav.js?v=2026-11-30-68"></script>
-<script src="assets/app.js?v=2026-11-30-68"></script>
+<script src="data/data.js?v=2026-11-30-70"></script>
+<script src="data/traces.js?v=2026-11-30-70"></script>
+<script src="assets/codeview.js?v=2026-11-30-70"></script>
+<script src="assets/codereader.js?v=2026-11-30-70"></script>
+<script src="assets/viz/kv.js?v=2026-11-30-70"></script>
+<script src="assets/viz/prefix.js?v=2026-11-30-70"></script>
+<script src="assets/viz/paged.js?v=2026-11-30-70"></script>
+<script src="assets/workshop.js?v=2026-11-30-70"></script>
+<script src="assets/anatomy.js?v=2026-11-30-70"></script>
+<script src="assets/calc.js?v=2026-11-30-70"></script>
+<script src="assets/transformer.js?v=2026-11-30-70"></script>
+<script src="assets/train.js?v=2026-11-30-70"></script>
+<script src="assets/net.js?v=2026-11-30-70"></script>
+<script src="assets/nccl.js?v=2026-11-30-70"></script>
+<script src="assets/cuda.js?v=2026-11-30-70"></script>
+<script src="assets/gpu.js?v=2026-11-30-70"></script>
+<script src="assets/npu.js?v=2026-11-30-70"></script>
+<script src="assets/opt.js?v=2026-11-30-70"></script>
+<script src="assets/glossary.js?v=2026-11-30-70"></script>
+<script src="assets/ecn.js?v=2026-11-30-70"></script>
+<script src="assets/sectionnav.js?v=2026-11-30-70"></script>
+<script src="assets/app.js?v=2026-11-30-70"></script>
 </body>
 </html>
