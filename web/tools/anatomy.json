@@ -334,15 +334,6 @@
         "note": "消费级；24GB 是复杂代码开发的现实下限"
       },
       {
-        "id": "rtx3090",
-        "name": "RTX 3090 24GB",
-        "vram": 24,
-        "bandwidth": 936,
-        "bf16": 71,
-        "pcie": 32,
-        "note": "更老的 24GB 卡，带宽/算力都低一档"
-      },
-      {
         "id": "rtx5090",
         "name": "RTX 5090 32GB",
         "vram": 32,
@@ -350,6 +341,15 @@
         "bf16": 210,
         "pcie": 64,
         "note": "32GB 起步更舒服，64K 上下文不用太抠"
+      },
+      {
+        "id": "rtxpro6000",
+        "name": "RTX PRO 6000 96GB",
+        "vram": 96,
+        "bandwidth": 1792,
+        "bf16": 470,
+        "pcie": 64,
+        "note": "Blackwell 工作站/服务器卡：96GB GDDR7（ECC）、PCIe 5.0；BF16 470 为 dense 口径（TF32 234）；容量 4× 4090，但 decode 上限和 5090 一样卡在 1792 GB/s"
       },
       {
         "id": "a100",
