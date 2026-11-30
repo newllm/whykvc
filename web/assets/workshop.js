@@ -971,8 +971,8 @@
       '<div class="qprogress"><span>已想 ' + answered + " / " + n + "</span><span>" +
       (answered === n ? "猜完了，去看看证据" : "随时可以进探索，猜错更有意思") + "</span></div>" +
       '<div class="quiz">' + cards + "</div>" +
-      '<div class="reuse-actions"><button class="btn ' + (answered === n ? "primary" : "ghost") +
-      '" id="stage-explore">' + (answered === n ? "带着猜测进入探索阅读 →" : "先跳过，进入探索阅读 →") + "</button></div>";
+      '<div class="reuse-actions"><button class="btn primary" id="stage-explore">' +
+      "进入 🔍 探索阅读 →</button></div>";
 
     el.querySelectorAll("[data-stage-q]").forEach((b) =>
       b.addEventListener("click", () => {
