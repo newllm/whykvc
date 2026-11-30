@@ -1634,17 +1634,27 @@ html[data-theme="light"] .rt-chips span { background: #eef3f8; color: #516274; }
 }
 .stepnav-head {
   flex: 0 0 auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   padding: 10px 8px 8px 12px;
   border-bottom: 1px solid var(--line);
 }
-.stepnav-head-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
-.stepnav-chapter { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 650; color: var(--fg); }
-.stepnav-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.stepnav-chapter {
+  grid-column: 1 / -1;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--fg);
+}
+.stepnav-meta { grid-column: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .stepnav-meta > span { font: 11px var(--mono); letter-spacing: .08em; color: var(--dim); }
-.stepnav-count { flex: 0 0 auto; font: 11px var(--mono); color: var(--faint); }
+.stepnav-count { margin-left: auto; flex: 0 0 auto; font: 11px var(--mono); color: var(--faint); }
+.stepnav-toggle { grid-column: 2; grid-row: 2; }
 .stepnav-toggle {
   width: 24px;
   height: 24px;
@@ -1691,10 +1701,9 @@ html[data-theme="light"] .rt-chips span { background: #eef3f8; color: #516274; }
 .stepnav-item.active .no { color: var(--accent); }
 
 .chapter.nav-collapsed { grid-template-columns: 36px minmax(360px, 46%) minmax(0, 1fr); }
-.chapter.nav-collapsed .stepnav-head { justify-content: center; padding: 8px 0; }
-.chapter.nav-collapsed .stepnav-head > span,
-.chapter.nav-collapsed .stepnav-head > b,
-.chapter.nav-collapsed .stepnav-head-main,
+.chapter.nav-collapsed .stepnav-head { display: flex; justify-content: center; padding: 8px 0; }
+.chapter.nav-collapsed .stepnav-chapter,
+.chapter.nav-collapsed .stepnav-meta,
 .chapter.nav-collapsed .stepnav-list { display: none; }
 /* step navigation moved to the left rail; footer keeps prev/next + counters */
 .timeline .dots { display: none; }
