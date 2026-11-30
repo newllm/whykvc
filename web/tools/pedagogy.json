@@ -3,17 +3,17 @@
     {
       "id": "q1",
       "tag": "LLM 构成",
-      "q": "下面哪一组完整描述了「一个 LLM」的构成？",
+      "q": "把 safetensors 权重拷到新机器，服务能加载却答非所问；最可能漏了什么？",
       "options": [
-        "参数 + 结构（层数/hidden/头数）+ tokenizer/模板/生成配置",
-        "只有权重参数",
-        "参数 + KV cache",
-        "只有 config.json"
+        "GPU 驱动",
+        "tokenizer / chat template / generation_config",
+        "更大的显存",
+        "KV cache"
       ],
-      "answer": 0,
-      "why": "权重只是 LLM 包里最大的文件。config 决定参数形状，tokenizer/chat template 决定输入怎么拼，generation_config 决定采样；这些都属于 LLM 包。",
-      "summary": "考什么：LLM ≠ 只有参数",
-      "detail": "先区分「参数」和「让参数跑起来的配置 / 分词 / 模板」。再看每个文件改变的是形状、输入格式，还是采样行为。"
+      "answer": 1,
+      "why": "权重只决定参数张量；输入怎么分词、对话怎么拼、采样怎么设，由 tokenizer、chat template、generation_config 决定。缺了它们，权重没问题，输入已经错了。",
+      "summary": "考什么：权重不是 LLM 包的全部",
+      "detail": "先想一个请求从文本到 token、再到对话模板的路径；再看哪些文件只影响输入格式或采样，而不是权重本身。"
     },
     {
       "id": "q2",
@@ -48,17 +48,17 @@
     {
       "id": "q4",
       "tag": "分页",
-      "q": "block table 里存的是什么？",
+      "q": "seq-a 的 block table 是 [5, 1, 3]，block_size=4；读 token 下标 9（第 10 个 token）时，去哪个物理块的哪个 slot？",
       "options": [
-        "每个 token 的 K/V 值",
-        "LLM 权重",
-        "采样参数",
-        "逻辑块 → 物理块号的映射"
+        "物理块 3，slot 1",
+        "物理块 5，slot 9",
+        "物理块 1，slot 2",
+        "按 token id 哈希到某个物理块"
       ],
-      "answer": 3,
-      "why": "block table 是 per-sequence 的索引：第 i 个逻辑块落在哪个物理块；K/V 本身在物理块池里。",
-      "summary": "考什么：逻辑地址和物理地址分开",
-      "detail": "先想逻辑块和物理块为什么要分开。block table 是每个序列的一张索引表；问自己表里存的是块号，还是 K/V 数值。"
+      "answer": 0,
+      "why": "逻辑块 = 9 // 4 = 2，slot = 9 % 4 = 1；block_table[2] = 3。",
+      "summary": "考什么：逻辑地址到物理块的翻译",
+      "detail": "先算逻辑块和块内偏移，再查表；不要按物理块号或 token id 猜。"
     },
     {
       "id": "q5",
@@ -78,17 +78,17 @@
     {
       "id": "q6",
       "tag": "三层分工",
-      "q": "块哈希、引用计数、LRU 淘汰主要由谁负责？",
+      "q": "请求已经结束，但它占用的 KV 块迟迟没回到空闲池；最该先查哪个机制？",
       "options": [
-        "GPU",
-        "推理引擎",
-        "tokenizer",
-        "LLM"
+        "GPU 的 L2 缓存没刷新",
+        "tokenizer 没释放",
+        "引用计数没归零",
+        "NCCL 没同步"
       ],
-      "answer": 1,
-      "why": "LLM 定义 K/V 怎么算，GPU 提供算力和显存，引擎负责块分配、共享、淘汰与调度。",
-      "summary": "考什么：缓存策略归引擎",
-      "detail": "把「算什么」「在哪执行」「怎么分配和淘汰」分开。哈希、引用计数、LRU 更接近模型定义、GPU 指令，还是运行时系统？"
+      "answer": 2,
+      "why": "块能否回收看引用计数；请求结束但 ref_count 还没减到 0，块就会被一直占着。LRU 只淘汰 ref_count=0 的块。",
+      "summary": "考什么：请求结束 ≠ 块可回收",
+      "detail": "先分清「谁还在引用这个块」和「池子满没满」；再看淘汰策略有没有机会选中它。"
     },
     {
       "id": "q7",
@@ -363,17 +363,17 @@
       {
         "id": "b1",
         "tag": "LLM 构成",
-        "q": "config.json、tokenizer、chat_template、safetensors 里，哪些是「参数」？",
+        "q": "新机器有 safetensors 和 config.json，但漏了 tokenizer 与 chat template；服务能加载权重，最可能出什么问题？",
         "options": [
-          "tokenizer 和 chat_template",
-          "只有 safetensors 里的权重",
-          "全部都是",
-          "config 和 tokenizer"
+          "权重精度掉到 FP8",
+          "输入分词或对话拼接错位，答非所问/乱码",
+          "KV cache 容量翻倍",
+          "NCCL 无法初始化"
         ],
         "answer": 1,
-        "why": "safetensors 才是权重张量；config 是结构，tokenizer/template 决定输入，generation_config 决定采样。",
-        "summary": "考什么：参数只是 LLM 包的一部分",
-        "detail": "先把「参数」和「非参数文件」分开；再判断哪些文件改变权重形状，哪些只改变输入输出格式。",
+        "why": "权重和 config 只保证模型结构对；文本怎么切成 token、对话怎么拼，是 tokenizer 和 chat template 的事。",
+        "summary": "考什么：非参数文件决定输入格式",
+        "detail": "把「模型结构对」和「输入格式对」分开看；再想一个聊天请求从文本到 token 的路径。",
         "suggest": {
           "view": "anatomy"
         }
@@ -419,17 +419,17 @@
       {
         "id": "b4",
         "tag": "分页",
-        "q": "gather() 按什么把物理块还原成逻辑顺序？",
+        "q": "seq-a 的 block table 是 [5, 1, 3]，物理块号完全不连续；gather 读第 9 个 token 的 K/V 时，凭什么还能按逻辑顺序取到？",
         "options": [
-          "按 block table 的逻辑顺序",
-          "按物理块号排序",
-          "按 token id",
-          "按哈希值"
+          "按物理块号从小到大排序",
+          "按 block table 的逻辑块顺序，块内按 slot 顺序",
+          "按 token id 哈希",
+          "先把物理块整理成连续块再读"
         ],
-        "answer": 0,
-        "why": "按 block table 顺序取块，块内按 offset 拼接；物理块号可以乱序。",
-        "summary": "考什么：逻辑顺序由 block table 决定",
-        "detail": "先想逻辑顺序存在哪里、物理位置存在哪里；gather 需要的是块号还是 token 数值？",
+        "answer": 1,
+        "why": "block table 的第 i 项就是逻辑块 i 的物理块号；gather 按表顺序取块，块内再按 slot 取，物理块可以不连续。",
+        "summary": "考什么：gather 的顺序由块表决定",
+        "detail": "先分清「逻辑块 i」和「物理块号」谁是索引；再看块内偏移是第几个 slot。",
         "suggest": {
           "view": "paged",
           "step": 7
@@ -456,17 +456,17 @@
       {
         "id": "b6",
         "tag": "三层分工",
-        "q": "workspace、CUDA Graph、block pool 主要由谁管理？",
+        "q": "服务跑一段时间后尾延迟周期性抖动，日志里频繁出现 cudaMalloc；最可能缺了什么？",
         "options": [
-          "LLM",
-          "GPU 硬件",
-          "推理引擎 / 框架",
-          "tokenizer"
+          "更大的 batch",
+          "更多 tokenizer 线程",
+          "更高的 GPU 时钟",
+          "预分配的 block pool / workspace"
         ],
-        "answer": 2,
-        "why": "LLM 只定义需要哪些状态；GPU 提供显存/执行；分配、复用、捕获、释放由引擎/框架管理。",
-        "summary": "考什么：运行时状态的管家",
-        "detail": "把 workspace、CUDA Graph、block pool 按生命周期和归属分类：模型、GPU 硬件、还是引擎？",
+        "answer": 3,
+        "why": "每步临时 malloc/free 会带来分配延迟和碎片；引擎通常在启动时预分配 block pool/workspace，运行中复用。",
+        "summary": "考什么：运行时状态要预分配复用",
+        "detail": "先区分「每步临时申请」和「启动时预分配、运行中复用」；再看抖动是否跟着分配时机出现。",
         "suggest": {
           "view": "kv",
           "stage": "summary"
@@ -655,15 +655,15 @@
           "section": "为什么不能只写 is_causal=True"
         },
         {
-          "q": "LayerKVCache.append 把新 K/V 拼到哪个维度？",
+          "q": "LayerKVCache 里已有 4 个 token 的 K，形状是 [B, H, 4, D]；append 第 5 个 token 后，新 K 的形状是？",
           "options": [
-            "kv_heads 维（dim=1）",
-            "head_dim 维（dim=-1）",
-            "sequence 维（dim=-2）",
-            "batch 维（dim=0）"
+            "[B, H, 5, D]",
+            "[B, H, 4, D+1]",
+            "[B, 5, H, D]",
+            "[B, H, D, 5]"
           ],
-          "answer": 2,
-          "why": "K/V 布局是 (batch, kv_heads, sequence_length, head_dim)，新 token 追加在 sequence 维，所以用 dim=-2。",
+          "answer": 0,
+          "why": "append 沿 sequence 维（dim=-2）拼接，长度 4→5；B、H、D 都不变。",
           "section": "append()：在 seq 维拼接 K/V"
         }
       ],
@@ -859,15 +859,15 @@
       ],
       "quiz": [
         {
-          "q": "append 一个 token 时，写到哪个物理块的哪个 slot 是怎么定的？",
+          "q": "block_size=16，序列已有 35 个 token；append 第 36 个 token（下标 35）时，它落到哪个逻辑块的第几个 slot？",
           "options": [
-            "slot = length / block_size；总是写第一块",
-            "slot 由哈希决定",
-            "slot = length % block_size；slot=0 时分配新物理块",
-            "slot = token id % block_size"
+            "逻辑块 2，slot 3",
+            "逻辑块 3，slot 2",
+            "逻辑块 35，slot 0",
+            "逻辑块 16，slot 3"
           ],
-          "answer": 2,
-          "why": "length 对 block_size 取余得到块内 slot；余数为 0 说明要开新逻辑块，从空闲池分配物理块。",
+          "answer": 0,
+          "why": "下标 35：35 // 16 = 2，35 % 16 = 3；逻辑块 2 的物理块号由 block table[2] 决定。",
           "section": "写入：append() 怎么落块"
         },
         {
@@ -883,15 +883,15 @@
           "section": "读取：gather() 怎么还原逻辑顺序"
         },
         {
-          "q": "分页 KV 的内部碎片主要来自哪里？",
+          "q": "block_size=16，序列长度 35；最后一个物理块里有多少个 slot 被浪费（内部碎片）？",
           "options": [
-            "block table 指针本身",
-            "每个序列最后一块里没用满的 slot",
-            "GPU 页表太大",
-            "物理块号不连续"
+            "3 个",
+            "13 个",
+            "16 个",
+            "0 个"
           ],
           "answer": 1,
-          "why": "块按固定大小分配，最后一块通常用不满；这是块内浪费，不是物理块不连续造成的外部碎片。",
+          "why": "35 = 2 × 16 + 3：最后一个块只用了 3 个 slot，剩 13 个空着；这部分就是内部碎片。",
           "section": "为什么需要 PagedAttention"
         }
       ],

@@ -190,15 +190,15 @@
         "section": "并行与省显存：DP / ZeRO / FSDP / TP / PP"
       },
       {
-        "q": "一次训练 step 的正确顺序是？",
+        "q": "梯度累积设为 4：连续跑 4 个 micro-batch 后，什么时候调用 optimizer.step()？",
         "options": [
-          "loss → optimizer → forward",
-          "forward → loss → backward → optimizer step",
-          "backward → forward → loss",
-          "optimizer → forward → backward"
+          "每个 micro-batch 后都调用",
+          "4 个 micro-batch 的梯度累加完后调用一次",
+          "forward 之前调用",
+          "只在第一个 micro-batch 后调用"
         ],
         "answer": 1,
-        "why": "一次 step：前向算激活和 loss，反向算梯度，optimizer 更新参数；梯度累积时 optimizer 可能隔几步才执行。",
+        "why": "梯度累积把 4 个 micro-batch 的梯度加在同一份 .grad 上，再统一更新一次；每个 micro-batch 都 step 会破坏累积。",
         "section": "训练 vs 推理：一次 step 的四个动作"
       }
     ],

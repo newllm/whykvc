@@ -92,7 +92,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 6. **问题两层**：每道题必须有 `summary`（一句话「考什么」）和 `detail`（可展开的「背景 / 怎么想」，不泄露答案）。
 7. **总结两层**：反馈页总结必须是 `brief`（一句话） + `detail`（详细描述）可折叠；用户先写自己的总结，再点开对照。
 8. **方向**：先形成假设 → 用代码/状态验证 → 归因到「LLM / GPU / 引擎」→ 用自己的话总结。禁止把文档内容直接当课文投喂。
-9. **题目与数字**：前测/后测的 `detail` 只写「背景 / 怎么想」，不得出现正确选项原文；选项顺序在写题库时打散，避免答案集中在 A/B；每章章节测验 3 题且 `section` 互不相同，不允许与 think 题重复。题面里的计算数字（如 b2 的 8/7/14、92/15/77、NCCL 的 14/224）在 `build.py` 的 `check_question_numbers` 里用示例公式断言，改题时必须同步改断言。
+9. **题目与数字**：前测/后测的 `detail` 只写「背景 / 怎么想」，不得出现正确选项原文；选项顺序在写题库时打散，避免答案集中在 A/B；每章章节测验 3 题且 `section` 互不相同，不允许与 think 题重复。题面里的计算数字（如 b2 的 8/7/14、92/15/77、NCCL 的 14/224）在 `build.py` 的 `check_question_numbers` 里用示例公式断言，改题时必须同步改断言。新题优先写成「工程现象 / 数值估算 / 排障场景」，避免「某概念是什么」的定义背诵题。
 10. **容量单位**：内部统一用 byte；展示时容量用十进制 GB/MB（与 GPU 的 24GB/80GB 标称一致），缓存/块大小用 KiB/MiB，消息大小可用 GiB 但必须标清。不要给 GB 数值贴 GiB 标签；`calc.js`、`train.js`、`gpu_sim.py`、`train_sim.py` 必须一致。CPU 分桌面（双通道 ~80 GB/s）与服务器（8 通道 ~400 GB/s）两档，不能把桌面带宽说成服务器。
 11. **名词表**：顶栏一级入口「名词表」，按阅读顺序分 13 章；每组术语必须在该章源文件里出现（`check_glossary` 硬校验），支持跨章搜索，组内「去读这一章」跳到该章探索阅读。
 12. **测试**：`python3 web/tools/build.py` 失败即停；`node web/tools/smoke.mjs` 跑 headless Chrome 20 路由 × 1440/760，检查 active view、console error、横向溢出；CI 跑 build + node --check + smoke。

@@ -670,15 +670,15 @@
         "section": "投机解码与多 token 预测"
       },
       {
-        "q": "continuous batching 主要改善什么？",
+        "q": "在线服务并发 32、长短请求混合；GPU 经常在等最长的请求，短请求完成后槽位空着。最该先上哪个优化？",
         "options": [
-          "让不同请求的 prefill/decode 动态拼批，减少 GPU 空转、提高吞吐",
-          "消除 KV cache",
-          "减少 attention FLOPs",
-          "降低权重精度"
+          "把权重压到 4 bit",
+          "continuous batching（完成即换出，新请求插进 batch）",
+          "关闭 KV cache",
+          "降低上下文长度"
         ],
-        "answer": 0,
-        "why": "continuous batching 在请求完成时立即换入新请求，保持 batch 利用率，减少 GPU 空转；不改变单请求计算量。",
+        "answer": 1,
+        "why": "continuous batching 按 token 迭代调度，短请求结束立刻换新请求，减少 GPU 空转；量化解决带宽，不解决槽位空转。",
         "section": "调度与系统：让 GPU 不空转"
       }
     ],
