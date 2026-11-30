@@ -685,9 +685,8 @@
       : stageIdx + 1 + " / " + STAGE_NAMES.length;
     nav.innerHTML =
       '<div class="stepnav-head">' +
-      '<div class="stepnav-head-main">' +
       '<b class="stepnav-chapter" title="' + esc(CHAPTER_LABELS[ch]) + '">' + esc(CHAPTER_LABELS[ch]) + "</b>" +
-      '<div class="stepnav-meta"><span>章节导航</span><b class="stepnav-count">' + headCount + "</b></div></div>" +
+      '<div class="stepnav-meta"><span>章节导航</span><b class="stepnav-count">' + headCount + "</b></div>" +
       '<button class="stepnav-toggle" type="button" aria-expanded="true" aria-label="收起章节导航">‹</button></div>' +
       '<div class="stage-nav">' + stagesHTML + "</div>" +
       (showSteps
@@ -1286,7 +1285,7 @@
       b.classList.toggle("active", i === idx);
       b.classList.toggle("done", i < idx);
     });
-    const head = nav.querySelector(".stepnav-head > b");
+    const head = nav.querySelector(".stepnav-count");
     if (head) head.textContent = idx + 1 + " / " + steps.length;
     const em = nav.querySelector('[data-nav-stage="explore"] em');
     const pos = docBody(ch) && docBody(ch).querySelector("[data-doc-pos]");
@@ -1328,7 +1327,7 @@
         b.classList.toggle("active", k === v);
         b.classList.toggle("done", k < v);
       });
-      const head = nav.querySelector(".stepnav-head > b");
+      const head = nav.querySelector(".stepnav-count");
       if (head) head.textContent = v + 1 + " / " + secs.length;
       const em = nav.querySelector('[data-nav-stage="explore"] em');
       if (em) em.textContent = max + " / " + secs.length;
