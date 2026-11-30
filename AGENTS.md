@@ -77,7 +77,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 
 ## 4. 学习闭环（功能要求）
 
-1. **学习设定**：猜猜看页顶部固定展示锚点 LLM（Qwen3-Coder-30B-A3B）规格与可选 GPU（显存/带宽/BF16 算力/PCIe），并给出「Q4 + 上下文 KV + 运行时 ≈ 多少、能否跑、decode 上限、prefill 下限」。下方是**学习路线图**：先标出「KV 核心路径」（LLM 结构 → KV → Prefix → Paged → 显存计算器，约 3 小时），再列 5 阶段 / 13 章的完整地图（其余为进阶选修）；章节节点直达 `#<chapter>/think`，显存计算器作为工具链接；完成章节显示 ✓。
+1. **学习设定**：猜猜看页顶部固定展示锚点 LLM（Qwen3-Coder-30B-A3B）规格与可选 GPU（显存/带宽/BF16 算力/PCIe），并给出「Q4 + 上下文 KV + 运行时 ≈ 多少、能否跑、decode 上限、prefill 下限」。下方是**学习路线图**：先标出「KV 核心路径」（LLM 结构 → KV → Prefix → Paged → 显存计算器，约 3 小时），再列 5 阶段 / 13 章的完整地图（其余为进阶选修；该地图默认折叠，点「完整地图 · 进阶选修」展开）；章节节点直达 `#<chapter>/think`，显存计算器作为工具链接；完成章节显示 ✓。
 2. **前测**：10 题、评分；**提交前不显示对错和解释**；分数与答案存 `localStorage`，作为基线。可重做。
 3. **章节三段式（硬性）**：十三个学习章节（Transformer 与 LLM / LLM 结构 / GPU / NPU 与国产算力 / CUDA 执行模型 / KV / Prefix / Paged / 推理网络总览 / NCCL 学习章节 / ECN + DCQCN / LLM 训练 / LLM 优化）都必须按「猜猜看 → 探索阅读 → 我问你答」组织；`transformer`/`anatomy`/`net`/`train`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt` 是文档型章节（无代码 pane，探索阶段是整篇教程 + 分节跳转）。
    - 猜猜看：3 道预测题，选完才揭示，不计分；也可以直接跳过，探索阅读始终可进；
