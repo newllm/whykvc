@@ -5,7 +5,7 @@
 每个结论都有可执行代码和断言；不需要 LLM 权重，clone 下来就能跑。
 
 - **开始学习**：[在线交互页（前测 + 学习路线图）](https://newllm.github.io/whykvc/web/#think) · [本地打开](web/index.html#think)（双击即可，离线可用）
-- **分章入口**：[认识 GPU](web/index.html#gpu) · [认识 LLM](web/index.html#transformer) · [认识 KVCache](web/index.html#kv) · [推理网络](web/index.html#net) · [LLM 优化](web/index.html#opt) · [名词表](web/index.html#glossary) · [学习反馈](web/index.html#feedback)
+- **分章入口（在线）**：[认识 GPU](https://newllm.github.io/whykvc/web/#gpu) · [认识 LLM](https://newllm.github.io/whykvc/web/#transformer) · [认识 KVCache](https://newllm.github.io/whykvc/web/#kv) · [推理网络](https://newllm.github.io/whykvc/web/#net) · [LLM 优化](https://newllm.github.io/whykvc/web/#opt) · [名词表](https://newllm.github.io/whykvc/web/#glossary) · [学习反馈](https://newllm.github.io/whykvc/web/#feedback)
 
 [![whykvc 交互式学习页：KV cache 探索页](docs/images/reader.png)](https://newllm.github.io/whykvc/web/#kv/explore)
 
