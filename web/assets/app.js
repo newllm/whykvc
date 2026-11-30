@@ -685,9 +685,9 @@
       : stageIdx + 1 + " / " + STAGE_NAMES.length;
     nav.innerHTML =
       '<div class="stepnav-head">' +
-      '<div class="stepnav-head-main"><span>章节导航</span>' +
-      '<b class="stepnav-chapter" title="' + esc(CHAPTER_LABELS[ch]) + '">' + esc(CHAPTER_LABELS[ch]) + "</b></div>" +
-      '<b class="stepnav-count">' + headCount + "</b>" +
+      '<div class="stepnav-head-main">' +
+      '<b class="stepnav-chapter" title="' + esc(CHAPTER_LABELS[ch]) + '">' + esc(CHAPTER_LABELS[ch]) + "</b>" +
+      '<div class="stepnav-meta"><span>章节导航</span><b class="stepnav-count">' + headCount + "</b></div></div>" +
       '<button class="stepnav-toggle" type="button" aria-expanded="true" aria-label="收起章节导航">‹</button></div>' +
       '<div class="stage-nav">' + stagesHTML + "</div>" +
       (showSteps

@@ -1640,10 +1640,11 @@ html[data-theme="light"] .rt-chips span { background: #eef3f8; color: #516274; }
   padding: 10px 8px 8px 12px;
   border-bottom: 1px solid var(--line);
 }
-.stepnav-head-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.stepnav-head-main > span { font: 11px var(--mono); letter-spacing: .08em; color: var(--dim); }
-.stepnav-chapter { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 650; color: var(--fg); }
-.stepnav-head > b { margin-left: auto; font: 11px var(--mono); color: var(--faint); }
+.stepnav-head-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.stepnav-chapter { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 650; color: var(--fg); }
+.stepnav-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.stepnav-meta > span { font: 11px var(--mono); letter-spacing: .08em; color: var(--dim); }
+.stepnav-count { flex: 0 0 auto; font: 11px var(--mono); color: var(--faint); }
 .stepnav-toggle {
   width: 24px;
   height: 24px;
