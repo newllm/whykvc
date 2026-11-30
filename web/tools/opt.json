@@ -691,7 +691,8 @@
           "把最新论文里的技术全部打开"
         ],
         "answer": 1,
-        "why": "不同 workload 的瓶颈不同：prefill 常 compute-bound，decode 常 memory-bound，长上下文可能容量/带宽受限，多卡可能通信受限。先测量再选技术，避免把优化做在非瓶颈上。"
+        "why": "不同 workload 的瓶颈不同：prefill 常 compute-bound，decode 常 memory-bound，长上下文可能容量/带宽受限，多卡可能通信受限。先测量再选技术，避免把优化做在非瓶颈上。",
+        "step": 0
       },
       {
         "q": "FlashAttention 主要省的是什么？",
@@ -701,7 +702,8 @@
           "HBM 流量：避免把 N×N 分数/概率矩阵写回再读"
         ],
         "answer": 2,
-        "why": "FlashAttention 用 tiling + online softmax 把 N×N 中间结果留在 SRAM，HBM 只搬 Q/K/V/O；FLOPs 仍是 O(N²)。所以它主要加速 IO/带宽受限的 attention（prefill 大 N 收益最大），decode q=1 收益很小。"
+        "why": "FlashAttention 用 tiling + online softmax 把 N×N 中间结果留在 SRAM，HBM 只搬 Q/K/V/O；FLOPs 仍是 O(N²)。所以它主要加速 IO/带宽受限的 attention（prefill 大 N 收益最大），decode q=1 收益很小。",
+        "step": 2
       },
       {
         "q": "量化为什么对 decode 特别有效？",
@@ -711,7 +713,8 @@
           "因为量化减少了 FLOPs"
         ],
         "answer": 0,
-        "why": "decode batch=1 时算术强度很低，时间由 HBM 字节数决定；权重/KV 从 BF16 降到 FP8/INT4，字节近似按比例下降，decode 时间也近似按比例下降。量化不改变 FLOPs 数量级，也不改时钟。"
+        "why": "decode batch=1 时算术强度很低，时间由 HBM 字节数决定；权重/KV 从 BF16 降到 FP8/INT4，字节近似按比例下降，decode 时间也近似按比例下降。量化不改变 FLOPs 数量级，也不改时钟。",
+        "step": 4
       }
     ],
     "reflect": [
@@ -755,6 +758,7 @@
         "bucket": "engine",
         "why": "continuous batching/chunked prefill/prefix cache/PD/CUDA Graph 的调度策略、量化方案与校准、投机解码参数（γ/草稿 LLM）都是推理引擎的决策，直接决定优化是否落地。"
       }
-    ]
+    ],
+    "open": "业务是超长输入、极短输出，你会优先上哪一项优化？"
   }
 }

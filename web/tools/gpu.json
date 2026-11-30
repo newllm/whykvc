@@ -529,7 +529,8 @@
           "只有 L2，没有 L1"
         ],
         "answer": 0,
-        "why": "GPU 每个 SM 有统一的 L1/shared SRAM（carveout 可配），芯片级还有 L2（H100 ~50 MiB）。只是它没有 CPU 那种大 LLC 和多核目录一致性，所以讨论时常直接说 HBM 带宽。"
+        "why": "GPU 每个 SM 有统一的 L1/shared SRAM（carveout 可配），芯片级还有 L2（H100 ~50 MiB）。只是它没有 CPU 那种大 LLC 和多核目录一致性，所以讨论时常直接说 HBM 带宽。",
+        "step": 5
       },
       {
         "q": "GPU 算力高这么多，会取代 CPU 吗？",
@@ -539,7 +540,8 @@
           "会：算力高就够"
         ],
         "answer": 1,
-        "why": "GPU 不能启动系统、响应中断、做 IO/DMA 配置，也不擅长分支和小任务（launch 3–8 µs）。CPU 是 host，GPU 是被下发的加速器；Amdahl 还说明串行部分决定上限。"
+        "why": "GPU 不能启动系统、响应中断、做 IO/DMA 配置，也不擅长分支和小任务（launch 3–8 µs）。CPU 是 host，GPU 是被下发的加速器；Amdahl 还说明串行部分决定上限。",
+        "step": 3
       },
       {
         "q": "LLM 为什么适合 GPU？",
@@ -549,7 +551,8 @@
           "矩阵乘/attention 可并行、数据复用高、能靠 batch 摊薄权重读取"
         ],
         "answer": 2,
-        "why": "LLM 的主体是规则的大矩阵乘和 attention，天然可拆成上万独立线程；权重/KV 被大量 token 复用，GPU 的海量 lane、Tensor Core 和 HBM 带宽正好匹配。GPU 主频其实比 CPU 低。"
+        "why": "LLM 的主体是规则的大矩阵乘和 attention，天然可拆成上万独立线程；权重/KV 被大量 token 复用，GPU 的海量 lane、Tensor Core 和 HBM 带宽正好匹配。GPU 主频其实比 CPU 低。",
+        "step": 2
       }
     ],
     "reflect": [
@@ -593,6 +596,7 @@
         "bucket": "engine",
         "why": "选 CUDA/ROCm/CANN/HCU 哪条栈、怎么批处理、怎么用 CUDA Graph/多 stream 减少 launch、怎么安排 H2D/D2H 和 KV 布局，都由推理引擎决定。"
       }
-    ]
+    ],
+    "open": "如果服务从 RTX 4090 换到 80 GB 卡，你会先重算哪三个量？为什么？"
   }
 }

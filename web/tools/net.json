@@ -312,7 +312,8 @@
           "消息小，但每层都做、对延迟敏感"
         ],
         "answer": 2,
-        "why": "decode 每步只处理 1 个 token，all-reduce 的固定延迟和每层同步占比很高；小消息看延迟，大消息才看带宽。"
+        "why": "decode 每步只处理 1 个 token，all-reduce 的固定延迟和每层同步占比很高；小消息看延迟，大消息才看带宽。",
+        "step": 1
       },
       {
         "q": "PD 分离时，prefill 池把 KV 交给 decode 池，最理想走哪条路？",
@@ -322,7 +323,8 @@
           "先写磁盘再读"
         ],
         "answer": 0,
-        "why": "KV 体积大、每请求一次；RDMA/NVLink 避免 host 拷贝，TCP 会多两次内存拷贝和更高延迟。"
+        "why": "KV 体积大、每请求一次；RDMA/NVLink 避免 host 拷贝，TCP 会多两次内存拷贝和更高延迟。",
+        "step": 4
       },
       {
         "q": "NCCL_DEBUG=INFO 里看到 NET/Socket，最先查什么？",
@@ -332,7 +334,8 @@
           "batch size 和 temperature"
         ],
         "answer": 1,
-        "why": "NET/Socket 表示没走 RDMA；优先确认 NCCL_IB_HCA、NCCL_IB_GID_INDEX、show_gids 和 ibv_devinfo 的 link state。"
+        "why": "NET/Socket 表示没走 RDMA；优先确认 NCCL_IB_HCA、NCCL_IB_GID_INDEX、show_gids 和 ibv_devinfo 的 link state。",
+        "step": 3
       }
     ],
     "reflect": [
@@ -376,6 +379,7 @@
         "bucket": "engine",
         "why": "什么时候 prefill、搬到哪个 decode 池、池子怎么扩缩容，都是推理引擎的调度策略。"
       }
-    ]
+    ],
+    "open": "PD 分离收益不明显，你先查网络、KV 迁移，还是两池比例？"
   }
 }

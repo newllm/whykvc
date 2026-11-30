@@ -548,7 +548,8 @@
           "ECN 提前细粒度降速，PFC 在队列接近溢出时兜底"
         ],
         "answer": 2,
-        "why": "ECN/DCQCN 在队列还小的时候标记 CE、让发送端降速；PFC 在 XOFF 处暂停上游，防止已经来不及降速的流量丢包。推荐组合是 ECN 阈值低于 PFC XOFF、PFC 只对 lossless 队列开。"
+        "why": "ECN/DCQCN 在队列还小的时候标记 CE、让发送端降速；PFC 在 XOFF 处暂停上游，防止已经来不及降速的流量丢包。推荐组合是 ECN 阈值低于 PFC XOFF、PFC 只对 lossless 队列开。",
+        "step": 4
       },
       {
         "q": "RDMA lossless 流量常见的 DSCP → TC → PFC priority 映射是哪一组？",
@@ -558,7 +559,8 @@
           "DSCP 48 → TC 6 → PFC priority 6（给 CNP 用）"
         ],
         "answer": 0,
-        "why": "示例映射是 RDMA lossless 用 DSCP 26/TC 3/PFC 3；NCCL_IB_TC=106 常见对应 DSCP 26 加 ECN 位。DSCP 48/TC 6 一般留给 CNP 这类高优先级控制流量。"
+        "why": "示例映射是 RDMA lossless 用 DSCP 26/TC 3/PFC 3；NCCL_IB_TC=106 常见对应 DSCP 26 加 ECN 位。DSCP 48/TC 6 一般留给 CNP 这类高优先级控制流量。",
+        "step": 5
       },
       {
         "q": "ECN 的阈值应该比 PFC XOFF 高还是低？",
@@ -568,7 +570,8 @@
           "无所谓，两者独立"
         ],
         "answer": 1,
-        "why": "ECN max 必须低于 PFC XOFF（例如 max=5、XOFF=6），否则队列先到 XOFF 触发 pause，ECN 根本来不及生效（仿真里 6/12 就退化成只有 PFC）。"
+        "why": "ECN max 必须低于 PFC XOFF（例如 max=5、XOFF=6），否则队列先到 XOFF 触发 pause，ECN 根本来不及生效（仿真里 6/12 就退化成只有 PFC）。",
+        "step": 6
       }
     ],
     "reflect": [
@@ -612,6 +615,7 @@
         "bucket": "engine",
         "why": "队列怎么划、PFC 开哪个 priority、ECN 阈值多少、NCCL_IB_TC/GID/HCA 怎么设，都是推理引擎/网络运维的配置决策；配错就会保护错流量或让 NCCL 回退 Socket。"
       }
-    ]
+    ],
+    "open": "PFC 频繁 pause，你先改 ECN 阈值，还是重新规划队列和 PFC 域？"
   }
 }

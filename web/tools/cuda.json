@@ -436,7 +436,8 @@
           "和 block 数一样多"
         ],
         "answer": 1,
-        "why": "block 是调度单位，整个 block 只能落在一个 SM 上；所以它内部的 shared memory 和 __syncthreads 才能工作。"
+        "why": "block 是调度单位，整个 block 只能落在一个 SM 上；所以它内部的 shared memory 和 __syncthreads 才能工作。",
+        "step": 1
       },
       {
         "q": "32 个线程各读 4 B、地址连续，会触及几个 32 B sector？",
@@ -446,7 +447,8 @@
           "4 个"
         ],
         "answer": 2,
-        "why": "32 × 4 B = 128 B 连续地址，正好是 4 个 32 B sector；这是 coalesced 访问的理想情况，有效带宽 100%。"
+        "why": "32 × 4 B = 128 B 连续地址，正好是 4 个 32 B sector；这是 coalesced 访问的理想情况，有效带宽 100%。",
+        "step": 3
       },
       {
         "q": "H100 级 decode 的 arithmetic intensity 约 0.94 FLOP/B，说明什么？",
@@ -456,7 +458,8 @@
           "算力已经打满，应该继续堆 FLOPS"
         ],
         "answer": 0,
-        "why": "拐点是 295.5 FLOP/B，0.94 远在左侧，说明每搬 1 B 只做不到 1 次浮点运算，时间由 HBM 带宽决定，而不是 Tensor Core 算力。"
+        "why": "拐点是 295.5 FLOP/B，0.94 远在左侧，说明每搬 1 B 只做不到 1 次浮点运算，时间由 HBM 带宽决定，而不是 Tensor Core 算力。",
+        "step": 4
       }
     ],
     "reflect": [
@@ -500,6 +503,7 @@
         "bucket": "engine",
         "why": "capture/replay、batch bucket、块布局与预取、KV 量化都是推理引擎/运行时的决策；它们减少 launch 或字节，但不改变 LLM 结构。"
       }
-    ]
+    ],
+    "open": "decode 突然变慢，你先查 launch 开销、occupancy 还是 HBM 字节？说说你的排查顺序。"
   }
 }
