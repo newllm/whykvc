@@ -53,12 +53,12 @@
     }
   }
 
-  function mount(nav, content) {
+  function mount(nav, content, storeKey) {
     if (!nav || !content) return null;
     const layout = nav.closest(".tool-layout");
     const viewEl = nav.closest(".view");
     const view = viewEl || document.scrollingElement || document.documentElement;
-    const key = content.id || "tool";
+    const key = storeKey || content.id || "tool";
     const reduce =
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const saved = readStore();
@@ -215,6 +215,14 @@
       const hit = flat.find((x) => x.id === btn.dataset.target);
       if (hit) mark(hit);
       lock = Date.now() + 1200; // keep the clicked item active while the scroll settles
+      // On narrow screens the open rail can eat half the viewport; collapse it
+      // after a jump so the target section gets the full width back.
+      if (window.innerWidth <= 980 && !collapsed) {
+        collapsed = true;
+        saveStore(key, collapsed);
+        applyCollapsed();
+        syncNavOffset();
+      }
       target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     });
 

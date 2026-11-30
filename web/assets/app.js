@@ -34,7 +34,7 @@
 
   const kv = D.kv;
   const MAX_GEN = TR.generated.length;
-  const VIEWS = ["think", "kv", "prefix", "paged", "transformer", "anatomy", "calc", "train", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "feedback"];
+  const VIEWS = ["think", "kv", "prefix", "paged", "transformer", "anatomy", "calc", "train", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "glossary", "feedback"];
   const state = { view: "think", step: 0, genStep: MAX_GEN, playing: false, timer: null };
 
   const $ = (sel) => document.querySelector(sel);
@@ -54,6 +54,7 @@
     gpu: $("#view-gpu"),
     npu: $("#view-npu"),
     opt: $("#view-opt"),
+    glossary: $("#view-glossary"),
     feedback: $("#view-feedback"),
     tabs: Array.from(document.querySelectorAll("#tabs [data-view]")),
     code: $("#code"),
@@ -94,6 +95,7 @@
     anatomyBody: $("#anatomy-body"),
     anatomyMain: $("#anatomy-main"),
     calcBody: $("#calc"),
+    glossaryBody: $("#glossary-body"),
     trainBody: $("#train-body"),
     netBody: $("#net-body"),
     ncclBody: $("#nccl-body"),
@@ -186,7 +188,7 @@
   function renderDoc(step, index) {
     const n = kv.steps.length;
     const think = step.think
-      ? '<details class="thinkbox step-think"><summary>请回答：' + esc(step.think.q) +
+      ? '<details class="thinkbox step-think"><summary>猜猜看：' + esc(step.think.q) +
         "</summary><p>" + esc(step.think.a) + "</p></details>"
       : "";
     el.doc.innerHTML =
@@ -658,12 +660,10 @@
     const lesson = LK.progress.lesson(ch);
     const stageIdx = STAGE_NAMES.indexOf(stage);
 
-    const attrCards = (D.lessons[ch] && D.lessons[ch].attribution) || [];
-    const attrDone = !attrCards.length || !!lesson.attributionSubmitted;
     const stageDefs = [
-      ["think", "请回答", lesson.think ? "✓" : ""],
+      ["think", "猜猜看", lesson.think ? "✓" : "可选"],
       ["explore", "探索阅读", (lesson.exploreMax || 0) + " / " + steps.length],
-      ["reflect", "反思与总结", lesson.summary ? "✓" : attrDone ? "待总结" : "待归因"],
+      ["reflect", "我问你答", lesson.summary ? "✓" : "可选"],
     ];
     const stagesHTML = stageDefs
       .map(
@@ -813,7 +813,7 @@
         '<div class="code-scroll" data-kv-code="' + i + '"></div></div>'
       : "";
     const think = step.think
-      ? '<details class="thinkbox step-think"><summary>请回答：' + esc(step.think.q) +
+      ? '<details class="thinkbox step-think"><summary>猜猜看：' + esc(step.think.q) +
         "</summary><p>" + esc(step.think.a) + "</p></details>"
       : "";
     const viz = step.viz && step.viz !== "none"
@@ -1497,6 +1497,8 @@
       });
     } else if (DOC_CHAPTERS.includes(view)) {
       renderDocStage(view);
+    } else if (view === "glossary") {
+      LK.glossary.render(el.glossaryBody, D.glossary);
     } else if (view === "feedback") {
       LK.workshop.renderFeedback(el.feedbackBody, {
         preQuiz: D.think.quiz,
@@ -1644,7 +1646,7 @@
       const detail = e.detail || {};
       if (!VIEWS.includes(detail.view)) return;
       if (CHAPTERS.includes(detail.view) || DOC_CHAPTERS.includes(detail.view)) {
-        // 旧链接/题库里用 summary 表示「反思与总结」，路由统一成 reflect。
+        // 旧链接/题库里用 summary 表示「我问你答」，路由统一成 reflect。
         const stage = detail.stage === "summary" ? "reflect" : detail.stage;
         if (stage && STAGE_NAMES.includes(stage)) {
           state.stages[detail.view] = stage;
@@ -1804,6 +1806,7 @@
   buildDots();
   if (LK.sectionnav) {
     LK.sectionnav.mount($("#toc-calc"), el.calcBody);
+    LK.sectionnav.mount($("#toc-glossary"), el.glossaryBody, "glossary");
   }
   codeView = LK.codeview.mount(el.code, kv.lines);
   prefixCode = LK.codeview.mount(el.prefixCode, LK_DATA.prefix.lines);
