@@ -211,7 +211,8 @@
           "约 16 B（权重 2 + 梯度 2 + 优化器 12）"
         ],
         "answer": 2,
-        "why": "权重和梯度各 2 B，AdamW 的 m/v 是 fp32 共 8 B，再加 fp32 master 4 B，合计约 16 B/参数；还没算激活。"
+        "why": "权重和梯度各 2 B，AdamW 的 m/v 是 fp32 共 8 B，再加 fp32 master 4 B，合计约 16 B/参数；还没算激活。",
+        "step": 1
       },
       {
         "q": "ZeRO-3 / FSDP 相比 ZeRO-1 多切了什么？",
@@ -221,7 +222,8 @@
           "只切 batch"
         ],
         "answer": 0,
-        "why": "ZeRO-1 切优化器状态，ZeRO-2 再加梯度，ZeRO-3/FSDP 连参数也分片；代价是前向要 all-gather 参数。"
+        "why": "ZeRO-1 切优化器状态，ZeRO-2 再加梯度，ZeRO-3/FSDP 连参数也分片；代价是前向要 all-gather 参数。",
+        "step": 2
       },
       {
         "q": "激活重算（checkpointing）省显存，代价是什么？",
@@ -231,7 +233,8 @@
           "减少并发数"
         ],
         "answer": 1,
-        "why": "forward 只存每层输入，反向时重新计算中间激活；用计算换显存，通常多 30% 左右计算量。"
+        "why": "forward 只存每层输入，反向时重新计算中间激活；用计算换显存，通常多 30% 左右计算量。",
+        "step": 2
       }
     ],
     "reflect": [
@@ -275,6 +278,7 @@
         "bucket": "engine",
         "why": "怎么切、切到哪、何时 all-gather/recompute/offload，是训练框架/引擎的并行策略。"
       }
-    ]
+    ],
+    "open": "单卡装不下模型，ZeRO-3、TP、offload 你会先选哪个？"
   }
 }

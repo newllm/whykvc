@@ -659,11 +659,13 @@
     const stage = stageOf(ch);
     const lesson = LK.progress.lesson(ch);
     const stageIdx = STAGE_NAMES.indexOf(stage);
+    const guessed = Object.keys(lesson.thinkAnswers || {}).length;
+    const thinkTotal = ((D.lessons[ch] || {}).think || []).length;
 
     const stageDefs = [
-      ["think", "猜猜看", lesson.think ? "✓" : "可选"],
-      ["explore", "探索阅读", (lesson.exploreMax || 0) + " / " + steps.length],
-      ["reflect", "我问你答", lesson.summary ? "✓" : "可选"],
+      ["think", "🤔 猜猜看", lesson.think ? "✓" : guessed ? guessed + " / " + thinkTotal : "可选"],
+      ["explore", "🔍 探索阅读", (lesson.exploreMax || 0) + " / " + steps.length],
+      ["reflect", "💬 我问你答", lesson.summary ? "✓" : "可选"],
     ];
     const stagesHTML = stageDefs
       .map(
@@ -803,6 +805,12 @@
 
   function kvFlowSectionHTML(ch, step, i, cfg) {
     const ranges = step.codeRanges || [];
+    const guessRefs = ((D.lessons[ch] || {}).think || [])
+      .map((q, qi) => ({ q, qi }))
+      .filter(({ q }) => q.step === i)
+      .map(({ qi }) => '<a class="guess-ref" href="#' + ch + '/think">💡 对应猜猜看 Q' + (qi + 1) + "</a>")
+      .join("");
+    const guessBlock = guessRefs ? '<div class="guess-refs">' + guessRefs + "</div>" : "";
     const rangeLabel = ranges.length
       ? "本节代码 " + ranges.slice().sort((a, b) => a.start - b.start)
         .map((r) => r.start + "–" + r.end).join(" · ") + " 行"
@@ -822,6 +830,7 @@
     return '<section class="kv-sec" data-kv-sec="' + i + '" id="' + ch + '-sec-' + i + '">' +
       '<div class="sec-pos">' + pad2(i + 1) + " / " + pad2(cfg.n) + "</div>" +
       "<h2>" + esc(step.title) + "</h2>" +
+      guessBlock +
       '<p class="hint">' + esc(step.hint) + "</p>" +
       think +
       code +
@@ -1134,9 +1143,10 @@
   }
 
   function injectDocSectionNav(ch, body) {
-    body.querySelectorAll(".doc-sec-next, .sec-pos, .read-pos").forEach((n) => n.remove());
+    body.querySelectorAll(".doc-sec-next, .sec-pos, .read-pos, .guess-refs").forEach((n) => n.remove());
     const secs = Array.from(body.querySelectorAll("h2.sec-title"));
     if (!secs.length) return;
+    const thinks = ((D.lessons[ch] || {}).think || []);
     const pos = document.createElement("div");
     pos.className = "read-pos";
     pos.dataset.docPos = "1";
@@ -1151,6 +1161,21 @@
       badge.className = "sec-pos";
       badge.textContent = String(i + 1).padStart(2, "0") + " / " + String(secs.length).padStart(2, "0");
       h2.parentNode.insertBefore(badge, h2);
+      const refs = thinks
+        .map((q, qi) => ({ q, qi }))
+        .filter(({ q }) => q.step === i);
+      if (refs.length) {
+        const wrap = document.createElement("div");
+        wrap.className = "guess-refs";
+        refs.forEach(({ qi }) => {
+          const a = document.createElement("a");
+          a.className = "guess-ref";
+          a.href = "#" + ch + "/think";
+          a.textContent = "💡 对应猜猜看 Q" + (qi + 1);
+          wrap.appendChild(a);
+        });
+        h2.parentNode.insertBefore(wrap, h2.nextSibling);
+      }
     });
   }
 

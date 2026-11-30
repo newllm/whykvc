@@ -1179,6 +1179,38 @@ body[data-view="paged"] .timeline { display: flex; }
 .read-pos { position: sticky; top: 0; z-index: 8; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--line); color: var(--accent); font: 11px var(--mono); letter-spacing: .08em; }
 .sec-pos { margin: 30px 0 4px; color: var(--faint); font: 11px var(--mono); letter-spacing: .08em; }
 .sec-pos + h2.sec-title { margin-top: 4px; }
+
+/* 💡 猜猜看 → 探索阅读 的线索标记 */
+.guess-refs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.guess-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 183, 3, .4);
+  border-radius: 999px;
+  background: rgba(255, 183, 3, .08);
+  color: var(--accent-2);
+  font: 11px var(--mono);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.guess-ref:hover { text-decoration: none; border-color: var(--accent-2); }
+
+/* 🔁 前后对照：猜猜看 vs 现在 */
+.guess-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 6px; }
+.guess-row { padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; }
+.guess-row.right { border-left: 3px solid var(--green); }
+.guess-row.wrong { border-left: 3px solid var(--red); }
+.guess-row.skipped { border-left: 3px solid var(--line); }
+.guess-q { font-size: 13px; line-height: 1.6; }
+.guess-q b { color: var(--accent); font: 11px var(--mono); margin-right: 4px; }
+.guess-a { margin-top: 4px; color: var(--dim); font: 11.5px var(--mono); }
+.guess-mark.ok { color: var(--green); }
+.guess-mark.bad { color: var(--red); }
+.guess-answer { margin-top: 6px; }
+.guess-answer summary { cursor: pointer; color: var(--faint); font-size: 11.5px; }
+.guess-answer p { margin: 5px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.7; }
 .kv-sec { padding: 0; border: 0; margin: 0; }
 .kv-sec h2 { margin: 4px 0 8px; font-size: 20px; letter-spacing: -.01em; }
 .kv-sec .kv-sec-code { margin: 14px 0 16px; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--panel-2); }
@@ -1403,10 +1435,12 @@ html[data-theme="light"] .skip { color: #fff; }
 .summarycard { margin: 14px 0; padding: 14px 16px; background: #0b1119; border: 1px solid var(--line); border-radius: 10px; }
 .summarycard > b { color: var(--accent); font-size: 12px; letter-spacing: .08em; }
 .summarycard p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.8; color: var(--fg); }
+.summarycard > summary { cursor: pointer; color: var(--accent); font-size: 12px; letter-spacing: .04em; }
 .summarycard details { margin-top: 8px; }
 .summarycard summary { cursor: pointer; color: var(--dim); font-size: 12px; }
 
-html[data-theme="light"] .summarycard { background: #fff; border-color: var(--line); }
+html[data-theme="light"] .summarycard,
+html[data-theme="light"] .guess-row { background: #fff; border-color: var(--line); }
 
 /* ===================== four-stage chapters + homework ===================== */
 

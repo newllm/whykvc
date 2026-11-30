@@ -307,7 +307,7 @@
       "</div>" +
       '<p class="roadmap-note"><b>完整地图 · 进阶选修</b>：带 ✓ 的是已完成章节；也可以直接点任意章节跳转。</p>' +
       '<div class="rm-route">' +
-      '<a class="rm-endpoint rm-start" href="#think"><span class="rm-dot">00</span><span><b>猜猜看 · 前测</b><small>先猜，再学</small></span></a>' +
+      '<a class="rm-endpoint rm-start" href="#think"><span class="rm-dot">00</span><span><b>🤔 猜猜看 · 前测</b><small>先猜，再学</small></span></a>' +
       phases +
       '<a class="rm-endpoint rm-finish" href="#feedback"><span class="rm-dot">06</span><span><b>学习反馈</b><small>后测 / 对照</small></span></a>' +
       "</div></section>";
@@ -965,7 +965,7 @@
 
     const thinkTitle = chapter === "net" ? "先猜，再去看网络" : chapter === "train" ? "先猜，再算这笔账" : "先猜，再进代码";
     el.innerHTML =
-      '<div class="doc-kicker">' + esc(CHAPTER_LABELS[chapter]) + " · 猜猜看</div>" +
+      '<div class="doc-kicker">' + esc(CHAPTER_LABELS[chapter]) + " · 🤔 猜猜看</div>" +
       '<h2>' + thinkTitle + "</h2>" +
       '<p class="hint">不用查资料，凭直觉猜；选完才出现解释。猜错也没关系，探索阶段会用代码和数字替你验证。</p>' +
       '<div class="qprogress"><span>已想 ' + answered + " / " + n + "</span><span>" +
@@ -1005,10 +1005,49 @@
     const answered = quiz.filter((q, i) => answers[i] !== undefined).length;
     // 所有回答都是可选：完成本章不校验归因/反思/总结/测验，鼓励但不强迫。
     const rerender = () => W.renderStageReview(el, chapter, prompts, attribution, summary, onChange);
+    const letter = (k) => String.fromCharCode(65 + k);
+    const thinkQs = content.think || [];
+    const thinkAns = p.thinkAnswers || {};
+    const thinkAnswered = thinkQs.filter((q, i) => thinkAns[q.id || i] !== undefined).length;
+    const thinkRight = thinkQs.filter((q, i) => thinkAns[q.id || i] === q.answer).length;
+    const guessHTML = thinkQs.length
+      ? '<h3 class="sec-title">🔁 前后对照：你当时的猜测</h3>' +
+        '<p class="hint">先回想当时的直觉，再展开正确答案；猜错的那题，就是本章最值得复盘的线索。</p>' +
+        '<div class="guess-list">' +
+        thinkQs.map((q, i) => {
+          const chosen = thinkAns[q.id || i];
+          const done = chosen !== undefined;
+          const right = done && chosen === q.answer;
+          return '<div class="guess-row' + (done ? (right ? " right" : " wrong") : " skipped") + '">' +
+            '<div class="guess-q"><b>Q' + (i + 1) + '</b> ' + esc(q.q) + "</div>" +
+            '<div class="guess-a">' +
+            (done
+              ? "你当时选：" + letter(chosen) + ". " + esc(q.options[chosen] || "") +
+                (right ? ' <span class="guess-mark ok">✓ 猜对了</span>' : ' <span class="guess-mark bad">✗ 猜错了</span>')
+              : "当时没选；现在对照答案也来得及") +
+            "</div>" +
+            '<details class="guess-answer"><summary>看正确答案与解释</summary>' +
+            "<p><b>正确：" + letter(q.answer) + ". " + esc(q.options[q.answer] || "") + "</b></p>" +
+            "<p>" + esc(q.why || "") + "</p></details>" +
+            "</div>";
+        }).join("") +
+        "</div>"
+      : "";
+    const openQ = content.open || "";
+    const openHTML = openQ
+      ? '<h3 class="sec-title">🧠 开放思考（没有标准答案）</h3>' +
+        '<div class="rprompt"><label for="stage-open">' + esc(openQ) + "</label>" +
+        '<textarea id="stage-open" rows="3">' + esc(p.openText || "") + "</textarea>" +
+        '<p class="hint">不判分，也没有参考；写的是你自己的工程判断。</p></div>'
+      : "";
 
     const quizHTML = quiz.length
-      ? '<h3 class="sec-title">章节测验（可选） · ' + quiz.length + " 题</h3>" +
-        '<p class="hint">想自测就做；不做也不影响完成，提交后才有得分和解释。</p>' +
+      ? '<h3 class="sec-title">⚡ 快问快答（后测对照） · ' + quiz.length + " 题</h3>" +
+        '<p class="hint">' +
+        (thinkAnswered
+          ? "猜猜看答了 " + thinkAnswered + " / " + thinkQs.length + "（对 " + thinkRight + "）；"
+          : "猜猜看跳过了；") +
+        "这里换个问法再验一次；不做也不影响完成，提交后才有得分和解释。</p>" +
         '<div class="quiz">' +
         quiz.map((q, i) => {
           const chosen = answers[i];
@@ -1041,28 +1080,33 @@
       : "";
 
     el.innerHTML =
-      '<div class="doc-kicker">' + esc(CHAPTER_LABELS[chapter]) + " · 我问你答</div>" +
+      '<div class="doc-kicker">' + esc(CHAPTER_LABELS[chapter]) + " · 💬 我问你答</div>" +
       '<h2>我问你答：把这一章讲给未来的自己听</h2>' +
       '<p class="hint">没有标准答案，写不写、写几条都行；想留下痕迹就写两句，不想写直接点下面的按钮。归因、总结和章节测验都是可选加餐，参考默认折叠。</p>' +
       (complete
         ? ""
         : '<div class="reuse-actions"><button class="btn ghost" id="stage-review-skip">不想写，直接完成本章 →</button></div>') +
       '<div class="qprogress"><span>写下的回答 ' + filled + " / " + promptList.length + '</span><span>全部可选 · 只存本机</span></div>' +
+      guessHTML +
+      '<h3 class="sec-title">⚠️ 易错红线（避坑复盘）</h3>' +
+      '<p class="hint">这些是初学者最容易混淆的边界；先自己想 3 秒，再展开参考。</p>' +
       promptList.map(
         (q, i) =>
           '<div class="rprompt"><label for="ref-' + (q.id || i) + '">' + (i + 1) + ". " + esc(q.q) + "</label>" +
           '<textarea id="ref-' + (q.id || i) + '" data-ref="' + (q.id || i) + '" rows="3">' + esc(saved[q.id || i] || "") + "</textarea>" +
           '<details class="thinkbox"><summary>对照参考</summary><p>' + esc(q.ref) + "</p></details></div>"
       ).join("") +
-      '<h3 class="sec-title">归因（可选）：这一步是谁的工作？</h3>' +
+      '<h3 class="sec-title">🧩 归因（可选）：这一步是谁的工作？</h3>' +
       '<div id="stage-attr"></div>' +
-      '<h3 class="sec-title">总结（可选）：想写再写</h3>' +
+      '<h3 class="sec-title">📝 一句话总结（可选）：带走核心结论</h3>' +
       '<div class="rprompt"><label for="stage-summary">我的总结</label>' +
-      '<textarea id="stage-summary" rows="5">' + esc(p.summaryText || "") + "</textarea></div>" +
+      '<textarea id="stage-summary" rows="3">' + esc(p.summaryText || "") + "</textarea></div>" +
       quizHTML +
-      '<h3 class="sec-title">参考总结</h3>' +
-      '<div class="summarycard"><b>参考总结 · 概要</b><p>' + esc(summary.brief) + "</p>" +
-      '<details><summary>详细描述</summary><p>' + esc(summary.detail) + "</p></details></div>" +
+      openHTML +
+      '<h3 class="sec-title">📚 参考总结</h3>' +
+      '<details class="summarycard"><summary>先自己回答，再展开参考（概要 + 详细）</summary>' +
+      "<p><b>概要：</b>" + esc(summary.brief) + "</p>" +
+      "<p><b>详细：</b>" + esc(summary.detail) + "</p></details>" +
       '<div class="reuse-actions"><button class="btn primary" id="stage-review-done">' +
       (complete ? "重新标记完成" : "完成本章 →") + "</button>" +
       '<button class="btn ghost" id="stage-export-md">导出 Markdown</button>' +
@@ -1098,6 +1142,12 @@
       saveLesson(chapter, { summaryText: ta.value });
       refreshGate();
     });
+    const openTa = el.querySelector("#stage-open");
+    if (openTa) {
+      openTa.addEventListener("input", () => {
+        saveLesson(chapter, { openText: openTa.value });
+      });
+    }
     el.querySelectorAll("[data-cq]").forEach((b) =>
       b.addEventListener("click", () => {
         if (submitted) return;
@@ -1392,6 +1442,10 @@
     (content.attribution || []).forEach((c) => {
       parts.push("- " + c.label + " → " + ((p.attribution || {})[c.id] || "未归类"));
     });
+    if (content.open) {
+      parts.push("", "## 开放思考", "", content.open, "",
+        (p.openText || "").trim() || "（未填写）");
+    }
     parts.push("");
     if ((content.quiz || []).length) {
       parts.push("## 章节测验", "");

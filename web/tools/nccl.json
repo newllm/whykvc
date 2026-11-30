@@ -574,7 +574,8 @@
           "8 步"
         ],
         "answer": 1,
-        "why": "all-reduce = reduce-scatter（N−1 步）+ all-gather（N−1 步），所以是 2(N−1) = 14 步；每步每卡只发 S/N。"
+        "why": "all-reduce = reduce-scatter（N−1 步）+ all-gather（N−1 步），所以是 2(N−1) = 14 步；每步每卡只发 S/N。",
+        "step": 2
       },
       {
         "q": "同样 128 MiB，tree 的步数更少，为什么反而更慢？",
@@ -584,7 +585,8 @@
           "tree 每步搬整块 S，单步带宽需求高、带宽利用率低"
         ],
         "answer": 2,
-        "why": "tree 用 O(log N) 步换延迟，但每步传整块 S；大消息时总时间和带宽才是主导，ring 每步只传 S/N，busbw 更高。"
+        "why": "tree 用 O(log N) 步换延迟，但每步传整块 S；大消息时总时间和带宽才是主导，ring 每步只传 S/N，busbw 更高。",
+        "step": 3
       },
       {
         "q": "decode 时 TP 每层的 all-reduce 约 4 KiB，优先考虑哪种路径？",
@@ -594,7 +596,8 @@
           "一定是 ring + Simple"
         ],
         "answer": 0,
-        "why": "4 KiB 是延迟敏感的小消息，α 占主导；tree/LL 与同机 NVLink 能把每步延迟压下来，ring/Simple 更适合大消息。"
+        "why": "4 KiB 是延迟敏感的小消息，α 占主导；tree/LL 与同机 NVLink 能把每步延迟压下来，ring/Simple 更适合大消息。",
+        "step": 5
       }
     ],
     "reflect": [
@@ -638,6 +641,7 @@
         "bucket": "engine",
         "why": "用哪个算法、哪个协议、是否开 NVLS、怎么设 NCCL_ALGO/NCCL_PROTO，是 NCCL 运行时/引擎的策略。"
       }
-    ]
+    ],
+    "open": "all-reduce 跑不满链路，你先看 transport、算法，还是消息大小？"
   }
 }

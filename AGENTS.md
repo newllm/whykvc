@@ -81,8 +81,8 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 2. **前测**：10 题、评分；**提交前不显示对错和解释**；分数与答案存 `localStorage`，作为基线。可重做。
 3. **章节三段式（硬性）**：十三个学习章节（Transformer 与 LLM / LLM 结构 / GPU / NPU 与国产算力 / CUDA 执行模型 / KV / Prefix / Paged / 推理网络总览 / NCCL 学习章节 / ECN + DCQCN / LLM 训练 / LLM 优化）都必须按「猜猜看 → 探索阅读 → 我问你答」组织；`transformer`/`anatomy`/`net`/`train`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt` 是文档型章节（无代码 pane，探索阶段是整篇教程 + 分节跳转）。
    - 猜猜看：3 道预测题，选完才揭示，不计分；也可以直接跳过，探索阅读始终可进；
-   - 探索阅读：现有 steps 代码 ↔ 讲解 ↔ 可视化联动；
-   - 我问你答：2–4 个开放问题 + 可折叠参考；3 张归因卡（LLM / GPU / 引擎）；我的总结（textarea）→ 3 题章节测验（提交后计分并显示解释）→ 参考总结（概要 + 详细）+「导出 Markdown」+「完成本章」按钮。**所有回答都可选**：完成本章不校验归因/反思/总结/测验，直接可点；写下的内容只存本机，并可随时补写/导出。导出内容包含已填写的总结、反思、归因、测验和整章教程内容；参考总结仍放在「我的总结」和章节测验之后，避免先看答案。
+   - 探索阅读：现有 steps 代码 ↔ 讲解 ↔ 可视化联动；每章 `lesson.think[i].step` 指定该猜测对应的小节，正文对应 `h2` 下显示「💡 对应猜猜看 QN」并链回猜猜看；
+   - 我问你答：**🔁 前后对照**（回看猜猜看的选择，答案默认折叠）→ **⚠️ 易错红线**（2–4 个开放问题，参考默认折叠）→ **🧩 归因（可选）** → **📝 一句话总结（可选）** → **⚡ 快问快答（章节测验，提交后计分）** → **🧠 开放思考（无标准答案，写 `lessons.<ch>.openText`）** → **📚 参考总结（整块默认折叠）** +「导出 Markdown」+「完成本章」。**所有回答都可选**：完成本章不校验归因/反思/总结/测验，直接可点；写下的内容只存本机，并可随时补写/导出。
    - 章节导航统一在左侧轨道（可收缩）：KV 三章的切换放在顶栏「认识 KVCache」菜单，左侧只保留三阶段（猜猜看/探索阅读/我问你答），探索阶段下面列出步骤；KV 步骤点击是滚动定位，滚动时同步高亮。非探索阶段仍显示三阶段，隐藏步骤列表、代码 pane、可视化、底部控制条；
    - **多次提问不单独成页**：作为 Prefix 章「探索阅读」中的一个步骤（内嵌多轮/多请求模拟器）；
    - `transformer`/`anatomy`/`net`/`train`/`nccl`/`cuda`/`ecn`/`gpu`/`npu` 的猜猜看/探索/我问你答内容在各自主 JSON 的 `lesson` 字段，构建时合并；探索阶段保留 NCCL 模拟器、PD 计算器、训练计算器、NCCL 逐步播放器、CUDA occupancy/coalescing/roofline/graph 互动、ECN/WRED 阈值与 PFC/DCQCN 场景互动、认识 GPU 的 CPU/GPU 对比与存储层级互动，以及 `example/<chapter>_sim.py` 仿真代码与 build 期输出；
@@ -100,7 +100,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 ### localStorage 与路由
 
 - `whykvc.progress.v1`：`{ pre, post, gpu, views[], steps[], lessons }`。
-  - `lessons.<chapter>`：`{think, thinkAnswers, exploreMax, reflect, reflectText, attribution, attributionSubmitted, summary, summaryText, summaryAt, quizAnswers, quizScore, quizSubmitted}`；
+  - `lessons.<chapter>`：`{think, thinkAnswers, exploreMax, reflect, reflectText, openText, attribution, attributionSubmitted, summary, summaryText, summaryAt, quizAnswers, quizScore, quizSubmitted}`；
   - 前/后测分数和答案、所选 GPU、访问记录都在这一个 key 里。改名前的 `learnkvc.*` 会在 `app.js` 启动时迁移到 `whykvc.*`（旧 key 仅用于迁移、不删除，新 key 不存在才拷贝；这是有意保留，不是品牌遗漏）。
 - `whykvc.theme`：`dark` / `light`。
 - `whykvc.stepnav`：`{kv,prefix,paged,transformer,anatomy,net,train,nccl,cuda,ecn,gpu,npu,opt}` 的章节导航折叠状态。
@@ -122,7 +122,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 5. `app.js`：`VIEWS`、元素、`state.<chapter>`、`render<Chapter>Step/Viz/Counters`、hash route、`navStep`、键盘、timeline 显隐。
 6. `style.css`：章节专属样式 + `body[data-view="<chapter>"] .timeline { display:flex }`。
 7. 验收：`build.py` 通过、`node --check` 通过、CDP 遍历无 error、`file://` 可开、760px 布局可用；文档章节还要检查 `#<chapter>/N`、`#<chapter>/<stage>` 深链，以及离开章节时对应渲染器 `stop()` 不留定时器；
-8. 三段式验收：每章左侧导航有 3 个阶段按钮（猜猜看/探索阅读/我问你答）、猜猜看阶段无论答没答完都能进探索、我问你答全部可选且「完成本章」始终可点（写入 `lessons.<chapter>.summary`）；每章 3 题章节测验（覆盖不同小节）可提交/重做并写入 `quizScore`；「导出 Markdown」能下载含本章内容的 `.md`；`transformer`/`net`/`train`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt` 也要能完成三阶段。
+8. 三段式验收：每章左侧导航有 3 个阶段按钮（🤔 猜猜看 / 🔍 探索阅读 / 💬 我问你答）、猜猜看阶段无论答没答完都能进探索、我问你答按「前后对照 → 易错红线 → 归因 → 一句话总结 → 快问快答 → 开放思考 → 折叠参考总结」组织，全部可选且「完成本章」始终可点（写入 `lessons.<chapter>.summary`）；每章 3 题章节测验（覆盖不同小节）可提交/重做并写入 `quizScore`；「导出 Markdown」能下载含本章内容的 `.md`；`transformer`/`net`/`train`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt` 也要能完成三阶段。
 
 **文档型章节（transformer / anatomy / net / train / nccl / cuda / ecn / gpu / npu / opt）不走上面的 steps/viz 流程**：没有 `steps.<chapter>.json`、没有 trace、没有代码 pane；探索步骤由教程的 `h2.sec-title` 派生，lesson（think/reflect/attribution/summary）写在对应 `<chapter>.json` 的 `lesson` 字段；`app.js` 用 `DOC_CHAPTERS` + `DOC_SECTIONS` + `DOC_MODULES` + `renderDocStage`，rail 用 `.doc-chapter` / `.doc-main`。新增文档章节要同步 `DOC_CHAPTERS` / `DOC_SECTIONS` / `DOC_MODULES`、`docBody/docMainEl` 的 el、`VIEWS`、`index.html` 视图与 `?v=`，以及 `build.py` 的 `build_doc_sim()`。
 
