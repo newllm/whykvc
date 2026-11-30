@@ -307,7 +307,7 @@
       "</div>" +
       '<p class="roadmap-note"><b>完整地图 · 进阶选修</b>：带 ✓ 的是已完成章节；也可以直接点任意章节跳转。</p>' +
       '<div class="rm-route">' +
-      '<a class="rm-endpoint rm-start" href="#think"><span class="rm-dot">00</span><span><b>请回答 · 前测</b><small>先猜，再学</small></span></a>' +
+      '<a class="rm-endpoint rm-start" href="#think"><span class="rm-dot">00</span><span><b>猜猜看 · 前测</b><small>先猜，再学</small></span></a>' +
       phases +
       '<a class="rm-endpoint rm-finish" href="#feedback"><span class="rm-dot">06</span><span><b>学习反馈</b><small>后测 / 对照</small></span></a>' +
       "</div></section>";
@@ -954,7 +954,7 @@
           .join("");
         return (
           '<article class="qcard' + (done ? " answered" : "") + '">' +
-          '<div class="qhead"><span class="qtag">请回答</span><span class="qnum">Q' + (i + 1) + "</span></div>" +
+          '<div class="qhead"><span class="qtag">猜猜看</span><span class="qnum">Q' + (i + 1) + "</span></div>" +
           '<p class="qtext">' + esc(q.q) + "</p>" +
           '<div class="qopts">' + opts + "</div>" +
           (done ? '<div class="qwhy"><b>' + (choice === q.answer ? "✓" : "✗") + "</b> " + esc(q.why) + "</div>" : "") +
@@ -965,14 +965,14 @@
 
     const thinkTitle = chapter === "net" ? "先猜，再去看网络" : chapter === "train" ? "先猜，再算这笔账" : "先猜，再进代码";
     el.innerHTML =
-      '<div class="doc-kicker">' + esc(CHAPTER_LABELS[chapter]) + " · 请回答</div>" +
+      '<div class="doc-kicker">' + esc(CHAPTER_LABELS[chapter]) + " · 猜猜看</div>" +
       '<h2>' + thinkTitle + "</h2>" +
-      '<p class="hint">不查资料，凭直觉选；选完才出现解释。请回答阶段不计分，目的是带着假设去探索。</p>' +
+      '<p class="hint">不用查资料，凭直觉猜；选完才出现解释。猜错也没关系，探索阶段会用代码和数字替你验证。</p>' +
       '<div class="qprogress"><span>已想 ' + answered + " / " + n + "</span><span>" +
-      (answered === n ? "可以进入探索了" : "答完再往下") + "</span></div>" +
+      (answered === n ? "猜完了，去看看证据" : "随时可以进探索，猜错更有意思") + "</span></div>" +
       '<div class="quiz">' + cards + "</div>" +
       '<div class="reuse-actions"><button class="btn ' + (answered === n ? "primary" : "ghost") +
-      '" id="stage-explore">' + (answered === n ? "进入探索阅读 →" : "跳过预测，进入探索阅读 →") + "</button></div>";
+      '" id="stage-explore">' + (answered === n ? "带着猜测进入探索阅读 →" : "先跳过，进入探索阅读 →") + "</button></div>";
 
     el.querySelectorAll("[data-stage-q]").forEach((b) =>
       b.addEventListener("click", () => {
@@ -996,7 +996,6 @@
     const promptList = prompts || [];
     const filled = promptList.filter((q, i) => (saved[q.id || i] || "").trim()).length;
     const attr = attribution || [];
-    const attrDone = !attr.length || !!p.attributionSubmitted;
     const complete = !!p.summary;
     const content = ((window.LK_DATA && LK_DATA.lessons) || {})[chapter] || {};
     const quiz = content.quiz || [];
@@ -1004,22 +1003,12 @@
     const submitted = !!p.quizSubmitted;
     const score = p.quizScore || 0;
     const answered = quiz.filter((q, i) => answers[i] !== undefined).length;
-    // 完成本章的门槛：归因已提交 + 至少 1–2 条反思 + 章节测验已提交（允许低分）
-    // + 自己写过总结。只看点击/停留时长的完成度没有意义。
-    const minReflect = Math.min(2, promptList.length);
-    const reflectionDone = filled >= minReflect;
-    const quizDone = quiz.length === 0 || submitted;
-    const summaryDone = !!(p.summaryText || "").trim();
-    const gateOpen = attrDone && reflectionDone && quizDone && summaryDone;
+    // 所有回答都是可选：完成本章不校验归因/反思/总结/测验，鼓励但不强迫。
     const rerender = () => W.renderStageReview(el, chapter, prompts, attribution, summary, onChange);
 
-    const gateItem = (ok, label, todo) =>
-      '<span class="cc-item ' + (ok ? "ok" : "todo") + '">' + (ok ? "✓ " : "○ ") +
-      esc(ok ? label : todo) + "</span>";
-
     const quizHTML = quiz.length
-      ? '<h3 class="sec-title">章节测验 · ' + quiz.length + " 题</h3>" +
-        '<p class="hint">读完后用 ' + quiz.length + " 题检查是否真的掌握；提交后显示得分与解释。</p>" +
+      ? '<h3 class="sec-title">章节测验（可选） · ' + quiz.length + " 题</h3>" +
+        '<p class="hint">想自测就做；不做也不影响完成，提交后才有得分和解释。</p>' +
         '<div class="quiz">' +
         quiz.map((q, i) => {
           const chosen = answers[i];
@@ -1052,70 +1041,43 @@
       : "";
 
     el.innerHTML =
-      '<div class="doc-kicker">' + esc(CHAPTER_LABELS[chapter]) + " · 反思与总结</div>" +
-      '<h2>先用自己的话回答，再判断这是谁的工作</h2>' +
-      '<p class="hint">反思写不出来，说明探索还没闭环；归因把「LLM / GPU / 引擎」的分工说清楚；最后用三句话收束整章。参考默认折叠，先写再看。</p>' +
-      '<div class="qprogress"><span>反思已写 ' + filled + " / " + promptList.length + "</span><span>保存到本地</span></div>" +
+      '<div class="doc-kicker">' + esc(CHAPTER_LABELS[chapter]) + " · 我问你答</div>" +
+      '<h2>我问你答：把这一章讲给未来的自己听</h2>' +
+      '<p class="hint">没有标准答案，写不写、写几条都行；想留下痕迹就写两句，不想写直接点下面的按钮。归因、总结和章节测验都是可选加餐，参考默认折叠。</p>' +
+      (complete
+        ? ""
+        : '<div class="reuse-actions"><button class="btn ghost" id="stage-review-skip">不想写，直接完成本章 →</button></div>') +
+      '<div class="qprogress"><span>写下的回答 ' + filled + " / " + promptList.length + '</span><span>全部可选 · 只存本机</span></div>' +
       promptList.map(
         (q, i) =>
           '<div class="rprompt"><label for="ref-' + (q.id || i) + '">' + (i + 1) + ". " + esc(q.q) + "</label>" +
           '<textarea id="ref-' + (q.id || i) + '" data-ref="' + (q.id || i) + '" rows="3">' + esc(saved[q.id || i] || "") + "</textarea>" +
           '<details class="thinkbox"><summary>对照参考</summary><p>' + esc(q.ref) + "</p></details></div>"
       ).join("") +
-      '<h3 class="sec-title">归因：这一步是谁的工作？</h3>' +
+      '<h3 class="sec-title">归因（可选）：这一步是谁的工作？</h3>' +
       '<div id="stage-attr"></div>' +
-      '<h3 class="sec-title">总结：先写我的版本</h3>' +
+      '<h3 class="sec-title">总结（可选）：想写再写</h3>' +
       '<div class="rprompt"><label for="stage-summary">我的总结</label>' +
       '<textarea id="stage-summary" rows="5">' + esc(p.summaryText || "") + "</textarea></div>" +
       quizHTML +
       '<h3 class="sec-title">参考总结</h3>' +
       '<div class="summarycard"><b>参考总结 · 概要</b><p>' + esc(summary.brief) + "</p>" +
       '<details><summary>详细描述</summary><p>' + esc(summary.detail) + "</p></details></div>" +
-      '<div class="complete-check" id="stage-gate" aria-live="polite">' +
-      gateItem(attrDone, "归因已提交", "先提交归因") +
-      gateItem(reflectionDone, "反思已写 " + filled + " / " + minReflect,
-        "反思还差 " + Math.max(0, minReflect - filled) + " 条（至少 " + minReflect + " 条）") +
-      gateItem(summaryDone, "我的总结已写", "我的总结未写") +
-      gateItem(quizDone, quiz.length ? "章节测验已提交 " + score + " / " + quiz.length : "本章无测验",
-        "章节测验未提交") +
-      "</div>" +
-      '<div class="reuse-actions"><button class="btn primary" id="stage-review-done" ' +
-      (gateOpen || complete ? "" : "disabled") + ">" +
-      (complete ? "已完成的章 · 重新标记" : "完成本章 →") + "</button>" +
+      '<div class="reuse-actions"><button class="btn primary" id="stage-review-done">' +
+      (complete ? "重新标记完成" : "完成本章 →") + "</button>" +
       '<button class="btn ghost" id="stage-export-md">导出 Markdown</button>' +
       '<button class="btn ghost" id="stage-next-chapter">下一章 →</button>' +
       (complete
         ? '<span class="tool-note">完成于 ' + new Date(p.summaryAt).toLocaleString() + "</span>"
-        : '<span class="tool-note" id="stage-gate-note">' +
-          (gateOpen ? "条件已满足，可以标记完成" : "完成条件：归因 + 至少 " + minReflect + " 条反思 + 我的总结 + 章节测验") +
-          "</span>") +
+        : '<span class="tool-note" id="stage-gate-note">完成不要求填写任何内容；写下的会保存在本机，可随时补写或导出。</span>') +
       "</div>";
 
     const refreshGate = () => {
       const lesson = lessonOf(chapter);
       const savedNow = lesson.reflectText || {};
       const filledNow = promptList.filter((q, i) => (savedNow[q.id || i] || "").trim()).length;
-      const summaryNow = !!(lesson.summaryText || "").trim();
-      const quizNow = quiz.length === 0 || !!lesson.quizSubmitted;
-      const attrNow = !attr.length || !!lesson.attributionSubmitted;
-      const open = attrNow && filledNow >= minReflect && quizNow && summaryNow;
       const progress = el.querySelector(".qprogress span");
-      if (progress) progress.textContent = "反思已写 " + filledNow + " / " + promptList.length;
-      const gate = el.querySelector("#stage-gate");
-      if (gate) {
-        gate.innerHTML =
-          gateItem(attrNow, "归因已提交", "先提交归因") +
-          gateItem(filledNow >= minReflect, "反思已写 " + filledNow + " / " + minReflect,
-            "反思还差 " + Math.max(0, minReflect - filledNow) + " 条（至少 " + minReflect + " 条）") +
-          gateItem(summaryNow, "我的总结已写", "我的总结未写") +
-          gateItem(quizNow, quiz.length ? "章节测验已提交 " + (lesson.quizScore || 0) + " / " + quiz.length : "本章无测验",
-            "章节测验未提交");
-      }
-      const done = el.querySelector("#stage-review-done");
-      if (done && !lesson.summary) done.disabled = !open;
-      const note = el.querySelector("#stage-gate-note");
-      if (note) note.textContent = open ? "条件已满足，可以标记完成"
-        : "完成条件：归因 + 至少 " + minReflect + " 条反思 + 我的总结 + 章节测验";
+      if (progress) progress.textContent = "写下的回答 " + filledNow + " / " + promptList.length;
     };
 
     el.querySelectorAll("[data-ref]").forEach((ta) =>
@@ -1164,16 +1126,7 @@
         rerender();
       });
     }
-    el.querySelector("#stage-review-done").addEventListener("click", () => {
-      const btn = el.querySelector("#stage-review-done");
-      if (btn.disabled) return;
-      const lesson = lessonOf(chapter);
-      const savedNow = lesson.reflectText || {};
-      const filledNow = promptList.filter((q, i) => (savedNow[q.id || i] || "").trim()).length;
-      const summaryNow = (ta.value || "").trim();
-      const quizNow = quiz.length === 0 || !!lesson.quizSubmitted;
-      const attrNow = !attr.length || !!lesson.attributionSubmitted;
-      if (!lesson.summary && (!attrNow || filledNow < minReflect || !summaryNow || !quizNow)) return;
+    const markComplete = () => {
       saveLesson(chapter, {
         reflect: true,
         summary: true,
@@ -1182,7 +1135,10 @@
       });
       if (onChange) onChange();
       rerender();
-    });
+    };
+    el.querySelector("#stage-review-done").addEventListener("click", markComplete);
+    const skipReview = el.querySelector("#stage-review-skip");
+    if (skipReview) skipReview.addEventListener("click", markComplete);
     el.querySelector("#stage-export-md").addEventListener("click", () => {
       saveLesson(chapter, { summaryText: ta.value });
       exportChapterMarkdown(chapter);
@@ -1426,7 +1382,7 @@
       "",
       (p.summaryText || "").trim() || "（还没写）",
       "",
-      "## 反思与总结",
+      "## 我问你答",
       "",
     ];
     (content.reflect || []).forEach((q) => {

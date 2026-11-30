@@ -384,6 +384,12 @@ def build_opt() -> dict:
     return build_doc_sim("opt")
 
 
+def build_glossary() -> dict:
+    """Chapter-grouped proper nouns / abbreviations for the #glossary tool page."""
+    here = Path(__file__).resolve().parent
+    return json.loads((here / "glossary.json").read_text(encoding="utf-8"))
+
+
 # --------------------------------------------------------------------------- #
 # Build
 # --------------------------------------------------------------------------- #
@@ -575,6 +581,66 @@ def check_sim_units(data: dict) -> None:
     assert "fit 72GB" in data["train"]["simOutput"]
 
 
+# The glossary must cover every exploration chapter, in reading order, and
+# every term must actually appear in that chapter's own sources — this keeps
+# the page a reference for what is taught, not an invented mini-dictionary.
+GLOSSARY_CHAPTERS = [
+    "gpu", "npu", "cuda", "transformer", "anatomy", "train",
+    "kv", "prefix", "paged", "net", "nccl", "ecn", "opt",
+]
+GLOSSARY_MARKDOWN = {
+    "kv": ("KV_CACHE_READING.md", "kv_cache.py", "steps.json"),
+    "prefix": ("PREFIX_CACHE_READING.md", "prefix_cache_demo.py", "steps.prefix.json"),
+    "paged": ("PAGED_ATTENTION_READING.md", "paged_attention.py", "steps.paged.json"),
+}
+
+
+def _norm_term(text: str) -> str:
+    """Lowercase and drop punctuation/spaces so Q/K/V == QKV == qkv."""
+    return re.sub(r"[^0-9a-z\u4e00-\u9fff\u0370-\u03ff]", "", (text or "").lower())
+
+
+def _glossary_corpus(chapter: str) -> str:
+    here = Path(__file__).resolve().parent
+    if chapter in GLOSSARY_MARKDOWN:
+        md, code, steps = GLOSSARY_MARKDOWN[chapter]
+        return "\n".join([
+            (EXAMPLES / md).read_text(encoding="utf-8"),
+            (EXAMPLES / code).read_text(encoding="utf-8"),
+            (here / steps).read_text(encoding="utf-8"),
+        ])
+    return (here / f"{chapter}.json").read_text(encoding="utf-8")
+
+
+def check_glossary(data: dict) -> None:
+    groups = data["glossary"].get("groups") or []
+    ids = [g.get("id") for g in groups]
+    assert ids == GLOSSARY_CHAPTERS, f"glossary groups: {ids} != {GLOSSARY_CHAPTERS}"
+    total = 0
+    for group in groups:
+        chapter = group["chapter"]
+        assert chapter in data, f"glossary: unknown chapter {chapter!r}"
+        terms = group.get("terms") or []
+        assert 8 <= len(terms) <= 18, f"glossary {chapter}: {len(terms)} terms"
+        corpus = _norm_term(_glossary_corpus(chapter))
+        seen = set()
+        for term in terms:
+            name = term.get("term", "").strip()
+            desc = term.get("desc", "").strip()
+            assert name and desc, f"glossary {chapter}: empty term/desc"
+            assert len(name) <= 24, f"glossary {chapter}: term too long: {name!r}"
+            assert len(desc) <= 110, f"glossary {chapter}: desc too long: {name!r}"
+            assert name not in seen, f"glossary {chapter}: duplicate term {name!r}"
+            seen.add(name)
+            needles = [name] + list(term.get("aliases") or [])
+            if not any(_norm_term(n) and _norm_term(n) in corpus for n in needles):
+                raise AssertionError(
+                    f"glossary {chapter}: {name!r} not found in that chapter's sources"
+                )
+            total += 1
+    print(f"glossary  : {len(groups)} chapters, {total} terms")
+
+
 def main() -> None:
     DATA.mkdir(parents=True, exist_ok=True)
     here = Path(__file__).resolve().parent
@@ -598,12 +664,14 @@ def main() -> None:
         "npu": build_npu(),
         "transformer": build_transformer(),
         "opt": build_opt(),
+        "glossary": build_glossary(),
     }
     for ch in ("anatomy", "net", "train", "nccl", "cuda", "ecn", "gpu", "npu", "transformer", "opt"):
         data["lessons"][ch] = data[ch]["lesson"]
     check_question_bank(data)
     check_question_numbers(data)
     check_sim_units(data)
+    check_glossary(data)
     (DATA / "data.js").write_text(
         "window.LK_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8"
     )

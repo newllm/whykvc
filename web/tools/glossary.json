@@ -1,0 +1,1133 @@
+{
+  "kicker": "术语参考 · 13 章",
+  "title": "名词表：一次查完 13 章的专有名词与缩写",
+  "lead": "按探索阅读的顺序，把 13 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
+  "note": "术语按「最相关的那一章」归类；同一个词在别的章出现时，只解释本章语境下的含义。想回到上下文，点每组右上角的「去读这一章」。",
+  "groups": [
+    {
+      "id": "gpu",
+      "chapter": "gpu",
+      "title": "认识 GPU",
+      "kicker": "认识 GPU · 第 1 章",
+      "intro": "这一章解释 GPU 为什么快、L1/L2 到底有没有、CUDA/ROCm/CANN 各自是什么。",
+      "terms": [
+        {
+          "term": "SM",
+          "en": "Streaming Multiprocessor",
+          "desc": "GPU 的基本计算单元：内含 warp 调度器、寄存器堆、L1/shared 和 Tensor Core。"
+        },
+        {
+          "term": "warp",
+          "en": "Warp（32 线程）",
+          "desc": "32 个相邻线程组成的执行组，锁步跑同一条指令；GPU 的调度单位。"
+        },
+        {
+          "term": "SIMT",
+          "en": "Single Instruction, Multiple Threads",
+          "desc": "单指令多线程：一条指令喂给整个 warp，分支时用掩码让部分线程空转。"
+        },
+        {
+          "term": "HBM",
+          "en": "High Bandwidth Memory",
+          "desc": "高带宽显存；权重、KV、激活最终都在这里，带宽是 decode 的硬上限。"
+        },
+        {
+          "term": "L2 cache",
+          "en": "二级缓存",
+          "desc": "全芯片共享的片上缓存，H100 约 50 MiB；合并多个 SM 的访问、服务跨 SM 复用。"
+        },
+        {
+          "term": "L1 / shared memory",
+          "en": "L1 与共享内存",
+          "desc": "每个 SM 的同一块片上 SRAM（约 256 KiB），carveout 决定多少给 L1、多少给 shared。",
+          "aliases": [
+            "L1/shared",
+            "shared memory"
+          ]
+        },
+        {
+          "term": "coalescing",
+          "en": "访存合并",
+          "desc": "相邻线程访问连续地址时合并成少量 32 B sector，减少实际搬运的字节。"
+        },
+        {
+          "term": "occupancy",
+          "en": "占用率",
+          "desc": "每个 SM 上常驻 warp 数占上限的比例，越高越能藏住内存延迟。"
+        },
+        {
+          "term": "roofline",
+          "en": "Roofline 模型",
+          "desc": "把 kernel 放在「算术强度 → 可达算力」图上：拐点左侧卡带宽，右侧卡算力。"
+        },
+        {
+          "term": "TFLOPS",
+          "en": "Tera Floating-Point Operations per Second",
+          "desc": "每秒万亿次浮点运算；比较 GPU 时要看 dense 口径和精度（BF16/FP8）。"
+        },
+        {
+          "term": "CUDA",
+          "en": "Compute Unified Device Architecture",
+          "desc": "NVIDIA 的 GPU 软件栈与编程模型（运行时、库、工具链），不是芯片本身。"
+        },
+        {
+          "term": "ROCm / HIP",
+          "en": "ROCm + HIP",
+          "desc": "AMD 的开源 GPU 软件栈 / 接近 CUDA 语法的 HIP 编程模型，源码迁移成本中等。"
+        },
+        {
+          "term": "CANN",
+          "en": "Compute Architecture for Neural Networks",
+          "desc": "华为昇腾的异构计算软件栈，负责算子、图引擎和运行时。"
+        },
+        {
+          "term": "HCU",
+          "en": "海光 DCU 的设备名",
+          "desc": "海光 DCU 在容器/调度平台里的设备名，软件走 DTK + HIP 路线。"
+        },
+        {
+          "term": "LLC",
+          "en": "Last-Level Cache",
+          "desc": "CPU 的末级缓存（L3），容量大但延迟高；GPU 没有同形态的大 LLC，靠 L2 + 大量线程藏延迟。"
+        }
+      ]
+    },
+    {
+      "id": "npu",
+      "chapter": "npu",
+      "title": "NPU 与国产算力",
+      "kicker": "认识 GPU · 第 2 章",
+      "intro": "NPU、ASIC、GPGPU 不是同一种机器；先分清执行模型和软件栈，再看型号与峰值。",
+      "terms": [
+        {
+          "term": "NPU",
+          "en": "Neural Processing Unit",
+          "desc": "面向神经网络算子的加速器，常用固定数据流/脉动阵列换效率。"
+        },
+        {
+          "term": "GPGPU",
+          "en": "General-Purpose GPU",
+          "desc": "通用 GPU 计算：保留可编程性，用 SIMT + 高带宽换吞吐。"
+        },
+        {
+          "term": "ASIC",
+          "en": "Application-Specific Integrated Circuit",
+          "desc": "为单一负载固化的芯片，峰值高、可编程性低。"
+        },
+        {
+          "term": "DSA",
+          "en": "Domain-Specific Architecture",
+          "desc": "领域专用架构；NPU/ASIC 都属于这条路线。"
+        },
+        {
+          "term": "达芬奇架构",
+          "en": "Da Vinci Architecture",
+          "desc": "昇腾 NPU 的 AI Core 架构，含 Cube（矩阵）、Vector、Scalar 三类计算单元。",
+          "aliases": [
+            "达芬奇"
+          ]
+        },
+        {
+          "term": "HCCL",
+          "en": "Huawei Collective Communication Library",
+          "desc": "昇腾的集合通信库，对应 NVIDIA NCCL。"
+        },
+        {
+          "term": "MindSpore",
+          "en": "华为深度学习框架",
+          "desc": "华为的深度学习框架，昇腾上的训练主路径之一。"
+        },
+        {
+          "term": "MindIE",
+          "en": "华为推理引擎",
+          "desc": "华为的推理引擎，负责昇腾上的 LLM 服务化与批处理。"
+        },
+        {
+          "term": "MLU",
+          "en": "Machine Learning Unit",
+          "desc": "寒武纪的加速器产品线/架构名。"
+        },
+        {
+          "term": "Neuware / BANG",
+          "en": "寒武纪软件栈 / 编程语言",
+          "desc": "寒武纪的软件栈与编程语言，算子、框架适配要逐个 LLM 确认。"
+        },
+        {
+          "term": "DCU",
+          "en": "Deep Computing Unit",
+          "desc": "海光的 GPGPU 架构，走 DTK + HIP 兼容路线。"
+        },
+        {
+          "term": "RCCL",
+          "en": "ROCm Collective Communications Library",
+          "desc": "AMD 的集合通信库。"
+        },
+        {
+          "term": "MUSA",
+          "en": "Moore Threads 统一计算架构",
+          "desc": "摩尔线程的 CUDA 风格软件栈，迁移时要验证算子覆盖。"
+        },
+        {
+          "term": "XPU",
+          "en": "昆仑芯加速器架构",
+          "desc": "昆仑芯的加速器架构名，和飞桨生态结合紧密。"
+        },
+        {
+          "term": "PrivateUse1",
+          "en": "PyTorch 第三方后端扩展点",
+          "desc": "PyTorch 给第三方后端留的设备扩展点，昇腾/寒武纪等通过它接入。"
+        }
+      ]
+    },
+    {
+      "id": "cuda",
+      "chapter": "cuda",
+      "title": "CUDA 执行模型",
+      "kicker": "认识 GPU · 第 3 章",
+      "intro": "从 grid 到 CUDA Graph：这一章讲一个 kernel 在单卡上到底怎么跑、慢在哪。",
+      "terms": [
+        {
+          "term": "grid / block / thread",
+          "en": "CUDA 三级并行层级",
+          "desc": "grid 管 block，block 管 thread，block 内可用 shared 同步。",
+          "aliases": [
+            "grid",
+            "block"
+          ]
+        },
+        {
+          "term": "warp",
+          "en": "Warp（32 线程）",
+          "desc": "32 个线程一组，warp 内锁步执行；分支分歧会让部分 lane 空转。"
+        },
+        {
+          "term": "SM",
+          "en": "Streaming Multiprocessor",
+          "desc": "硬件执行单元；SM 数量 × 每 SM 的 warp slot 决定一个 GPU 能同时跑多少线程。"
+        },
+        {
+          "term": "warp slot",
+          "en": "warp 驻留位",
+          "desc": "SM 上可驻留的 warp 位置；被寄存器/shared 用量卡住，occupancy 就到顶。"
+        },
+        {
+          "term": "shared memory",
+          "en": "共享内存",
+          "desc": "block 内共享的片上 SRAM，软件管理；和 L1 共用同一块物理 SRAM。"
+        },
+        {
+          "term": "coalescing",
+          "en": "访存合并",
+          "desc": "一个 warp 的 load 若地址连续，只搬有用的 128 B；stride 一大就成倍浪费。"
+        },
+        {
+          "term": "sector",
+          "en": "32 B 事务粒度",
+          "desc": "HBM 事务的 32 B 粒度；coalescing 的目标就是让每个 sector 都装满有用字节。"
+        },
+        {
+          "term": "arithmetic intensity",
+          "en": "算术强度（FLOP/byte）",
+          "desc": "每搬 1 字节能做多少计算；roofline 的横轴。"
+        },
+        {
+          "term": "roofline",
+          "en": "Roofline 模型",
+          "desc": "由带宽斜线和算力平台组成；decode 一般在斜线上，prefill 才可能到平台。"
+        },
+        {
+          "term": "CUDA Graph",
+          "en": "CUDA 图",
+          "desc": "把一串 kernel 录成图、一次提交，摊薄几百次 launch 的 CPU 开销。"
+        },
+        {
+          "term": "launch 开销",
+          "en": "Kernel Launch Overhead",
+          "desc": "每次 kernel 启动的固定 CPU 成本（几微秒量级）；小 kernel 多时 GPU 会等 CPU。"
+        },
+        {
+          "term": "TPOT",
+          "en": "Time Per Output Token",
+          "desc": "每输出一个 token 的时间；decode 的核心延迟指标。"
+        },
+        {
+          "term": "MFU",
+          "en": "Model FLOPs Utilization",
+          "desc": "实际算力 / 峰值算力，用来判断 kernel 离峰值有多远。"
+        },
+        {
+          "term": "KV/token",
+          "en": "每 token KV 字节",
+          "desc": "decode 每步要读「激活权重 + batch × seq × KV/token」，这是字节账的起点。"
+        }
+      ]
+    },
+    {
+      "id": "transformer",
+      "chapter": "transformer",
+      "title": "Transformer 与 LLM",
+      "kicker": "认识 LLM · 第 1 章",
+      "intro": "从 Q/K/V 到缩放定律，这一章解释 Transformer 为什么赢、LLM 的边界在哪。",
+      "terms": [
+        {
+          "term": "LLM",
+          "en": "Large Language Model",
+          "desc": "以 next-token prediction 训练、能通用对话/写代码的大模型。"
+        },
+        {
+          "term": "自注意力",
+          "en": "Self-Attention",
+          "desc": "每个 token 用 Q 和所有历史 K 打分，softmax 后对 V 加权求和。"
+        },
+        {
+          "term": "Q / K / V",
+          "en": "Query / Key / Value",
+          "desc": "注意力的三种投影：Q 提问、K 被匹配、V 被聚合。",
+          "aliases": [
+            "QKV",
+            "Q/K/V"
+          ]
+        },
+        {
+          "term": "因果掩码",
+          "en": "Causal Mask",
+          "desc": "把未来位置遮掉，保证自回归生成时每个 token 只看到左边。",
+          "aliases": [
+            "causal mask"
+          ]
+        },
+        {
+          "term": "多头注意力",
+          "en": "Multi-Head Attention",
+          "desc": "多组 Q/K/V 并行，在不同子空间关注不同关系；每层输出再进 FFN。"
+        },
+        {
+          "term": "FFN",
+          "en": "Feed-Forward Network",
+          "desc": "注意力后的两层 MLP，逐 token 变换，参数占大头。"
+        },
+        {
+          "term": "残差连接",
+          "en": "Residual Connection",
+          "desc": "子层输出加回输入，让梯度和信息能穿过深层网络。",
+          "aliases": [
+            "残差"
+          ]
+        },
+        {
+          "term": "LayerNorm / RMSNorm",
+          "en": "层归一化",
+          "desc": "层归一化；LLM 多用只按均方根缩放的 RMSNorm，省均值计算。",
+          "aliases": [
+            "LayerNorm",
+            "RMSNorm"
+          ]
+        },
+        {
+          "term": "KV cache",
+          "en": "Key/Value Cache",
+          "desc": "缓存历史 token 的 K/V，decode 每步只算新 token 的 Q。"
+        },
+        {
+          "term": "缩放定律",
+          "en": "Scaling Law",
+          "desc": "loss 随参数、数据、算力呈平滑幂律下降，工程上可按预算外推。"
+        },
+        {
+          "term": "MoE",
+          "en": "Mixture of Experts",
+          "desc": "稀疏激活：每 token 只走少数专家，参数与算力解耦。"
+        },
+        {
+          "term": "RLHF",
+          "en": "Reinforcement Learning from Human Feedback",
+          "desc": "用人类偏好训练奖励模型，再把 LLM 对齐成助手。"
+        },
+        {
+          "term": "RAG",
+          "en": "Retrieval-Augmented Generation",
+          "desc": "把检索到的外部知识放进上下文，减少幻觉、免重训。"
+        }
+      ]
+    },
+    {
+      "id": "anatomy",
+      "chapter": "anatomy",
+      "title": "LLM 结构",
+      "kicker": "认识 LLM · 第 2 章",
+      "intro": "这一章把 LLM 拆成参数、层、kernel 和运行时；术语大多和具体模型规格绑在一起。",
+      "terms": [
+        {
+          "term": "MoE",
+          "en": "Mixture of Experts",
+          "desc": "稀疏专家层：总参数 30.5B，但每 token 只激活 3.35B；显存按总参数、算力按激活参数。"
+        },
+        {
+          "term": "激活参数",
+          "en": "Active Parameters",
+          "desc": "每 token 实际参与计算的参数；Qwen3-Coder-30B-A3B 的 A3B 指的就是它。"
+        },
+        {
+          "term": "GQA",
+          "en": "Grouped-Query Attention",
+          "desc": "多个 Q head 共享一组 K/V head，直接减少 KV 体积。"
+        },
+        {
+          "term": "RMSNorm",
+          "en": "Root Mean Square Normalization",
+          "desc": "只做均方根归一化，LLM 里比 LayerNorm 常见。"
+        },
+        {
+          "term": "RoPE",
+          "en": "Rotary Position Embedding",
+          "desc": "把位置信息编码成旋转作用在 Q/K 上。"
+        },
+        {
+          "term": "SwiGLU",
+          "en": "Swish-Gated Linear Unit",
+          "desc": "带门控的 FFN 激活，现代 LLM 的常见选择。"
+        },
+        {
+          "term": "GEMM",
+          "en": "General Matrix Multiply",
+          "desc": "通用矩阵乘；prefill 的大矩阵计算都走 GEMM。"
+        },
+        {
+          "term": "GEMV",
+          "en": "General Matrix-Vector Multiply",
+          "desc": "矩阵向量乘；decode 单 token 时 GEMM 退化成 GEMV。"
+        },
+        {
+          "term": "QKV",
+          "en": "Q/K/V 投影",
+          "desc": "Q/K/V 三组投影的合称，很多实现把它们融成一个 QKV 矩阵一次算完。"
+        },
+        {
+          "term": "lm_head",
+          "en": "LM Head",
+          "desc": "最后一层把 hidden 投影到词表大小的 logits，再采样出下一个 token。",
+          "aliases": [
+            "LM head"
+          ]
+        },
+        {
+          "term": "KV/token",
+          "en": "每 token KV 字节",
+          "desc": "每 token 每层的 K/V 字节；本章 Qwen3-30B 约 96 KiB/token。"
+        },
+        {
+          "term": "FlashInfer",
+          "en": "LLM 推理 kernel 库",
+          "desc": "面向 LLM 推理的 attention/kernel 库，vLLM/SGLang 用它做 paged attention。"
+        },
+        {
+          "term": "CUTLASS",
+          "en": "CUDA C++ 模板库",
+          "desc": "NVIDIA 的 CUDA C++ 模板库，GEMM/attention 高性能 kernel 的底座。"
+        },
+        {
+          "term": "PTX",
+          "en": "Parallel Thread Execution",
+          "desc": "NVIDIA 的虚拟指令集，CUDA 编译的中间层。"
+        }
+      ]
+    },
+    {
+      "id": "train",
+      "chapter": "train",
+      "title": "LLM 训练",
+      "kicker": "认识 LLM · 第 3 章",
+      "intro": "训练比推理多出梯度、优化器状态和激活；这一章的术语围绕「切什么、通信多少」。",
+      "terms": [
+        {
+          "term": "参数状态",
+          "en": "Parameter States",
+          "desc": "权重 + 梯度 + 优化器状态；和参数量 N 成正比，是训练显存的第一大块。"
+        },
+        {
+          "term": "激活",
+          "en": "Activations",
+          "desc": "forward 的中间结果，反向要用所以不能立刻释放；和 batch × seq × layers 成正比。"
+        },
+        {
+          "term": "激活重算",
+          "en": "Activation Checkpointing",
+          "desc": "forward 只存层输入，反向重算中间激活，用算力换显存。"
+        },
+        {
+          "term": "DP",
+          "en": "Data Parallel",
+          "desc": "每卡一份完整模型、切 batch，每步 all-reduce 梯度。"
+        },
+        {
+          "term": "ZeRO",
+          "en": "Zero Redundancy Optimizer",
+          "desc": "逐级切分优化器状态、梯度、参数（stage 1/2/3）。"
+        },
+        {
+          "term": "FSDP",
+          "en": "Fully Sharded Data Parallel",
+          "desc": "PyTorch 的 ZeRO-3 式全分片数据并行。"
+        },
+        {
+          "term": "TP",
+          "en": "Tensor Parallel",
+          "desc": "按列/行切每层矩阵，每层两次 all-reduce；通常限制在单机 NVLink 内。"
+        },
+        {
+          "term": "PP",
+          "en": "Pipeline Parallel",
+          "desc": "按层切 stage，stage 之间传激活；有流水线空泡。"
+        },
+        {
+          "term": "pipeline bubble",
+          "en": "流水线空泡",
+          "desc": "PP 首尾填充/排空时 GPU 空转的比例；micro-batch 越多、切得越细越小。"
+        },
+        {
+          "term": "梯度累积",
+          "en": "Gradient Accumulation",
+          "desc": "多个 micro-batch 累积梯度再更新，降低激活峰值但不降参数状态。"
+        },
+        {
+          "term": "micro-batch",
+          "en": "微批",
+          "desc": "单次前向的小 batch；global batch = micro-batch × 累积步数 × 数据并行度。"
+        },
+        {
+          "term": "AdamW",
+          "en": "Adam with Decoupled Weight Decay",
+          "desc": "常用优化器，每个参数存 m/v 两份 fp32 状态，加上 master 权重约 12 B/参数。"
+        },
+        {
+          "term": "混合精度",
+          "en": "Mixed Precision",
+          "desc": "BF16 前向/反向 + FP32 master 权重，省带宽保精度；优化器状态仍是 fp32。"
+        },
+        {
+          "term": "offload",
+          "en": "卸载",
+          "desc": "把优化器状态/参数换到 CPU 或 NVMe，用 PCIe 带宽换显存，训练会明显变慢。"
+        },
+        {
+          "term": "序列并行",
+          "en": "Sequence Parallel",
+          "desc": "把长序列切到多卡，专治长上下文激活；切的是序列维，不是矩阵。"
+        }
+      ]
+    },
+    {
+      "id": "kv",
+      "chapter": "kv",
+      "title": "单请求 KV cache",
+      "kicker": "认识 KVCache · 第 1 章",
+      "intro": "单请求内部的账：为什么缓存 K/V、prefill 和 decode 各自贵在哪。",
+      "terms": [
+        {
+          "term": "KV cache",
+          "en": "Key/Value Cache",
+          "desc": "把每层历史 token 的 K/V 存下来，decode 不再重算前缀。"
+        },
+        {
+          "term": "prefill",
+          "en": "预填充",
+          "desc": "一次性并行算完整段 prompt，产出首 token 和 KV cache；计算受限。"
+        },
+        {
+          "term": "decode",
+          "en": "解码",
+          "desc": "逐 token 自回归，每步只算新 token 的 Q；带宽受限。"
+        },
+        {
+          "term": "重算",
+          "en": "Recompute",
+          "desc": "没有 cache 时每步重算整段前缀的位置前向；92 次里有 77 次是重复。"
+        },
+        {
+          "term": "位置前向",
+          "en": "Position Forward",
+          "desc": "对某个位置做一次完整前向（不是一次 token 前向），是 KV cache 省下的单位。"
+        },
+        {
+          "term": "K/V",
+          "en": "Key / Value",
+          "desc": "每层 attention 的 key/value；Q 只属于当前 token，所以只缓存 K/V。",
+          "aliases": [
+            "K/V"
+          ]
+        },
+        {
+          "term": "GQA / MQA",
+          "en": "Grouped-Query / Multi-Query Attention",
+          "desc": "共享 K/V head，直接砍 KV 体积；KV cache 的字节数随之下降。"
+        },
+        {
+          "term": "cached_attention",
+          "en": "带缓存的 attention",
+          "desc": "用 cache 里的 K/V 拼成完整 key/value 再算 attention 的函数。"
+        },
+        {
+          "term": "full_attention",
+          "en": "全量 attention",
+          "desc": "无 cache 的对照实现：每步对整段前缀重算 attention。"
+        },
+        {
+          "term": "is_causal",
+          "en": "因果掩码开关",
+          "desc": "cached_attention 里不能再让 is_causal 遮住历史，否则新 token 只看得到自己。"
+        },
+        {
+          "term": "LayerKVCache",
+          "en": "单层 KV 缓存",
+          "desc": "一层的历史 K/V 张量；append 沿序列维拼接，KVCache 把多层装在一起。"
+        },
+        {
+          "term": "FlashAttention",
+          "en": "IO-aware attention kernel",
+          "desc": "不落 N×N 矩阵的 attention kernel，减少 HBM 读写。"
+        },
+        {
+          "term": "H2D / D2H",
+          "en": "Host-to-Device / Device-to-Host",
+          "desc": "CPU↔GPU 拷贝；每步 argmax 的 D2H 同步会打断 GPU 流水线。",
+          "aliases": [
+            "H2D",
+            "D2H"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prefix",
+      "chapter": "prefix",
+      "title": "Prefix cache",
+      "kicker": "认识 KVCache · 第 2 章",
+      "intro": "多请求共享前缀：块的身份、引用计数和淘汰策略，决定了能省多少 prefill。",
+      "terms": [
+        {
+          "term": "prefix cache",
+          "en": "前缀缓存",
+          "desc": "多请求共享相同前缀的 KV，命中就不重算 prefill，直接降 TTFT。"
+        },
+        {
+          "term": "block",
+          "en": "KV 块",
+          "desc": "固定大小的 KV 存储单位；示例按 4 个 token 一块，池里统一分配。"
+        },
+        {
+          "term": "block hash",
+          "en": "块哈希",
+          "desc": "用「父块哈希 + 本块 token」算出的块身份，决定这段前缀能否复用。"
+        },
+        {
+          "term": "哈希链",
+          "en": "Hash Chain",
+          "desc": "块哈希逐级串成链：相同前缀 → 相同块 → 相同 K/V；匹配就是沿链走。"
+        },
+        {
+          "term": "块池",
+          "en": "Block Pool",
+          "desc": "所有请求共享的物理块集合，按需分配、按 LRU 回收。"
+        },
+        {
+          "term": "ref_count",
+          "en": "引用计数",
+          "desc": "块被多少活跃请求引用；>0 时绝不能淘汰。"
+        },
+        {
+          "term": "LRU",
+          "en": "Least Recently Used",
+          "desc": "池满时淘汰最久未使用且 ref_count=0 的块。"
+        },
+        {
+          "term": "淘汰",
+          "en": "Eviction",
+          "desc": "从池里删块；下次同前缀来了只能重新 prefill，所以淘汰要谨慎。"
+        },
+        {
+          "term": "叶子块",
+          "en": "Leaf Block",
+          "desc": "没有子块的链尾块；只能从叶子开始淘汰，父块要等子块消失后才可回收。"
+        },
+        {
+          "term": "命中率",
+          "en": "Hit Rate",
+          "desc": "复用块占请求前缀的比例；示例三场景分别是 52% / 18% / 33%。"
+        },
+        {
+          "term": "前缀共享",
+          "en": "Prefix Sharing",
+          "desc": "多个请求/多轮对话指向同一段 KV，不复制、不重算。"
+        },
+        {
+          "term": "TTFT",
+          "en": "Time To First Token",
+          "desc": "首 token 延迟；prefix 命中直接降低它。"
+        },
+        {
+          "term": "RadixAttention",
+          "en": "基数树前缀缓存",
+          "desc": "SGLang 用基数树管理前缀缓存的做法，和链式哈希是同一类思路。"
+        }
+      ]
+    },
+    {
+      "id": "paged",
+      "chapter": "paged",
+      "title": "PagedAttention",
+      "kicker": "认识 KVCache · 第 3 章",
+      "intro": "把 KV 当虚拟内存分页：block table、碎片和 gather 是这一章的三个关键词。",
+      "terms": [
+        {
+          "term": "PagedAttention",
+          "en": "分页注意力",
+          "desc": "把 KV 切成固定块、用 block table 映射的显存管理与 attention 方案。"
+        },
+        {
+          "term": "block table",
+          "en": "块表",
+          "desc": "每个请求的「逻辑块 i → 物理块号」映射表；attention 按它取数。"
+        },
+        {
+          "term": "逻辑块",
+          "en": "Logical Block",
+          "desc": "按 token 位置编号的块（第 i 块 = token i×block_size 起）；物理块不必连续。"
+        },
+        {
+          "term": "物理块",
+          "en": "Physical Block",
+          "desc": "块池里的真实 KV 块；block table 负责逻辑到物理的翻译。"
+        },
+        {
+          "term": "block size",
+          "en": "块大小",
+          "desc": "每块装多少 token（vLLM 默认 16）；块越大表越短、内部碎片越多。",
+          "aliases": [
+            "block_size",
+            "--block-size"
+          ]
+        },
+        {
+          "term": "内部碎片",
+          "en": "Internal Fragmentation",
+          "desc": "最后一块没用满留下的空 slot；不会污染有效 token，但会占显存。"
+        },
+        {
+          "term": "外部碎片",
+          "en": "External Fragmentation",
+          "desc": "连续分配下不同长度请求交替分配/释放留下的空洞；分页布局基本消除它。"
+        },
+        {
+          "term": "gather",
+          "en": "按块取数",
+          "desc": "按 block table 取块拼回逻辑顺序；GPU 上就是 gather kernel。"
+        },
+        {
+          "term": "append",
+          "en": "追加写入",
+          "desc": "按 token 位置算逻辑块和 slot，把新 K/V 写进对应物理块。"
+        },
+        {
+          "term": "BlockPool",
+          "en": "物理块池",
+          "desc": "物理 KV 块的集合，负责分配、释放与复用。"
+        },
+        {
+          "term": "copy-on-write",
+          "en": "写时复制",
+          "desc": "多个序列共享块时，写入前先复制，避免互相污染；示例未实现。"
+        },
+        {
+          "term": "引用计数",
+          "en": "Reference Count",
+          "desc": "块被几个序列引用，归零才能回收；共享前缀时计数 >1。"
+        },
+        {
+          "term": "gather kernel",
+          "en": "取块 kernel",
+          "desc": "GPU 上按 block table 直接读块的 kernel，不 materialize 整段 KV。"
+        }
+      ]
+    },
+    {
+      "id": "net",
+      "chapter": "net",
+      "title": "推理网络总览",
+      "kicker": "推理网络 · 第 1 章",
+      "intro": "推理网络总览：集合通信、RDMA/无损、PD 分离各自的关键词。",
+      "terms": [
+        {
+          "term": "NCCL",
+          "en": "NVIDIA Collective Communications Library",
+          "desc": "GPU 间集合通信库，决定 all-reduce 在 NVLink / IB / RoCE 上怎么走。"
+        },
+        {
+          "term": "collective",
+          "en": "集合通信",
+          "desc": "多个 rank 一起完成的通信原语：all-reduce / all-gather / all-to-all 等。"
+        },
+        {
+          "term": "AllReduce",
+          "en": "全归约",
+          "desc": "所有 rank 归约后拿回完整结果；TP 每层 attention/MLP 后各一次。"
+        },
+        {
+          "term": "ring / tree",
+          "en": "环 / 树算法",
+          "desc": "NCCL 的两种算法：ring 省带宽、tree 省步数，按消息大小和拓扑自动选。"
+        },
+        {
+          "term": "NVLink / NVSwitch",
+          "en": "NVIDIA 机内互联",
+          "desc": "机内 GPU 高速互联 / 全互联交换芯片；TP 首选，带宽比 PCIe 高一个档。"
+        },
+        {
+          "term": "RoCEv2",
+          "en": "RDMA over Converged Ethernet v2",
+          "desc": "把 RDMA 语义放到 UDP（4791）上，需要 GID/PFC/ECN 配套。"
+        },
+        {
+          "term": "RDMA",
+          "en": "Remote Direct Memory Access",
+          "desc": "网卡直接读写远端内存，绕过内核。"
+        },
+        {
+          "term": "GPUDirect RDMA",
+          "en": "GPU 直连网卡",
+          "desc": "网卡直读 GPU 显存，KV/梯度不必经 host 中转，少两次拷贝。"
+        },
+        {
+          "term": "PFC",
+          "en": "Priority Flow Control",
+          "desc": "按优先级发 pause 帧，保证无损但可能引发 PFC storm。"
+        },
+        {
+          "term": "ECN",
+          "en": "Explicit Congestion Notification",
+          "desc": "交换机在队列变长时提前标记拥塞，让发送端降速。"
+        },
+        {
+          "term": "DCQCN",
+          "en": "Data Center Quantized Congestion Notification",
+          "desc": "RoCE 的拥塞控制：CNP → α → 降速率。"
+        },
+        {
+          "term": "GID",
+          "en": "Global Identifier",
+          "desc": "RoCE 的地址标识；GID index 选错能连但掉速。"
+        },
+        {
+          "term": "QP",
+          "en": "Queue Pair",
+          "desc": "RDMA 的发送/接收队列对；多 QP 可提吞吐，也会增加拥塞风险。"
+        },
+        {
+          "term": "TTFT / TPOT",
+          "en": "首 token / 每 token 延迟",
+          "desc": "prefill 看 TTFT，decode 看 TPOT；两个指标对应两种瓶颈。",
+          "aliases": [
+            "TTFT",
+            "TPOT"
+          ]
+        },
+        {
+          "term": "PD 分离",
+          "en": "Prefill-Decode Disaggregation",
+          "desc": "prefill 与 decode 分池扩缩容，代价是每请求一次 KV 迁移。"
+        },
+        {
+          "term": "KV 迁移",
+          "en": "KV Transfer",
+          "desc": "PD 分离时把 prefill 算好的 KV 通过 RDMA/NVLink 搬到 decode 池。"
+        },
+        {
+          "term": "busbw",
+          "en": "Bus Bandwidth",
+          "desc": "按每卡实际发出字节算的带宽，能和链路标称带宽直接比。"
+        }
+      ]
+    },
+    {
+      "id": "nccl",
+      "chapter": "nccl",
+      "title": "NCCL 学习章节",
+      "kicker": "推理网络 · 第 2 章",
+      "intro": "下沉到库层：一个 all_reduce 被切成什么、走几步、选哪条链路。",
+      "terms": [
+        {
+          "term": "collective",
+          "en": "集合通信原语",
+          "desc": "NCCL 的通信原语；每个都能写成「每 rank 发多少字节 + ring 走几步」。"
+        },
+        {
+          "term": "AllReduce",
+          "en": "全归约",
+          "desc": "所有 rank 求和后拿回完整结果；ring 需 2(N−1) 步，每 rank 发 2(N−1)/N × S。"
+        },
+        {
+          "term": "AllGather",
+          "en": "全收集",
+          "desc": "把每 rank 的 S/N chunk 拼成 N×S/N；ring N−1 步，FSDP 前向收参数用它。"
+        },
+        {
+          "term": "ReduceScatter",
+          "en": "归约散射",
+          "desc": "先逐块归约，再把不同结果 chunk 分给不同 rank；ring all-reduce 的前半段。"
+        },
+        {
+          "term": "AllToAll",
+          "en": "全交换",
+          "desc": "每 rank 向其他 rank 各发一个不同 chunk；MoE/EP 的 token dispatch 核心。"
+        },
+        {
+          "term": "Broadcast",
+          "en": "广播",
+          "desc": "root 把 S 字节复制给所有 rank；tree ⌈log₂N⌉ 步，也用于权重分发。"
+        },
+        {
+          "term": "Send / Recv",
+          "en": "点对点收发",
+          "desc": "点对点传输；PP 传激活、PD 传 KV 都用它。"
+        },
+        {
+          "term": "chunk",
+          "en": "S/N 分块",
+          "desc": "S/N，ring 每步搬的块大小；S 是这次通信的总字节数（按结果大小计）。"
+        },
+        {
+          "term": "ring",
+          "en": "环算法",
+          "desc": "N 个 rank 首尾相连，每步只和邻居换 chunk；带宽利用率高。"
+        },
+        {
+          "term": "tree",
+          "en": "树算法",
+          "desc": "上行 reduce、下行 broadcast，步数 2⌈log₂N⌉，小消息时赢 ring。"
+        },
+        {
+          "term": "algbw",
+          "en": "Algorithm Bandwidth",
+          "desc": "S / T，按结果大小算，和 rank 数无关。"
+        },
+        {
+          "term": "busbw",
+          "en": "Bus Bandwidth",
+          "desc": "每卡实际发出字节 / T；ring all-reduce 的上限就是单链路带宽。"
+        },
+        {
+          "term": "α-β 模型",
+          "en": "Alpha-Beta Model",
+          "desc": "T = 步数 × (α + bytes/BW)：α 是每步固定延迟，β = 1/BW 是每字节成本。"
+        },
+        {
+          "term": "crossover",
+          "en": "算法拐点",
+          "desc": "ring 与 tree 打平的消息大小；N=8、α=2 µs、BW=50 GB/s 时约 183.8 KiB。"
+        },
+        {
+          "term": "LL / LL128",
+          "en": "Low Latency 协议",
+          "desc": "NCCL 的低延迟协议：LL 适合小消息，LL128 折中，大消息用 Simple。"
+        },
+        {
+          "term": "NVLS",
+          "en": "NVLink SHARP",
+          "desc": "在 NVSwitch 内做归约，减少 GPU 间的数据往返。"
+        },
+        {
+          "term": "SHARP",
+          "en": "Scalable Hierarchical Aggregation and Reduction Protocol",
+          "desc": "IB 交换机内归约协议，把 all-reduce 的一部分卸载到网络里。"
+        }
+      ]
+    },
+    {
+      "id": "ecn",
+      "chapter": "ecn",
+      "title": "ECN + DCQCN",
+      "kicker": "推理网络 · 第 3 章",
+      "intro": "无损网络的关键词：PFC 兜底、ECN 提前标记、DCQCN 调速；配置错一个就退化成丢包或 PFC storm。",
+      "terms": [
+        {
+          "term": "PFC",
+          "en": "Priority Flow Control（802.1Qbb）",
+          "desc": "按优先级发 pause 帧，防止队列溢出丢包。"
+        },
+        {
+          "term": "ECN",
+          "en": "Explicit Congestion Notification",
+          "desc": "用 IP 头 2 bit 标记拥塞，让发送端提前降速。"
+        },
+        {
+          "term": "ECT / CE",
+          "en": "ECN-Capable Transport / Congestion Experienced",
+          "desc": "ECT 表示可标记，CE 表示已拥塞，Not-ECT 不参与；交换机只标 ECT 流量。"
+        },
+        {
+          "term": "WRED",
+          "en": "Weighted Random Early Detection",
+          "desc": "按队列长度概率标 CE：min 以下不标、max 以上全标。"
+        },
+        {
+          "term": "DCQCN",
+          "en": "Data Center Quantized Congestion Notification",
+          "desc": "RoCE 的拥塞控制：收到 CNP 就降 α、降速率，没 CNP 时加性恢复。"
+        },
+        {
+          "term": "CNP",
+          "en": "Congestion Notification Packet",
+          "desc": "接收端生成、回给发送端的拥塞通知，不能丢。"
+        },
+        {
+          "term": "XOFF / XON",
+          "en": "PFC 暂停/恢复水位",
+          "desc": "XOFF 以上暂停上游，XON 以下恢复。"
+        },
+        {
+          "term": "headroom",
+          "en": "预留缓冲",
+          "desc": "为在途包预留的 buffer，必须覆盖「端口速率 × 往返时间」，否则 pause 没生效就先溢出。"
+        },
+        {
+          "term": "PFC storm",
+          "en": "PFC 风暴",
+          "desc": "pause 持续扩散导致整片网络吞吐塌陷；PFC 域越大越容易发生。"
+        },
+        {
+          "term": "PFC watchdog",
+          "en": "PFC 看门狗",
+          "desc": "检测异常长 pause 并告警/丢包，避免整网被持续 pause 卡死。"
+        },
+        {
+          "term": "DSCP",
+          "en": "Differentiated Services Code Point",
+          "desc": "IP 头的 6 bit 优先级标记，端到端要一致。"
+        },
+        {
+          "term": "TC",
+          "en": "Traffic Class",
+          "desc": "交换机内部队列；由 DSCP 映射而来，PFC/ECN 都按 TC 配。"
+        },
+        {
+          "term": "ECMP",
+          "en": "Equal-Cost Multi-Path",
+          "desc": "多路径哈希选路；哈希不均会造成局部拥塞。"
+        },
+        {
+          "term": "HOL blocking",
+          "en": "Head-of-Line Blocking",
+          "desc": "一个队列被 pause 拖慢共享同一出口的其他业务。"
+        },
+        {
+          "term": "rail-optimized",
+          "en": "轨道优化组网",
+          "desc": "每张网卡接不同的 spine/rail，避免 AllToAll 时所有流量挤一条上行。"
+        },
+        {
+          "term": "leaf-spine",
+          "en": "两层交换组网",
+          "desc": "leaf 接服务器、spine 互连，提供无阻塞/可收敛路径。"
+        }
+      ]
+    },
+    {
+      "id": "opt",
+      "chapter": "opt",
+      "title": "LLM 优化",
+      "kicker": "LLM 优化 · 第 1 章",
+      "intro": "优化的关键词：每个技术攻击哪个瓶颈、代价是什么；先定位瓶颈，再选 2–3 个高杠杆手段。",
+      "terms": [
+        {
+          "term": "FlashAttention",
+          "en": "IO-aware attention",
+          "desc": "IO-aware tiling，把 attention 的 HBM 流量从 O(N²) 降到 O(N)。"
+        },
+        {
+          "term": "IO-aware",
+          "en": "感知 IO 的 kernel",
+          "desc": "按显存层级设计 kernel：尽量在 SRAM 里多算，少写回 HBM。"
+        },
+        {
+          "term": "PagedAttention",
+          "en": "分页注意力",
+          "desc": "引擎层把 KV 分块 + block table 管理，降碎片、支持前缀共享。"
+        },
+        {
+          "term": "量化",
+          "en": "Quantization",
+          "desc": "用更低 bit 存权重/KV；decode memory-bound，字节降多少时间就近似降多少。"
+        },
+        {
+          "term": "PTQ / QAT",
+          "en": "Post-Training / Quantization-Aware Training",
+          "desc": "训练后量化 vs 训练时模拟量化；推理侧通常 PTQ 足够。"
+        },
+        {
+          "term": "W4A16",
+          "en": "权重 4 bit、激活 16 bit",
+          "desc": "weight-only 量化；小 batch decode 收益最大，速度取决于 kernel。"
+        },
+        {
+          "term": "FP8",
+          "en": "8 bit 浮点",
+          "desc": "E4M3 精度优先、E5M2 范围优先；Hopper/Blackwell 原生 Tensor Core 支持。"
+        },
+        {
+          "term": "SmoothQuant",
+          "en": "平滑量化",
+          "desc": "把激活的异常值迁移到权重，让 W8A8 的激活也能低损量化。"
+        },
+        {
+          "term": "GPTQ / AWQ",
+          "en": "两种权重量化方法",
+          "desc": "主流的 LLM 权重量化方法，常配 Marlin 等 kernel 才有加速。"
+        },
+        {
+          "term": "投机解码",
+          "en": "Speculative Decoding",
+          "desc": "小模型/草稿头先猜 γ 个 token，大模型一次验证，把串行 decode 变并行。"
+        },
+        {
+          "term": "接受率",
+          "en": "Acceptance Rate",
+          "desc": "草稿 token 被目标 LLM 接受的比例 α；α 低或草稿太贵时加速比 <1。"
+        },
+        {
+          "term": "树验证",
+          "en": "Tree Attention",
+          "desc": "一次验证多条草稿路径，提高覆盖率但增加验证 FLOPs。"
+        },
+        {
+          "term": "MTP",
+          "en": "Multi-Token Prediction",
+          "desc": "训练时加多 token 预测头，让 LLM 一次输出多个 token。"
+        },
+        {
+          "term": "continuous batching",
+          "en": "连续批处理",
+          "desc": "请求完成即换出、新请求插入，按 token 迭代调度，让 GPU 不空转。"
+        },
+        {
+          "term": "chunked prefill",
+          "en": "分块预填充",
+          "desc": "把 prefill 切块与 decode 混跑，避免长 prompt 阻塞 decode 的 TPOT。"
+        },
+        {
+          "term": "GQA / MQA / MLA",
+          "en": "结构层减 KV",
+          "desc": "共享 K/V head / 单 K/V head / 低秩压缩，直接减少 KV 字节。"
+        },
+        {
+          "term": "sliding window",
+          "en": "滑动窗口",
+          "desc": "只保留最近 W 个 token（+ sink），把 KV 从 O(N) 压到 O(W)。"
+        },
+        {
+          "term": "split-K",
+          "en": "FlashDecoding",
+          "desc": "把 decode 的 K 维切给多个 block 并行，长上下文提吞吐。"
+        }
+      ]
+    }
+  ]
+}

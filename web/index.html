@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>whykvc · 启发式阅读器</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/style.css?v=2026-11-28-60">
-<link rel="stylesheet" href="assets/nccl.css?v=2026-11-28-60">
-<link rel="stylesheet" href="assets/cuda.css?v=2026-11-28-60">
-<link rel="stylesheet" href="assets/gpu.css?v=2026-11-28-60">
-<link rel="stylesheet" href="assets/npu.css?v=2026-11-28-60">
-<link rel="stylesheet" href="assets/transformer.css?v=2026-11-28-60">
-<link rel="stylesheet" href="assets/ecn.css?v=2026-11-28-60">
-<link rel="stylesheet" href="assets/opt.css?v=2026-11-28-60">
+<link rel="stylesheet" href="assets/style.css?v=2026-11-30-62">
+<link rel="stylesheet" href="assets/nccl.css?v=2026-11-30-62">
+<link rel="stylesheet" href="assets/cuda.css?v=2026-11-30-62">
+<link rel="stylesheet" href="assets/gpu.css?v=2026-11-30-62">
+<link rel="stylesheet" href="assets/npu.css?v=2026-11-30-62">
+<link rel="stylesheet" href="assets/transformer.css?v=2026-11-30-62">
+<link rel="stylesheet" href="assets/ecn.css?v=2026-11-30-62">
+<link rel="stylesheet" href="assets/opt.css?v=2026-11-30-62">
 </head>
 <body data-view="think">
 <a class="skip" href="#main">跳到正文</a>
@@ -23,7 +23,7 @@
     <span class="sub">启发式阅读器</span>
   </a>
   <nav class="tabs" id="tabs">
-    <button data-view="think">请回答 · 前测</button>
+    <button data-view="think">猜猜看 · 前测</button>
     <div class="nav-group" data-nav-group>
       <button class="nav-trigger" data-nav-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-gpu">
         <span data-nav-label>认识 GPU</span><span class="caret" aria-hidden="true">▾</span>
@@ -124,26 +124,27 @@
       </div>
     </div>
     <button data-view="calc">显存计算器</button>
+    <button data-view="glossary">名词表</button>
     <button data-view="feedback">学习反馈</button>
   </nav>
   <button class="theme-btn" id="theme-toggle" aria-pressed="false" title="切换亮/暗主题">☀ 亮色</button>
-  <a class="badge" href="https://github.com/newllm/whykvc" target="_blank" rel="noopener" title="打开 whykvc 项目" aria-label="打开 whykvc 项目（GitHub）">v3.1 · 上下阅读</a>
+  <a class="badge" href="https://github.com/newllm/whykvc" target="_blank" rel="noopener" title="打开 whykvc 项目" aria-label="打开 whykvc 项目（GitHub）">v3.3 · 猜猜看</a>
 </header>
 
 <main id="main">
-  <!-- 0. 请回答（前测） -->
+  <!-- 0. 猜猜看（前测） -->
   <section class="view scrollable active" id="view-think">
     <div class="workshop">
-      <p class="kicker">开始之前 · 先做前测</p>
-      <h1 class="page-title">先做 10 题前测，带着问题去学</h1>
+      <p class="kicker">开始之前 · 先猜一猜</p>
+      <h1 class="page-title">先猜 10 题，带着好奇去学</h1>
       <p class="page-lead">
-        先凭直觉选完 10 题并提交，得到基线分数；学完后回到「学习反馈」做后测，对照前后变化。
-        分数不是考核——它帮你看见自己哪里真的懂了、哪里还要回去看。上方「本次学习设定」说明了锚点 LLM 和 GPU 硬件；
+        不用查资料，凭直觉选完 10 题并提交，得到基线分数；学完后回到「学习反馈」做后测，对照前后变化。
+        分数不是考核——猜错正好标出你该重点看的地方。上方「本次学习设定」说明了锚点 LLM 和 GPU 硬件；
         计算器里的显存/带宽数字都会随你选的 GPU 变化。
       </p>
       <div id="quiz" class="quiz"></div>
       <div class="cta-row">
-        <button class="btn primary" id="go-kv">带着假设去第 1 章 →</button>
+        <button class="btn primary" id="go-kv">带着猜测去第 1 章 →</button>
         <button class="btn ghost" id="go-reuse">先看「多次提问」（Prefix 章内）</button>
       </div>
       <details class="evidence">
@@ -311,6 +312,14 @@
     </div>
   </section>
 
+  <!-- 4i. 名词表（术语参考工具页） -->
+  <section class="view scrollable" id="view-glossary">
+    <div class="tool-layout">
+      <aside class="tool-toc" id="toc-glossary" aria-label="名词表章节导航"></aside>
+      <div class="tool-main"><div class="workshop" id="glossary-body"></div></div>
+    </div>
+  </section>
+
   <!-- 5. 学习反馈 -->
   <section class="view scrollable" id="view-feedback">
     <div class="workshop" id="feedback"></div>
@@ -331,25 +340,26 @@
 </noscript>
 
 <!-- bump ?v= below whenever web/assets or web/data change (GitHub Pages caches assets) -->
-<script src="data/data.js?v=2026-11-28-60"></script>
-<script src="data/traces.js?v=2026-11-28-60"></script>
-<script src="assets/codeview.js?v=2026-11-28-60"></script>
-<script src="assets/viz/kv.js?v=2026-11-28-60"></script>
-<script src="assets/viz/prefix.js?v=2026-11-28-60"></script>
-<script src="assets/viz/paged.js?v=2026-11-28-60"></script>
-<script src="assets/workshop.js?v=2026-11-28-60"></script>
-<script src="assets/anatomy.js?v=2026-11-28-60"></script>
-<script src="assets/calc.js?v=2026-11-28-60"></script>
-<script src="assets/transformer.js?v=2026-11-28-60"></script>
-<script src="assets/train.js?v=2026-11-28-60"></script>
-<script src="assets/net.js?v=2026-11-28-60"></script>
-<script src="assets/nccl.js?v=2026-11-28-60"></script>
-<script src="assets/cuda.js?v=2026-11-28-60"></script>
-<script src="assets/gpu.js?v=2026-11-28-60"></script>
-<script src="assets/npu.js?v=2026-11-28-60"></script>
-<script src="assets/opt.js?v=2026-11-28-60"></script>
-<script src="assets/ecn.js?v=2026-11-28-60"></script>
-<script src="assets/sectionnav.js?v=2026-11-28-60"></script>
-<script src="assets/app.js?v=2026-11-28-60"></script>
+<script src="data/data.js?v=2026-11-30-62"></script>
+<script src="data/traces.js?v=2026-11-30-62"></script>
+<script src="assets/codeview.js?v=2026-11-30-62"></script>
+<script src="assets/viz/kv.js?v=2026-11-30-62"></script>
+<script src="assets/viz/prefix.js?v=2026-11-30-62"></script>
+<script src="assets/viz/paged.js?v=2026-11-30-62"></script>
+<script src="assets/workshop.js?v=2026-11-30-62"></script>
+<script src="assets/anatomy.js?v=2026-11-30-62"></script>
+<script src="assets/calc.js?v=2026-11-30-62"></script>
+<script src="assets/transformer.js?v=2026-11-30-62"></script>
+<script src="assets/train.js?v=2026-11-30-62"></script>
+<script src="assets/net.js?v=2026-11-30-62"></script>
+<script src="assets/nccl.js?v=2026-11-30-62"></script>
+<script src="assets/cuda.js?v=2026-11-30-62"></script>
+<script src="assets/gpu.js?v=2026-11-30-62"></script>
+<script src="assets/npu.js?v=2026-11-30-62"></script>
+<script src="assets/opt.js?v=2026-11-30-62"></script>
+<script src="assets/glossary.js?v=2026-11-30-62"></script>
+<script src="assets/ecn.js?v=2026-11-30-62"></script>
+<script src="assets/sectionnav.js?v=2026-11-30-62"></script>
+<script src="assets/app.js?v=2026-11-30-62"></script>
 </body>
 </html>
