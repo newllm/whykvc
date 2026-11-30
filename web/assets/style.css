@@ -2021,3 +2021,206 @@ html[data-theme="light"] .rm-node:hover { background: #eef3f8; }
   .rm-route::before { left: 13px; }
   .rm-dot, .rm-no { width: 26px; height: 26px; font-size: 9px; }
 }
+
+/* ===================== code reader（探索阅读 → 代码文件名） ===================== */
+
+/* 文件名按钮：KV 小节代码头 / 文档章节仿真代码头 */
+.code-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0 0 1px;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.code-file-btn span { overflow: hidden; text-overflow: ellipsis; }
+.code-file-btn em {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--accent);
+}
+.code-file-btn:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.code-file-btn:hover em { color: var(--accent); }
+.code-file-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.code-foot-link { border-bottom: 1px dashed var(--line); }
+.code-foot-link:hover { text-decoration: none; border-bottom-color: var(--accent); }
+.train-code-head { align-items: center; }
+.train-code-head .code-file-btn { min-width: 0; }
+
+.code-reader {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+.code-reader[hidden] { display: none; }
+.code-reader-back {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 7, 12, .74);
+}
+.code-reader-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 100%);
+  max-height: min(88vh, 960px);
+  min-height: 220px;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 26px 90px rgba(0, 0, 0, .55);
+}
+.code-reader-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 14px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+}
+.code-reader-title { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.code-reader-title b {
+  overflow: hidden;
+  color: var(--fg);
+  font: 12.5px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-reader-title span { color: var(--faint); font: 11px var(--mono); }
+.code-reader-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+.cr-btn {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dim);
+  font: 11px var(--mono);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cr-btn:hover { color: var(--fg); border-color: var(--accent); text-decoration: none; }
+.cr-btn[hidden] { display: none; }
+.cr-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: rgba(76, 201, 240, .10); }
+.cr-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dim);
+  font: 13px var(--mono);
+  cursor: pointer;
+}
+.cr-close:hover { color: var(--fg); border-color: var(--accent); }
+.code-reader-code {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 0 24px;
+  background: #0d131b;
+  color: #d7e2ee;
+}
+.code-reader-code:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.code-reader-code .ln { color: #d7e2ee; }
+.code-reader-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  background: var(--panel-2);
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font: 10.5px var(--mono);
+}
+body.code-reader-open { overflow: hidden; }
+
+html[data-theme="light"] .code-reader-back { background: rgba(20, 32, 46, .42); }
+html[data-theme="light"] .code-reader-panel { box-shadow: 0 26px 90px rgba(28, 45, 66, .28); }
+html[data-theme="light"] .code-reader-code { background: #f6f9fc; color: #1c2530; }
+html[data-theme="light"] .code-reader-code .ln { color: #1c2530; }
+html[data-theme="light"] .code-reader-code .ln .no { color: #94a6b8; }
+html[data-theme="light"] .cr-btn[aria-pressed="true"] { background: rgba(11, 111, 164, .08); }
+html[data-theme="light"] .pane-head .file.code-file-btn:hover { color: var(--accent); }
+
+@media (max-width: 760px) {
+  .code-reader { padding: 8px; }
+  .code-reader-panel { max-height: 94vh; }
+  .code-reader-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .code-reader-title b { white-space: normal; word-break: break-all; }
+  .code-reader-actions { justify-content: flex-end; }
+  .code-reader-foot { flex-direction: column; gap: 3px; }
+}
+
+/* 阅读框：Markdown 文档模式（与代码模式共用弹框壳） */
+.cr-select {
+  max-width: 260px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--fg);
+  font: 11px var(--mono);
+}
+.cr-select[hidden] { display: none; }
+.cr-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.code-reader-code[hidden],
+.code-reader-doc[hidden] { display: none; }
+.code-reader-doc {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 28px 38px 56px;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.code-reader-doc .md-doc-title { margin: 0 0 16px; font-size: 23px; line-height: 1.3; }
+.code-reader-doc .md-doc-h2 {
+  margin: 30px 0 10px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+  font-size: 19px;
+  line-height: 1.35;
+}
+.code-reader-doc .md-doc-h3 { margin: 22px 0 8px; font-size: 16px; line-height: 1.4; }
+.code-reader-doc .md-doc-h4 { margin: 16px 0 6px; font-size: 14px; color: var(--dim); }
+.code-reader-doc .md-target { color: var(--accent); scroll-margin-top: 12px; }
+.code-reader-doc .md-target::after {
+  content: "当前小节";
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid rgba(76, 201, 240, .45);
+  border-radius: 5px;
+  color: var(--accent);
+  font: 10px var(--mono);
+  vertical-align: middle;
+}
+html[data-theme="light"] .code-reader-doc .md-target::after { border-color: rgba(11, 111, 164, .4); }
+
+@media (max-width: 760px) {
+  .cr-select { max-width: 100%; flex: 1 1 auto; }
+  .code-reader-doc { padding: 20px 18px 40px; }
+  .code-reader-doc .md-doc-title { font-size: 20px; }
+  .code-reader-doc .md-doc-h2 { font-size: 18px; }
+}

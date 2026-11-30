@@ -124,6 +124,15 @@
         }
       }
 
+      // The code reader modal shows the whole file by default; toggling back
+      // from "只看本节" needs to undo showOnly without remounting.
+      function showAll() {
+        for (let i = 0; i < els.length; i++) {
+          els[i].hidden = false;
+          els[i].style.display = "";
+        }
+      }
+
       function scrollToLine(line) {
         const el = els[line - 1];
         if (!el) return;
@@ -136,7 +145,7 @@
         container.scrollTop = Math.max(0, top - container.clientHeight * 0.32);
       }
 
-      return { highlight: highlightRanges, showOnly, scrollToLine };
+      return { highlight: highlightRanges, showOnly, showAll, scrollToLine };
     },
 
     // Render only the source lines that belong to one section; original line

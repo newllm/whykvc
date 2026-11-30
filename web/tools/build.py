@@ -3,7 +3,7 @@
 
 Sources of truth:
   example/kv_cache.py          -> code lines + AST symbol ranges
-  example/KV_CACHE_READING.md  -> explanation cards (sections -> HTML)
+  example/KV_CACHE_READING.md  -> explanation cards + full doc HTML (reader)
   README.md                    -> overview text
   web/tools/steps.json         -> chapter step list (symbol refs, viz names)
   web/tools/collect_traces.py  -> state snapshots (web/data/traces.js)
@@ -40,6 +40,14 @@ def gh_slug(text: str) -> str:
     text = text.lower()
     text = re.sub(r"[^\w\u4e00-\u9fff\- ]", "", text)
     return text.strip().replace(" ", "-")
+
+
+def first_h1(path: Path) -> str:
+    """Return the markdown H1 text (used as the document reader title)."""
+    for line in path.read_text(encoding="utf-8").split("\n"):
+        if line.startswith("# "):
+            return line[2:].strip()
+    return ""
 
 
 def parse_sections(path: Path) -> tuple[list[dict], list[str]]:
@@ -417,8 +425,31 @@ def build_chapter(spec_name: str = "steps.json", think_source: str = "pedagogy.j
     doc_path = ROOT / spec["docFile"]
     lines = code_path.read_text(encoding="utf-8").split("\n")
     ranges = symbol_ranges(code_path)
-    sections, _ = parse_sections(doc_path)
+    sections, intro = parse_sections(doc_path)
     by_title = {sec["title"]: sec for sec in sections}
+
+    # 整篇 Markdown 由阅读框展示：与 step 讲解共用 render_md / parse_sections，
+    # 标题 id 沿用 step.anchor，打开时可定位到当前小节。
+    doc_title = first_h1(doc_path) or spec["title"]
+    doc_parts = [f'<h1 class="md-doc-title">{inline_md(doc_title)}</h1>']
+    intro_html = render_md(intro)
+    if intro_html.strip():
+        doc_parts.append(intro_html)
+    for sec in sections:
+        level = min(4, max(2, sec["level"]))
+        doc_parts.append(
+            f'<h{level} class="md-doc-h{level}" id="{html.escape(sec["id"])}">'
+            f'{inline_md(sec["title"])}</h{level}>'
+        )
+        doc_parts.append(render_md(sec["body"]))
+    doc_sections = [
+        {
+            "id": sec["id"],
+            "title": re.sub(r"[`*]", "", sec["title"]),
+            "level": sec["level"],
+        }
+        for sec in sections
+    ]
 
     steps = []
     for raw in spec["steps"]:
@@ -446,6 +477,9 @@ def build_chapter(spec_name: str = "steps.json", think_source: str = "pedagogy.j
         "title": spec["title"],
         "codeFile": spec["codeFile"],
         "docFile": spec["docFile"],
+        "docTitle": doc_title,
+        "docHTML": "\n".join(doc_parts),
+        "docSections": doc_sections,
         "lines": lines,
         "steps": steps,
     }
