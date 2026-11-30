@@ -530,14 +530,15 @@
   "lesson": {
     "quiz": [
       {
-        "q": "在 NCCL 的 α-β 模型里，判断 ring 和 tree 谁更快，关键看什么？",
+        "q": "同样 8 卡，1 KiB 和 1 MiB 的 all-reduce，NCCL 更可能分别选哪种算法？",
         "options": [
-          "消息大小与链路延迟/带宽的相对关系（crossover 点）",
-          "LLM 参数量",
-          "GPU 数量必须是 2 的幂"
+          "小消息 tree、大消息 ring",
+          "小消息 ring、大消息 tree",
+          "两者都 ring",
+          "两者都 tree"
         ],
         "answer": 0,
-        "why": "小消息由 α（固定延迟）主导，tree 的 O(log N) 步有优势；大消息由 β（带宽）主导，ring 的带宽利用率更高。",
+        "why": "小消息由 α（每步固定延迟）主导，tree 的 O(log N) 步数更少；大消息由带宽主导，ring 每步只搬 S/N，带宽利用率更高。",
         "section": "α-β 模型：crossover 在哪里"
       },
       {

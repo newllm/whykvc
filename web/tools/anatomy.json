@@ -919,15 +919,15 @@
     },
     "quiz": [
       {
-        "q": "LLM 包里除了权重，还要哪些文件才能正确跑起来？",
+        "q": "同一个 LLM，权重和 config 都没换，只把 tokenizer 换成另一个版本；最可能发生什么？",
         "options": [
-          "config、tokenizer、chat template、generation_config 等",
-          "只需要权重文件",
-          "只需要 CUDA 驱动",
-          "只需要 KV cache"
+          "权重 shape 变了",
+          "同样的文本被切成不同 token，输出质量/行为变化",
+          "KV cache 自动变大",
+          "NCCL 初始化失败"
         ],
-        "answer": 0,
-        "why": "config 决定参数形状，tokenizer/template 决定输入怎么拼，generation_config 决定采样；它们和权重一起构成可运行的 LLM 包。",
+        "answer": 1,
+        "why": "tokenizer 决定文本→token；版本不同，切分和特殊 token 可能变，同一句话变成不同 id 序列，模型行为就变了。",
         "section": "LLM 包里除了权重还有什么"
       },
       {
@@ -942,15 +942,15 @@
         "section": "LLM 由什么组成"
       },
       {
-        "q": "推理引擎为什么倾向预分配 block pool / workspace，而不是每步临时申请显存？",
+        "q": "推理引擎不在启动时预分配 block pool/workspace，而是每步临时申请 KV 显存；最可能出现什么？",
         "options": [
-          "为了减少参数量",
-          "为了绕过 tokenizer",
-          "避免每步 malloc/拷贝的延迟与碎片，复用常驻显存",
-          "因为 GPU 不能 malloc"
+          "每步 malloc/拷贝带来延迟抖动和显存碎片",
+          "权重精度下降",
+          "tokenizer 变慢",
+          "attention FLOPs 翻倍"
         ],
-        "answer": 2,
-        "why": "block pool、workspace、CUDA Graph 都是引擎管理的常驻资源；预分配避免每步分配/释放，减少碎片和 launch 等待。",
+        "answer": 0,
+        "why": "每步分配/释放会引入固定延迟和碎片；预分配 block pool/workspace 运行中复用，才能稳定尾延迟。",
         "section": "运行时状态：LLM 文件之外的那一半"
       }
     ],

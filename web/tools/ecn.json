@@ -505,14 +505,15 @@
   "lesson": {
     "quiz": [
       {
-        "q": "要让交换机对 RDMA 流量做 ECN 标记，host 侧首先要把报文标成什么？",
+        "q": "host 把 RDMA 流量标成 Not-ECT；交换机 WRED 会怎么处理这些报文？",
         "options": [
-          "CE（已拥塞）",
-          "Not-ECT",
-          "ECT（可标记）"
+          "照常按队列长度标 CE",
+          "不参与 ECN 标记，拥塞时只能靠 PFC 或丢包",
+          "自动把 Not-ECT 改成 ECT",
+          "直接强制丢包"
         ],
-        "answer": 2,
-        "why": "只有 ECT 报文会被交换机按 WRED 概率标 CE；Not-ECT 不参与 ECN，CE 已经是拥塞标记。",
+        "answer": 1,
+        "why": "WRED 只对 ECT 流量标 CE；Not-ECT 不参与 ECN，拥塞反馈就断了，只能靠 PFC 兜底或丢包。",
         "section": "一条 ECN 标记的旅程"
       },
       {
@@ -527,15 +528,15 @@
         "section": "RDMA 业务优先级与 PFC 设计"
       },
       {
-        "q": "为什么无损网络要给 PFC 留 headroom？",
+        "q": "400 Gb/s 端口、RTT 约 20 µs；PFC headroom 至少要能覆盖多少在途数据？",
         "options": [
-          "因为 ECN 需要更多 buffer",
-          "从 XOFF 发出到上游真正停发，链路上还有在途包，headroom 不够会先溢出",
-          "为了防止 CNP 丢包",
-          "为了给 GPU 留显存"
+          "约 100 KB",
+          "约 1 MB",
+          "约 20 MB",
+          "约 400 MB"
         ],
         "answer": 1,
-        "why": "PFC 是 hop-by-hop 反压，XOFF 生效前链路上仍有在途数据；headroom 要覆盖这段反应时间，否则 pause 还没生效就溢出。",
+        "why": "400 Gb/s = 50 GB/s；20 µs 在途约 50 GB/s × 20 µs = 1 MB。headroom 不够，pause 还没生效队列就溢出了。",
         "section": "如何实现无损"
       }
     ],
