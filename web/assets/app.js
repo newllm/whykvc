@@ -997,11 +997,14 @@
     const cfg = kvFlowCfg(ch);
     const d = cfg.d;
     flow.innerHTML = '<div class="kv-page">' +
-      '<div class="read-pos" data-flow-pos>' + docPosText(ch, chapterStepIndex(ch), cfg.n) + "</div>" +
+      '<div class="read-pos"><span data-flow-pos>' + docPosText(ch, chapterStepIndex(ch), cfg.n) +
+      '</span><a class="read-pos-next" href="#' + ch + '/reflect">💬 我问你答 →</a></div>' +
       '<div class="doc-kicker">学习章节 · ' + esc(d.title) + "</div>" +
       '<h1 class="page-title">' + esc(d.title) + "</h1>" +
       '<p class="page-lead">连续长页：向下滚动查看全部小节；左侧步骤导航定位，顶部显示当前进度。</p>' +
       cfg.steps.map((step, i) => kvFlowSectionHTML(ch, step, i, cfg)).join("") +
+      '<div class="stage-next-card"><div><b>这一章读完了？</b><p>去「💬 我问你答」把猜猜看的直觉对照一下，写一句总结带走。</p></div>' +
+      '<a class="btn primary" href="#' + ch + '/reflect">进入 💬 我问你答 →</a></div>' +
       "</div>";
     flow.querySelectorAll("[data-kv-code]").forEach((slot) => {
       const i = +slot.dataset.kvCode;
@@ -1143,14 +1146,14 @@
   }
 
   function injectDocSectionNav(ch, body) {
-    body.querySelectorAll(".doc-sec-next, .sec-pos, .read-pos, .guess-refs").forEach((n) => n.remove());
+    body.querySelectorAll(".doc-sec-next, .sec-pos, .read-pos, .guess-refs, .stage-next-card").forEach((n) => n.remove());
     const secs = Array.from(body.querySelectorAll("h2.sec-title"));
     if (!secs.length) return;
     const thinks = ((D.lessons[ch] || {}).think || []);
     const pos = document.createElement("div");
     pos.className = "read-pos";
-    pos.dataset.docPos = "1";
-    pos.textContent = docPosText(ch, chapterStepIndex(ch), secs.length);
+    pos.innerHTML = '<span data-doc-pos>' + docPosText(ch, chapterStepIndex(ch), secs.length) +
+      '</span><a class="read-pos-next" href="#' + ch + '/reflect">💬 我问你答 →</a>';
     body.insertBefore(pos, body.firstChild);
     secs.forEach((h2, i) => {
       const first = h2.firstChild;
@@ -1177,6 +1180,11 @@
         h2.parentNode.insertBefore(wrap, h2.nextSibling);
       }
     });
+    const card = document.createElement("div");
+    card.className = "stage-next-card";
+    card.innerHTML = "<div><b>这一章读完了？</b><p>去「💬 我问你答」把猜猜看的直觉对照一下，写一句总结带走。</p></div>" +
+      '<a class="btn primary" href="#' + ch + '/reflect">进入 💬 我问你答 →</a>';
+    body.appendChild(card);
   }
 
   function renderDocStage(ch) {
