@@ -305,12 +305,13 @@
       '<div class="rm-core-steps">' + core + "</div>" +
       '<p class="rm-core-note">只学 KV 就走这条；GPU / NPU / CUDA / 训练 / 网络 / 优化是进阶选修，按工作场景挑。</p>' +
       "</div>" +
-      '<p class="roadmap-note"><b>完整地图 · 进阶选修</b>：带 ✓ 的是已完成章节；也可以直接点任意章节跳转。</p>' +
+      '<details class="roadmap-more">' +
+      '<summary><b>完整地图 · 进阶选修</b><span>带 ✓ 的是已完成章节；也可以直接点任意章节跳转。</span></summary>' +
       '<div class="rm-route">' +
       '<a class="rm-endpoint rm-start" href="#think"><span class="rm-dot">00</span><span><b>🤔 猜猜看 · 前测</b><small>先猜，再学</small></span></a>' +
       phases +
       '<a class="rm-endpoint rm-finish" href="#feedback"><span class="rm-dot">06</span><span><b>学习反馈</b><small>后测 / 对照</small></span></a>' +
-      "</div></section>";
+      "</div></details></section>";
   }
 
   W.renderThink = function (el, data) {
