@@ -19,6 +19,14 @@
     q4: { label: "q4_0（0.5 B）", scale: 0.25 },
   };
 
+  // 上下文滑杆走对数刻度：2^11 (2K) → 2^21 (2M)，每一格等比放大，
+  // 低频段（8K / 32K）不会全部挤在滑杆最左端；快捷值直接给到 262,144 / 2M。
+  const CTX_MIN = 2048;
+  const CTX_MAX = 2097152;
+  const CTX_POS = 1000;
+  // 常用上下文（含锚点 LLM 原生的 262,144）一键到达。
+  const CTX_CHIPS = [2048, 8192, 32768, 131072, 262144, 524288, 1048576, 2097152];
+
   const state = {
     presetId: "qwen30b",
     quant: "q4",
@@ -27,6 +35,31 @@
     batch: 1,
     gpu: "rtx4090",
   };
+
+  function ctxFromPos(pos) {
+    const e = 11 + (10 * pos) / CTX_POS; // 2^11 = 2,048 → 2^21 = 2,097,152
+    return Math.round(Math.pow(2, e) / 1024) * 1024;
+  }
+  function posFromCtx(ctx) {
+    const e = Math.log2(Math.max(CTX_MIN, Math.min(CTX_MAX, ctx)));
+    return Math.round(((e - 11) / 10) * CTX_POS);
+  }
+  function ctxChipLabel(n) {
+    if (n >= 1048576) return n / 1048576 + "M";
+    if (n >= 1024) return n / 1024 + "K";
+    return String(n);
+  }
+  function fmtFlops(flops) {
+    if (flops >= 1e18) return (flops / 1e18).toFixed(2) + " EF";
+    if (flops >= 1e15) return (flops / 1e15).toFixed(2) + " PF";
+    return (flops / 1e12).toFixed(1) + " TF";
+  }
+  function fmtDur(sec) {
+    if (sec < 1) return sec.toFixed(2) + " s";
+    if (sec < 60) return sec.toFixed(1) + " s";
+    if (sec < 3600) return (sec / 60).toFixed(1) + " 分";
+    return (sec / 3600).toFixed(1) + " 小时";
+  }
 
   // 内部一律用 byte；展示时容量用十进制 GB（与 GPU 的 24GB/80GB 标称一致），
   // 不再把 GB 数值贴上 GiB 标签。KiB/MiB 只用于二进制缓存/块大小的说明。
@@ -97,7 +130,19 @@
         .join("") +
       "</select></label>" +
       '<label class="calc-field"><span>上下文 <b>' + fmt(state.ctx) + " tok</b></span>" +
-      '<input type="range" data-field="ctx" min="2048" max="262144" step="2048" value="' + state.ctx + '"></label>' +
+      '<input type="range" data-field="ctx" min="0" max="' + CTX_POS + '" step="1" value="' +
+      posFromCtx(state.ctx) + '"></label>' +
+      '<div class="ctx-row">' +
+      CTX_CHIPS.map(
+        (n) =>
+          '<button type="button" class="gpu' + (n === state.ctx ? " on" : "") + '" data-ctx="' + n +
+          '" title="' + fmt(n) + ' tok" aria-pressed="' + (n === state.ctx) + '">' +
+          ctxChipLabel(n) + "</button>"
+      ).join("") +
+      "</div>" +
+      '<p class="calc-hint">原生上下文 ' + fmt(preset.max_pos) + " tok" +
+      (ctxChipLabel(preset.max_pos) === fmt(preset.max_pos) ? "" : "（" + ctxChipLabel(preset.max_pos) + "）") +
+      "；上限 2M = " + fmt(CTX_MAX) + " tok，超出部分是模拟超长上下文。</p>" +
       '<label class="calc-field"><span>并发请求 <b>' + state.batch + "</b></span>" +
       '<input type="range" data-field="batch" min="1" max="8" step="1" value="' + state.batch + '"></label>' +
       '<div class="calc-field"><span>GPU</span><div class="gpu-row">' +
@@ -131,11 +176,9 @@
       '<h2 class="sec-title">3 · 速度上限：prefill 与 decode</h2>' +
       '<div class="compare calc-est">' +
       '<div class="stat"><div class="stat-label">prefill 计算量（n=' + fmt(state.ctx) + '）</div><div class="stat-value">' +
-      (prefillFlops / 1e12).toFixed(1) + ' TF</div><div class="stat-sub">n=' +
-      fmt(state.ctx) + " 时约 " + (prefillFlops / 1e12).toFixed(0) +
-      " TF；含 GEMM + full attention</div></div>" +
+      fmtFlops(prefillFlops) + '</div><div class="stat-sub">attention 项随 n² 增长：n 翻倍，prefill 计算量接近 4 倍；TF / PF / EF 按 1000 进位</div></div>' +
       '<div class="stat"><div class="stat-label">prefill 时间下限</div><div class="stat-value">' +
-      prefillSec.toFixed(2) + ' s</div><div class="stat-sub">假设打满 ' + gpu.bf16 +
+      fmtDur(prefillSec) + '</div><div class="stat-sub">假设打满 ' + gpu.bf16 +
       " TFLOPS；实际差 2–3 倍</div></div>" +
       '<div class="stat"><div class="stat-label">decode 带宽上限</div><div class="stat-value">' +
       Math.round(decodeTok) + ' tok/s</div><div class="stat-sub">每步读激活权重 + 全部 KV</div></div>' +
@@ -143,17 +186,28 @@
       '<h2 class="sec-title">4 · 公式与口径</h2>' +
       '<p class="note">同一套公式：<code>权重 = 参数量 × 每参数字节</code>，' +
       "<code>KV = 上下文 × 层数 × KV 头 × head_dim × 2 × 字节</code>，" +
-      "<code>decode ≈ 带宽 / (激活权重 + KV)</code>。并发请求各自占一份 KV；prefix cache 共享前缀时才会计数复用。</p>" +
+      "<code>decode ≈ 带宽 / (激活权重 + KV)</code>。并发请求各自占一份 KV；prefix cache 共享前缀时才会计数复用。" +
+      "上下文上限 2M（" + fmt(CTX_MAX) + " tok），超过模型原生上下文的部分只用于估算 KV 增长。</p>" +
       "</div></div>";
 
     el.querySelectorAll("[data-field]").forEach((inp) => {
       inp.addEventListener("change", () => {
         const field = inp.dataset.field;
-        const key = field === "preset" ? "presetId" : field;
-        state[key] = inp.tagName === "SELECT" ? inp.value : +inp.value;
+        if (field === "ctx") {
+          state.ctx = ctxFromPos(+inp.value);
+        } else {
+          const key = field === "preset" ? "presetId" : field;
+          state[key] = inp.tagName === "SELECT" ? inp.value : +inp.value;
+        }
         C.render(el, data);
       });
     });
+    el.querySelectorAll("[data-ctx]").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.ctx = +b.dataset.ctx;
+        C.render(el, data);
+      })
+    );
     el.querySelectorAll("[data-gpu]").forEach((b) =>
       b.addEventListener("click", () => {
         state.gpu = b.dataset.gpu;

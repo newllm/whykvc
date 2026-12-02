@@ -179,7 +179,7 @@
 - 「LLM 包里除了权重还有什么」：config / safetensors+index / tokenizer / chat template / generation_config / modeling 代码 / 量化 metadata，标明是否参数与归属；
 - 「运行时状态」：常驻（权重、block pool、workspace、CUDA Graph）/ 每请求（block table、KV blocks、seq 状态）/ 每步（hidden、QKV、logits）/ 请求结束后（prefix cache 空闲块）；上下文与并发滑杆实时联动 KV、prefill 激活、常驻杂项与合计；附生命周期表和「LLM 定义 / GPU 提供 / 引擎管理」分工。
 
-**v2.7 / v3 补充**：LLM 结构改为三段式章节（`#anatomy/think|explore|reflect`），探索阶段 10 节：组成、LLM 包、层与维度、token 流水线、GPU 加载、kernel 表、GPU 函数地图、运行时状态、`structure_sim.py` 仿真、自查；左栏使用章节轨道。显存计算器仍是工具，左侧小节导航（`assets/sectionnav.js`）从 `h2.sec-title` 收集 4 个 section，滚动高亮、点击跳转、页面重渲染后重建，折叠到 36px（`whykvc.sectionnav`），窄屏默认收起成顶部条。GPU 函数地图按矩阵计算、归一化/激活、采样、CUDA 运行时、引擎侧分 5 组共 27 条函数；附一次 decode 的 14 步调用链与「常见误区」口径。
+**v2.7 / v3 补充**：LLM 结构改为三段式章节（`#anatomy/think|explore|reflect`），探索阶段 10 节：组成、LLM 包、层与维度、token 流水线、GPU 加载、kernel 表、GPU 函数地图、运行时状态、`structure_sim.py` 仿真、自查；左栏使用章节轨道。显存计算器仍是工具，左侧小节导航（`assets/sectionnav.js`）从 `h2.sec-title` 收集 4 个 section，滚动高亮、点击跳转、页面重渲染后重建，折叠到 36px（`whykvc.sectionnav`），窄屏默认收起成顶部条。上下文滑杆改对数刻度（2^11 = 2,048 → 2^21 = 2,097,152 tok，即 2M），附 2K / 8K / 32K / 128K / 262,144（锚点 LLM 原生上限）/ 512K / 1M / 2M 快捷值，并在滑杆下标注「超出原生上限是模拟超长上下文」；prefill 计算量按 TF / PF / EF 进位（1000 进位），prefill 时间下限按秒 / 分 / 小时展示。GPU 函数地图按矩阵计算、归一化/激活、采样、CUDA 运行时、引擎侧分 5 组共 27 条函数；附一次 decode 的 14 步调用链与「常见误区」口径。
 
 用户需要先有「LLM 长什么样」的直觉，否则 KV cache 只是名词。LLM 结构现为三段式章节，探索阶段仍按「先猜 → 证据」组织：
 
