@@ -113,6 +113,18 @@
       2 * m.active * state.ctx +
       4 * preset.layers * preset.q_heads * preset.head_dim * state.ctx * state.ctx;
     const prefillSec = gpu.bf16 ? prefillFlops / (gpu.bf16 * 1e12) : 0;
+    const prefillFlopsAt = (n) =>
+      2 * m.active * n + 4 * preset.layers * preset.q_heads * preset.head_dim * n * n;
+    const prefillSecAt = (n) => (gpu.bf16 ? prefillFlopsAt(n) / (gpu.bf16 * 1e12) : 0);
+    // 解 prefill 公式：在这张卡上 TTFT 下限 ≤ sec 的最大上下文 n。
+    const maxCtxForSec = (sec) => {
+      const a = 4 * preset.layers * preset.q_heads * preset.head_dim;
+      const b = 2 * m.active;
+      const F = gpu.bf16 * 1e12;
+      if (!F || !sec) return 0;
+      const n = (-b + Math.sqrt(b * b + 4 * a * sec * F)) / (2 * a);
+      return Math.min(CTX_MAX, Math.max(CTX_MIN, Math.floor(n)));
+    };
     const decodeBytes = (m.active * q.bits) / 8 + state.ctx * state.batch * kvBytesPerToken;
     const decodeTok = gpu.bandwidth ? (gpu.bandwidth * 1e9) / decodeBytes : 0;
 
@@ -170,6 +182,26 @@
     const expTone = ttftTone === "bad" || decTone === "bad" ? "bad" : ttftTone === "warn" || decTone === "warn" ? "warn" : "ok";
     const expLabel =
       expTone === "bad" ? "卡" : expTone === "warn" ? "偏慢" : prefillSec <= 1 && singleDecodeTps >= 30 ? "流畅" : "可用";
+    // 优化建议（按当前配置实时算）。
+    const attnShare = prefillFlops
+      ? (4 * preset.layers * preset.q_heads * preset.head_dim * state.ctx * state.ctx) / prefillFlops
+      : 0;
+    const maxCtx3 = maxCtxForSec(3);
+    const maxCtx1 = maxCtxForSec(1);
+    const halfTtft = prefillSecAt(Math.max(1, Math.round(state.ctx / 2)));
+    const quarterTtft = prefillSecAt(Math.max(1, Math.round(state.ctx / 4)));
+    const prefixKeep = 0.1;
+    const prefixRemain = Math.max(1, Math.round(state.ctx * prefixKeep));
+    const prefixPrefill = prefillSecAt(prefixRemain);
+    const prefixReload = pcieBw ? (perReqKvBytes * (1 - prefixKeep)) / (pcieBw * 1e9) : 0;
+    const prefixTotal = prefixPrefill + prefixReload;
+    const cardsFor3 = prefillSec > 0 ? Math.ceil(prefillSec / 3) : 0;
+    const cardsFor1 = prefillSec > 0 ? Math.ceil(prefillSec / 1) : 0;
+    const kvNext =
+      state.kv === "fp16" ? { label: "q8_0", scale: 0.5 } : state.kv === "q8" ? { label: "q4_0", scale: 0.25 } : null;
+    const kvNextPerReq = kvNext ? perReqKvBytes * kvNext.scale : 0;
+    const kvNextDecode = kvNext && gpu.bandwidth ? (gpu.bandwidth * 1e9) / (activeWeightBytes + kvNextPerReq) : 0;
+    const kvNextSeqs = kvNext && fitsWeights ? Math.floor(gpuKvBudgetBytes / kvNextPerReq) : 0;
     const kvTokText =
       kvBytesPerToken >= 1024 * 1024
         ? fmtMem(kvBytesPerToken)
@@ -313,6 +345,34 @@
         (fitsWeights ? "" : "；当前配置连权重都放不下，仅为理论估算"), expTone) +
       "</div>" +
       '<p class="note">人阅读约 4–8 tok/s：decode 20 tok/s 已是 3–5 倍阅读速度。prefill 看 TTFT，prompt 越长越慢——长上下文要靠 prefix cache / 更多算力把 TTFT 压回 1–3 s。</p>' +
+      '<h3 class="sec-sub">怎么优化（按当前配置）</h3>' +
+      '<ul class="train-rules">' +
+      "<li><b>先看瓶颈</b>：prefill 里 attention 项占 <b>" + Math.round(attnShare * 100) +
+      "%</b>（n² 主导），单请求 decode 理论 <b>" + fmtRate(singleDecodeTps) + "</b>（" + decLabel + "）" +
+      (fitsWeights ? "" : "；当前权重 + 运行时已超出 GPU 预算，先换更大卡或降权重精度（下面按硬件理论值估算）") + "。</li>" +
+      "<li><b>prefix cache（最大收益）</b>：命中 90% 前缀（剩 " + fmt(prefixRemain) + " 新 token）→ prefill " +
+      fmtDur(prefixPrefill) + (pcieBw ? "；命中 KV 在 host 再 + " + fmtDur(prefixReload) + " 搬回" : "") +
+      " → TTFT ≈ <b>" + fmtDur(prefixTotal) +
+      "</b>（vLLM --enable-prefix-caching 默认开 + --kv-offloading-size &lt;GiB&gt; 让命中 KV 驻留 host）。</li>" +
+      "<li><b>缩短 n</b>：这张卡上 TTFT ≤ 3 s 的最大 n ≈ <b>" + fmt(maxCtx3) + "</b> tok（≤ 1 s ≈ " +
+      fmt(maxCtx1) + "）；当前 " + fmt(state.ctx) + " → 1/2 时 " + fmtDur(halfTtft) + "、1/4 时 " +
+      fmtDur(quarterTtft) + "（attention 随 n²）。</li>" +
+      "<li><b>加算力</b>：" +
+      (prefillSec > 3
+        ? "按线性扩卡（TP / CP 或 PD 分离的 prefill 机群）：4 卡 → " + fmtDur(prefillSec / 4) + "、16 卡 → " +
+          fmtDur(prefillSec / 16) + "；要让 " + fmt(state.ctx) + " 全量 prefill ≤ 3 s 约需 <b>" + fmt(cardsFor3) +
+          "</b> 卡（≤ 1 s 约 " + fmt(cardsFor1) + " 卡）。"
+        : "单卡已能 TTFT ≤ 3 s（" + fmtDur(prefillSec) + "），不需要为 prefill 加卡。") + "</li>" +
+      "<li><b>降低 attention 开销</b>：FlashAttention 不物化 n×n；支持 FP8 attention 的 kernel；换 sliding window / MLA / 稀疏或线性注意力的 LLM。</li>" +
+      "<li><b>decode 侧</b>：" +
+      (kvNext
+        ? "当前 " + fmtRate(singleDecodeTps) + "（" + decLabel + "）；想更快把 KV 换成 <b>" + kvNext.label + "</b> → 每请求 KV " +
+          fmtMem(kvNextPerReq) + "（" + (state.kv === "fp16" ? "减半" : "再减半") + "），单请求 decode 理论 <b>" +
+          fmtRate(kvNextDecode) + "</b>、GPU 可驻留并发 " + kvNextSeqs + " 个（精度换速度）。"
+        : "KV 已是 q4_0（最小），再快只能靠更高带宽的卡或缩上下文；host memory offload 只扩驻留并发，不提高 decode。") + "</li>" +
+      "<li><b>host memory offload</b>：只扩驻留并发，不降 TTFT（命中前缀省掉重算靠的是 prefix cache）；从 host 搬回 1 个请求约 " +
+      (pcieBw ? fmtDur(swapSec) : "—") + "。</li>" +
+      "</ul>" +
       '<h2 class="sec-title">4 · 显存不够时：host memory 当 KV 的二级层</h2>' +
       '<p class="note">GPU 只留活跃请求的 KV；其余请求或已完成前缀的 KV 可以放到 host memory，需要时再异步搬回。' +
       "vLLM 里对应 <code>--kv-offloading-size &lt;GiB&gt;</code>（默认关闭）+ <code>--kv-offloading-backend native</code>：" +
