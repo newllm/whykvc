@@ -119,20 +119,34 @@
     const gpuSeqs = fitsWeights ? Math.floor(gpuKvBudgetBytes / perReqKvBytes) : 0;
     const hostBytes = state.hostGb * GB;
     const hostSeqs = fitsWeights ? Math.floor((gpuKvBudgetBytes + hostBytes) / perReqKvBytes) : 0;
-    // 当前并发（batch）里超出 GPU KV 预算的部分，就是需要 host memory 装下的 KV。
+    // 当前并发（batch）里超出 GPU KV 预算的部分，就是需要 offload 到 host memory 的 KV。
     const overBudgetBytes = Math.max(0, totalBytes - usableBytes);
     const hostNeedBytes = fitsWeights ? overBudgetBytes : 0;
+    const offloadOn = state.hostGb > 0;
     const hostShort = fitsWeights && hostNeedBytes > hostBytes;
     const hostCovers = fitsWeights && overBudgetBytes > 0 && overBudgetBytes <= hostBytes;
     const tone = totalBytes > usableBytes ? (hostCovers ? "warn" : "bad") : totalBytes > usableBytes - 2 * GB ? "warn" : "ok";
-    const fitLabel =
-      tone === "bad" ? "放不下" : tone === "ok" ? "宽裕" : overBudgetBytes > 0 ? "KV 部分放 host" : "紧张";
-    const fitSub =
-      overBudgetBytes > 0 && tone !== "bad"
-        ? "GPU 超预算 " + fmtMem(overBudgetBytes) + " → 放 host（已预留 " + state.hostGb +
-          " GB）；活跃 decode 仍受 GPU KV 预算限制"
-        : "可用预算 ≈ " + fmtMem(usableBytes) + "（" +
-          (gpu.unified ? "统一内存按 67% 估算" : "显存（十进制 GB）") + "）";
+    // 「能不能跑」必须区分 host offload 开没开、还差多少。
+    const fitTitle = "这条配置能跑吗 · host offload " + (offloadOn ? "开（" + state.hostGb + " GB）" : "关");
+    const fitLabel = !fitsWeights
+      ? "放不下"
+      : overBudgetBytes === 0
+        ? (totalBytes > usableBytes - 2 * GB ? "紧张" : "宽裕")
+        : hostCovers
+          ? "能跑（KV 放 host）"
+          : "放不下";
+    const fitSub = !fitsWeights
+      ? "权重 + 运行时超出 GPU 预算（" + fmtMem(usableBytes) + " − " + fmtMem(weightsBytes) + " − " +
+        fmtMem(runtimeBytes) + "）；host memory offload 只搬 KV，帮不上"
+      : overBudgetBytes === 0
+        ? "可用预算 ≈ " + fmtMem(usableBytes) + "（" +
+          (gpu.unified ? "统一内存按 67% 估算" : "显存（十进制 GB）") + "）；KV 全放 GPU，无需 offload 到 host"
+        : "需 offload " + fmtMem(overBudgetBytes) + " KV 到 host；" +
+          (hostCovers
+            ? "已预留 " + state.hostGb + " GB（pinned），够；活跃 decode 仍受 GPU KV 预算限制"
+            : offloadOn
+              ? "已预留 " + state.hostGb + " GB，还差 " + fmtMem(overBudgetBytes - hostBytes) + " → 调大 Host memory"
+              : "host offload 未开启（预留 0 GB）→ 把 Host memory 调到 ≥ " + fmtMem(overBudgetBytes) + " 才能装下");
     const pcieBw = gpu.pcie || 0; // GB/s；统一内存设备为 0
     const swapSec = pcieBw ? perReqKvBytes / (pcieBw * 1e9) : 0;
     const activeWeightBytes = (m.active * q.bits) / 8;
@@ -145,16 +159,31 @@
     const stat = (label, value, sub, cls) =>
       '<div class="stat"><div class="stat-label">' + label + '</div><div class="stat-value' +
       (cls ? " " + cls : "") + '">' + value + '</div><div class="stat-sub">' + sub + "</div></div>";
-    // 并发滑杆下的提示：当前并发需要多少 host memory。
+    // 并发滑杆下的提示：当前并发需要 offload 多少 KV 到 host memory。
     const hostNeedHint = !fitsWeights
       ? "GPU 连权重 + 运行时都放不下（" + fmtMem(usableBytes) + " − " + fmtMem(weightsBytes) + " − " +
-        fmtMem(runtimeBytes) + "），host 二级层只存 KV，帮不上。"
+        fmtMem(runtimeBytes) + "），host memory offload 只搬 KV，帮不上。"
       : hostNeedBytes > 0
-        ? "并发 " + state.batch + " 个：GPU KV 预算够 " + gpuSeqs + " 个，其余需 host memory ≈ " +
+        ? "并发 " + state.batch + " 个：GPU KV 预算够 " + gpuSeqs + " 个，其余需 offload 到 host ≈ " +
           fmtMem(hostNeedBytes) +
-          (hostShort ? "（已预留 " + state.hostGb + " GB，还差 " + fmtMem(hostNeedBytes - hostBytes) + "）"
-            : "（已预留 " + state.hostGb + " GB，够）")
-        : "并发 " + state.batch + " 个：GPU KV 预算够用，host memory 不需要额外 KV。";
+          (!offloadOn
+            ? "（host offload 未开启，预留 0 GB）"
+            : hostShort
+              ? "（已预留 " + state.hostGb + " GB，还差 " + fmtMem(hostNeedBytes - hostBytes) + "）"
+              : "（已预留 " + state.hostGb + " GB，够）")
+        : "并发 " + state.batch + " 个：GPU KV 预算够用，无需 offload 到 host。";
+    // Host memory 滑杆下的提示：当前配置要 offload 多少、预留够不够。
+    const hostHint = !fitsWeights
+      ? "GPU 连权重 + 运行时都放不下，host memory offload 只搬 KV，帮不上。"
+      : overBudgetBytes === 0
+        ? "当前配置 KV 全放 GPU，无需 offload 到 host；vLLM：--kv-offloading-size &lt;GiB&gt; + --kv-offloading-backend native（0 = 关闭）。"
+        : "需 offload 到 host 的 KV ≈ " + fmtMem(overBudgetBytes) + "；已预留 " + state.hostGb + " GB（pinned）→ " +
+          (hostCovers
+            ? "够"
+            : offloadOn
+              ? "还差 " + fmtMem(overBudgetBytes - hostBytes) + "，调大 Host memory"
+              : "未开启，把 Host memory 调到 ≥ " + fmtMem(overBudgetBytes)) +
+          "。vLLM：--kv-offloading-size &lt;GiB&gt; + --kv-offloading-backend native。";
 
     const bar = (label, bytes, cls) =>
       '<div class="memrow ' + cls + '"><span>' + label + "</span>" +
@@ -231,8 +260,7 @@
       "</div>" +
       '<label class="calc-field"><span>Host memory（KV 二级层）<b>' + state.hostGb + " GB</b></span>" +
       '<input type="range" data-field="host" min="0" max="512" step="32" value="' + state.hostGb + '"></label>' +
-      '<p class="calc-hint">0 = 关闭；vLLM 开启：<code>--kv-offloading-size &lt;GiB&gt;</code> + ' +
-      "<code>--kv-offloading-backend native</code>。只放 KV，不放权重。</p>" +
+      '<p class="calc-hint' + (fitsWeights && hostShort ? " alert" : "") + '">' + hostHint + "</p>" +
       "</div>" +
       '<div class="calc-result">' +
       '<h2 class="sec-title">2 · 显存账本：权重 + KV + 运行时</h2>' +
@@ -240,7 +268,7 @@
       '<div class="stat"><div class="stat-label">总占用</div><div class="stat-value">' +
       fmtMem(totalBytes) + '</div><div class="stat-sub">权重 ' + fmtMem(weightsBytes) + " + KV " +
       fmtMem(kvBytes) + " + 运行时 " + fmtMem(runtimeBytes) + "</div></div>" +
-      '<div class="stat"><div class="stat-label">这条配置能跑吗</div><div class="stat-value ' + tone +
+      '<div class="stat"><div class="stat-label">' + fitTitle + '</div><div class="stat-value ' + tone +
       '">' + fitLabel + '</div><div class="stat-sub">' + fitSub + "</div></div>" +
       "</div>" +
       '<div class="membars">' + bar("权重", weightsBytes, "w") + bar("KV cache", kvBytes, "k") +
@@ -264,13 +292,15 @@
       stat("GPU 余给 KV 的预算", fitsWeights ? fmtMem(gpuKvBudgetBytes) : "放不下权重", "可用预算 " + fmtMem(usableBytes) + " − 权重 " + fmtMem(weightsBytes) + " − 运行时 " + fmtMem(runtimeBytes)) +
       stat("全放 GPU 能驻留", fitsWeights ? gpuSeqs + " 个" : "—", fitsWeights ? "当前并发 " + state.batch + " 个；超出时只能排队或换出" : "权重 + 运行时已超出 GPU 预算，host 只存 KV，帮不上") +
       stat("加 host memory 后能驻留", fitsWeights ? hostSeqs + " 个" : "—", fitsWeights ? (state.hostGb ? "host 预留 " + state.hostGb + " GB（pinned memory，占真实 RAM）" : "host memory = 0（关闭）") : "先换卡或降权重精度") +
-      stat("当前并发 " + state.batch + " 个的 host 需求", fitsWeights ? (hostNeedBytes > 0 ? fmtMem(hostNeedBytes) : "0 GB") : "—",
+      stat("当前并发 " + state.batch + " 个需 offload 到 host", fitsWeights ? (hostNeedBytes > 0 ? fmtMem(hostNeedBytes) : "0 GB") : "—",
         fitsWeights
           ? hostNeedBytes > 0
-            ? "GPU 预算 " + fmtMem(gpuKvBudgetBytes) + " 之外的 KV 放 host（pinned）；已预留 " + state.hostGb + " GB" +
-              (hostShort ? "，还差 " + fmtMem(hostNeedBytes - hostBytes) : "")
-            : "GPU 预算 " + fmtMem(gpuKvBudgetBytes) + " 已覆盖当前 " + state.batch + " 个请求"
-          : "权重 + 运行时超出 GPU 预算，host 只存 KV，帮不上",
+            ? "GPU 预算 " + fmtMem(gpuKvBudgetBytes) + " 之外的 KV 放 host（pinned）；" +
+              (offloadOn
+                ? "已预留 " + state.hostGb + " GB" + (hostShort ? "，还差 " + fmtMem(hostNeedBytes - hostBytes) : "，够")
+                : "host offload 未开启（预留 0 GB）→ 把 Host memory 调到 ≥ " + fmtMem(hostNeedBytes))
+            : "GPU 预算 " + fmtMem(gpuKvBudgetBytes) + " 已覆盖当前 " + state.batch + " 个请求，无需 offload"
+          : "权重 + 运行时超出 GPU 预算，host offload 只搬 KV，帮不上",
         fitsWeights ? (hostShort ? "bad" : "ok") : "") +
       "</div>" +
       '<div class="compare calc-est">' +
