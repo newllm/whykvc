@@ -149,6 +149,8 @@
               : "host offload 未开启（预留 0 GB）→ 把 Host memory 调到 ≥ " + fmtMem(overBudgetBytes) + " 才能装下");
     const pcieBw = gpu.pcie || 0; // GB/s；统一内存设备为 0
     const swapSec = pcieBw ? perReqKvBytes / (pcieBw * 1e9) : 0;
+    // 搬回一次 vs 重新 prefill（同上下文）：offload 的收益就是省掉这段重算。
+    const swapVsPrefill = pcieBw && prefillSec && swapSec ? prefillSec / swapSec : 0;
     const activeWeightBytes = (m.active * q.bits) / 8;
     const gpuDecodeOne = gpu.bandwidth ? (gpu.bandwidth * 1e9) / (activeWeightBytes + perReqKvBytes) : 0;
     const hostDecodeOne = pcieBw ? (pcieBw * 1e9) / (activeWeightBytes + perReqKvBytes) : 0;
@@ -304,7 +306,14 @@
         fitsWeights ? (hostShort ? "bad" : "ok") : "") +
       "</div>" +
       '<div class="compare calc-est">' +
-      stat("host → GPU 搬回 1 个请求", pcieBw ? fmtDur(swapSec) : "—", pcieBw ? fmtMem(perReqKvBytes) + " ÷ " + pcieBw + " GB/s（PCIe 理想值）" : "统一内存没有独立 PCIe 这一层") +
+      stat("host → GPU 搬回 1 个请求（TTFT）", pcieBw ? fmtDur(swapSec) : "—",
+        pcieBw
+          ? "命中 offload 前缀才会付这一次；" + fmtMem(perReqKvBytes) + " ÷ " + pcieBw + " GB/s（PCIe 理想值）"
+          : "统一内存没有独立 PCIe 这一层") +
+      stat("对比重新 prefill（同上下文）", swapVsPrefill ? "省 " + Math.round(swapVsPrefill) + "×" : "—",
+        swapVsPrefill
+          ? "重新 prefill 下限 " + fmtDur(prefillSec) + " → 搬回 " + fmtDur(swapSec) + "；实际 prefill 再差 2–3 倍"
+          : "统一内存没有 PCIe 搬回这一层") +
       stat("若每步都从 host 读 KV：decode 上限", pcieBw ? Math.round(hostDecodeOne) + " tok/s" : "—", pcieBw ? "对比 HBM 同配置 ≈ " + Math.round(gpuDecodeOne) + " tok/s（差 " + (gpuDecodeOne / hostDecodeOne).toFixed(0) + "×）" : "KV 本来就在 host 内存") +
       "</div>" +
       '<p class="note">带宽是硬门槛：decode 每一步都要读全部历史 KV，PCIe 5.0 x16 理论 64 GB/s，和 HBM 的 1–3 TB/s 差 15–30 倍。' +
