@@ -104,7 +104,6 @@
     const runtimeBytes = 1.5 * GIB;
     const totalBytes = weightsBytes + kvBytes + runtimeBytes;
     const usableBytes = (gpu.unified ? gpu.vram * 0.67 : gpu.vram) * GB;
-    const tone = totalBytes > usableBytes ? "bad" : totalBytes > usableBytes - 2 * GB ? "warn" : "ok";
 
     const prefillFlops =
       2 * m.active * state.ctx +
@@ -120,6 +119,20 @@
     const gpuSeqs = fitsWeights ? Math.floor(gpuKvBudgetBytes / perReqKvBytes) : 0;
     const hostBytes = state.hostGb * GB;
     const hostSeqs = fitsWeights ? Math.floor((gpuKvBudgetBytes + hostBytes) / perReqKvBytes) : 0;
+    // 当前并发（batch）里超出 GPU KV 预算的部分，就是需要 host memory 装下的 KV。
+    const overBudgetBytes = Math.max(0, totalBytes - usableBytes);
+    const hostNeedBytes = fitsWeights ? overBudgetBytes : 0;
+    const hostShort = fitsWeights && hostNeedBytes > hostBytes;
+    const hostCovers = fitsWeights && overBudgetBytes > 0 && overBudgetBytes <= hostBytes;
+    const tone = totalBytes > usableBytes ? (hostCovers ? "warn" : "bad") : totalBytes > usableBytes - 2 * GB ? "warn" : "ok";
+    const fitLabel =
+      tone === "bad" ? "放不下" : tone === "ok" ? "宽裕" : overBudgetBytes > 0 ? "KV 部分放 host" : "紧张";
+    const fitSub =
+      overBudgetBytes > 0 && tone !== "bad"
+        ? "GPU 超预算 " + fmtMem(overBudgetBytes) + " → 放 host（已预留 " + state.hostGb +
+          " GB）；活跃 decode 仍受 GPU KV 预算限制"
+        : "可用预算 ≈ " + fmtMem(usableBytes) + "（" +
+          (gpu.unified ? "统一内存按 67% 估算" : "显存（十进制 GB）") + "）";
     const pcieBw = gpu.pcie || 0; // GB/s；统一内存设备为 0
     const swapSec = pcieBw ? perReqKvBytes / (pcieBw * 1e9) : 0;
     const activeWeightBytes = (m.active * q.bits) / 8;
@@ -129,9 +142,19 @@
       kvBytesPerToken >= 1024 * 1024
         ? fmtMem(kvBytesPerToken)
         : (kvBytesPerToken / 1024).toFixed(0) + " KiB";
-    const stat = (label, value, sub) =>
-      '<div class="stat"><div class="stat-label">' + label + '</div><div class="stat-value">' + value +
-      '</div><div class="stat-sub">' + sub + "</div></div>";
+    const stat = (label, value, sub, cls) =>
+      '<div class="stat"><div class="stat-label">' + label + '</div><div class="stat-value' +
+      (cls ? " " + cls : "") + '">' + value + '</div><div class="stat-sub">' + sub + "</div></div>";
+    // 并发滑杆下的提示：当前并发需要多少 host memory。
+    const hostNeedHint = !fitsWeights
+      ? "GPU 连权重 + 运行时都放不下（" + fmtMem(usableBytes) + " − " + fmtMem(weightsBytes) + " − " +
+        fmtMem(runtimeBytes) + "），host 二级层只存 KV，帮不上。"
+      : hostNeedBytes > 0
+        ? "并发 " + state.batch + " 个：GPU KV 预算够 " + gpuSeqs + " 个，其余需 host memory ≈ " +
+          fmtMem(hostNeedBytes) +
+          (hostShort ? "（已预留 " + state.hostGb + " GB，还差 " + fmtMem(hostNeedBytes - hostBytes) + "）"
+            : "（已预留 " + state.hostGb + " GB，够）")
+        : "并发 " + state.batch + " 个：GPU KV 预算够用，host memory 不需要额外 KV。";
 
     const bar = (label, bytes, cls) =>
       '<div class="memrow ' + cls + '"><span>' + label + "</span>" +
@@ -190,6 +213,7 @@
       "；上限 2M = " + fmt(CTX_MAX) + " tok，超出部分是模拟超长上下文。</p>" +
       '<label class="calc-field"><span>并发请求 <b>' + state.batch + "</b></span>" +
       '<input type="range" data-field="batch" min="1" max="8" step="1" value="' + state.batch + '"></label>' +
+      '<p class="calc-hint' + (hostShort ? " alert" : "") + '">' + hostNeedHint + "</p>" +
       '<div class="calc-field"><span>GPU</span><div class="gpu-row">' +
       data.context.gpus
         .map(
@@ -217,9 +241,7 @@
       fmtMem(totalBytes) + '</div><div class="stat-sub">权重 ' + fmtMem(weightsBytes) + " + KV " +
       fmtMem(kvBytes) + " + 运行时 " + fmtMem(runtimeBytes) + "</div></div>" +
       '<div class="stat"><div class="stat-label">这条配置能跑吗</div><div class="stat-value ' + tone +
-      '">' + (tone === "ok" ? "宽裕" : tone === "warn" ? "紧张" : "放不下") +
-      '</div><div class="stat-sub">可用预算 ≈ ' + fmtMem(usableBytes) + "（" +
-      (gpu.unified ? "统一内存按 67% 估算" : "显存（十进制 GB）") + "）</div></div>" +
+      '">' + fitLabel + '</div><div class="stat-sub">' + fitSub + "</div></div>" +
       "</div>" +
       '<div class="membars">' + bar("权重", weightsBytes, "w") + bar("KV cache", kvBytes, "k") +
       bar("运行时", runtimeBytes, "r") + "</div>" +
@@ -242,6 +264,14 @@
       stat("GPU 余给 KV 的预算", fitsWeights ? fmtMem(gpuKvBudgetBytes) : "放不下权重", "可用预算 " + fmtMem(usableBytes) + " − 权重 " + fmtMem(weightsBytes) + " − 运行时 " + fmtMem(runtimeBytes)) +
       stat("全放 GPU 能驻留", fitsWeights ? gpuSeqs + " 个" : "—", fitsWeights ? "当前并发 " + state.batch + " 个；超出时只能排队或换出" : "权重 + 运行时已超出 GPU 预算，host 只存 KV，帮不上") +
       stat("加 host memory 后能驻留", fitsWeights ? hostSeqs + " 个" : "—", fitsWeights ? (state.hostGb ? "host 预留 " + state.hostGb + " GB（pinned memory，占真实 RAM）" : "host memory = 0（关闭）") : "先换卡或降权重精度") +
+      stat("当前并发 " + state.batch + " 个的 host 需求", fitsWeights ? (hostNeedBytes > 0 ? fmtMem(hostNeedBytes) : "0 GB") : "—",
+        fitsWeights
+          ? hostNeedBytes > 0
+            ? "GPU 预算 " + fmtMem(gpuKvBudgetBytes) + " 之外的 KV 放 host（pinned）；已预留 " + state.hostGb + " GB" +
+              (hostShort ? "，还差 " + fmtMem(hostNeedBytes - hostBytes) : "")
+            : "GPU 预算 " + fmtMem(gpuKvBudgetBytes) + " 已覆盖当前 " + state.batch + " 个请求"
+          : "权重 + 运行时超出 GPU 预算，host 只存 KV，帮不上",
+        fitsWeights ? (hostShort ? "bad" : "ok") : "") +
       "</div>" +
       '<div class="compare calc-est">' +
       stat("host → GPU 搬回 1 个请求", pcieBw ? fmtDur(swapSec) : "—", pcieBw ? fmtMem(perReqKvBytes) + " ÷ " + pcieBw + " GB/s（PCIe 理想值）" : "统一内存没有独立 PCIe 这一层") +
