@@ -70,25 +70,6 @@
       "recommend": { "quant": "bf16", "kv": "fp16" }
     },
     {
-      "id": "qwen7b",
-      "name": "Qwen2.5-Coder-7B",
-      "desc": "28 层 dense、hidden=3584、28/4 头、ffn=18944。",
-      "layers": 28,
-      "hidden": 3584,
-      "q_heads": 28,
-      "kv_heads": 4,
-      "head_dim": 128,
-      "ffn": 18944,
-      "experts": 0,
-      "expert_inter": 0,
-      "top_k": 0,
-      "vocab": 152064,
-      "max_pos": 32768,
-      "pos_embed": false,
-      "tie": false,
-      "recommend": { "quant": "bf16", "kv": "fp16" }
-    },
-    {
       "id": "qwen32b",
       "name": "Qwen2.5-Coder-32B",
       "desc": "64 层 dense、hidden=5120、40/8 头、ffn=27648。",
@@ -325,7 +306,7 @@
   },
   "context": {
     "modelId": "qwen30b",
-    "note": "本次学习以 Qwen3-Coder-30B-A3B 为锚点。除了参数，还会拆开结构（层数/hidden/头数/专家）、LLM 包（tokenizer/chat template/generation_config）和运行时状态（KV/激活/workspace）；KV cache 的公式与 LLM 无关，换成 7B/32B 只是数字不同。",
+    "note": "本次学习以 Qwen3-Coder-30B-A3B 为锚点。除了参数，还会拆开结构（层数/hidden/头数/专家）、LLM 包（tokenizer/chat template/generation_config）和运行时状态（KV/激活/workspace）；KV cache 的公式与 LLM 无关，换成 32B 只是数字不同。",
     "kvContext": 32768,
     "gpus": [
       {

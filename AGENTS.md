@@ -71,7 +71,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 | 运行状态 | `web/tools/collect_traces.py` |
 
 - 生成物 `web/data/data.js`、`web/data/traces.js` **提交进仓库**，保证双击可用；**禁止手改**，改源文件后跑 `build.py`。`build.py` 会运行 `net_sim.py` / `train_sim.py` / `nccl_sim.py` / `cuda_sim.py` / `gpu_sim.py` / `npu_sim.py` / `transformer_sim.py` / `structure_sim.py` / `ecn_sim.py` / `opt_sim.py`，把真实 stdout 注入 `simOutput`。
-- `build.py` 对 LLM 规模有断言（30.5B / 3.35B / 96 KiB、7B 56 KiB、32B 256 KiB）；另有 `check_question_bank`（每章 3 题、section 不重复、无 think/quiz 重复、无泄题、答案不集中）、`check_question_numbers`（b2/92-15-77/NCCL/CUDA/训练数字用公式校验）与 `check_sim_units`（sim stdout 不得出现误标 GiB）；prefix 由真实 demo 运行、paged 由纯记账生成。改数字时要同步核对关键值（prefix 命中率 52% / 18% / 33%，paged 9 个快照、seq-c 复用 b2/b3），不能只改展示。
+- `build.py` 对 LLM 规模有断言（30.5B / 3.35B / 96 KiB、32B 256 KiB，并锁定预设顺序 tiny / qwen32b / qwen30b）；另检查 `presets[].recommend` 的 quant / kv 键合法；另有 `check_question_bank`（每章 3 题、section 不重复、无 think/quiz 重复、无泄题、答案不集中）、`check_question_numbers`（b2/92-15-77/NCCL/CUDA/训练数字用公式校验）与 `check_sim_units`（sim stdout 不得出现误标 GiB）；prefix 由真实 demo 运行、paged 由纯记账生成。改数字时要同步核对关键值（prefix 命中率 52% / 18% / 33%，paged 9 个快照、seq-c 复用 b2/b3），不能只改展示。
 - 代码引用用符号：`function:generate`、`class:PrefixCache.acquire`、`docstring:module`；section 用**标题原文**匹配。
 - 示例文件必须保持可独立运行（`python3 example/kv_cache.py`），不要引入只服务于网页的改动。
 
