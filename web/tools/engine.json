@@ -1,0 +1,427 @@
+{
+  "kicker": "学习章节 · 认识 LLM · 推理引擎",
+  "title": "推理引擎：vLLM 与 llama.cpp",
+  "lead": "训练好的 LLM 不会自己对外服务：权重怎么加载、KV 怎么存、请求怎么排队、显存不够时怎么换出——都由推理引擎决定。vLLM 与 llama.cpp 是两条最常见的路线：前者为 GPU 服务器上的高并发服务而生，后者为单机 / 端侧的 CPU+GPU 混合执行而生。",
+  "why": {
+    "title": "推理引擎：LLM 与 GPU 之间的调度层",
+    "lead": "LLM 只定义计算图，GPU 负责执行；引擎负责「在有限显存里让尽量多请求跑起来」。",
+    "cards": [
+      {
+        "name": "加载与精度",
+        "tag": "权重 → 显存",
+        "does": "把权重从磁盘读进显存 / 内存，决定用 BF16、FP8 还是 GGUF 量化格式；量化同时省容量和带宽。"
+      },
+      {
+        "name": "KV 管理",
+        "tag": "显存会计",
+        "does": "给每个请求分配 KV 块、复用前缀、回收已完成的块；不够时 KV 量化、换出到 host memory 或抢占重算。"
+      },
+      {
+        "name": "调度与批处理",
+        "tag": "吞吐",
+        "does": "把多个请求的 prefill / decode 组成 batch；连续批处理让完成的槽位立刻补上新请求。"
+      },
+      {
+        "name": "并行与分发",
+        "tag": "多卡 / 多请求",
+        "does": "张量并行、流水并行、数据并行、PD 分离、OpenAI 兼容 API——引擎把这些拼成一个服务。"
+      }
+    ],
+    "note": "本章对比两条最常见的路线：vLLM 对应 GPU 服务器，llama.cpp 对应单机 / 端侧。两者共享同一套 KV 公式和带宽瓶颈。"
+  },
+  "lifecycle": {
+    "title": "一次请求在引擎里的旅程",
+    "lead": "从 HTTP 请求到 token 输出，引擎每一步都在做取舍：先算谁、KV 放哪、什么时候回收。",
+    "rows": [
+      {
+        "stage": "1 · 接入与 tokenize",
+        "what": "套 chat template，把 prompt 切成 token",
+        "owner": "引擎（API 层）",
+        "fail": "模板或特殊 token 不对 → 输出跑偏"
+      },
+      {
+        "stage": "2 · 排队与调度",
+        "what": "按 token 预算、槽位、优先级选出下一批请求",
+        "owner": "引擎（scheduler）",
+        "fail": "长请求占满槽位 → 短请求干等"
+      },
+      {
+        "stage": "3 · prefill",
+        "what": "一次算完 prompt 并写满 KV；长 prompt 可以 chunked prefill",
+        "owner": "LLM + GPU",
+        "fail": "上下文越长，attention 是 n²，KV 线性增长"
+      },
+      {
+        "stage": "4 · decode 循环",
+        "what": "每步生成 1 个 token，要读激活权重 + 全部历史 KV",
+        "owner": "GPU（带宽受限）",
+        "fail": "KV 在 host memory → 每一步都过 PCIe"
+      },
+      {
+        "stage": "5 · KV 回收与复用",
+        "what": "请求结束释放块；前缀命中直接复用已有 KV",
+        "owner": "引擎（KV manager）",
+        "fail": "没有 prefix caching → 重复 prefill"
+      },
+      {
+        "stage": "6 · 采样与返回",
+        "what": "按 stop / 采样参数结束，detokenize 后返回",
+        "owner": "引擎",
+        "fail": "采样参数与停止条件不对 → 结果不像预期"
+      }
+    ],
+    "note": "vLLM 和 llama.cpp 都走这条流水线，差别在每一步的实现：前者是 paged 块 + 连续批处理 + prefix cache；后者是 slot + GGUF 量化权重，支持 CPU 与 GPU 混合执行。"
+  },
+  "vllm": {
+    "title": "vLLM：为 GPU 多并发服务设计",
+    "lead": "vLLM 的核心不是某个 kernel，而是把 KV 当块来管理：PagedAttention、连续批处理、prefix caching、KV offloading 合成一个高频调度器。",
+    "points": [
+      {
+        "name": "PagedAttention",
+        "detail": "KV 按固定 token 块分配，block table 把逻辑位置映射到物理块；按需分配、减少碎片，多个请求的 block table 还能指向同一块。--block-size 默认 16（CPU 默认 128）。"
+      },
+      {
+        "name": "Continuous batching",
+        "detail": "每个调度步都能加入新请求、移走完成的请求，不用等整批结束。"
+      },
+      {
+        "name": "prefix caching",
+        "detail": "相同前缀按块哈希复用；V1 默认开启（--enable-prefix-caching）。"
+      },
+      {
+        "name": "chunked prefill",
+        "detail": "长 prompt 切成小段，和 decode 混排，避免一个长 prefill 卡住所有 decode。"
+      },
+      {
+        "name": "KV offloading",
+        "detail": "--kv-offloading-size <GiB> + --kv-offloading-backend native：把已算完的 KV 块放到 pinned host memory，命中再异步搬回；默认只 offload prompt 块，store_trigger=on_preemption 可整体换出。"
+      },
+      {
+        "name": "并行与多卡",
+        "detail": "--tensor-parallel-size 控制张量并行，另有流水并行、数据并行与 PD 分离；block table 本身也在 GPU 上。"
+      }
+    ],
+    "cmd": "vllm serve Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8 \\\n  --max-model-len 262144 --gpu-memory-utilization 0.92 \\\n  --enable-prefix-caching",
+    "table": [
+      {
+        "metric": "GPU KV cache size: N tokens",
+        "meaning": "启动时按剩余显存算出的 KV 总 token 容量",
+        "use": "并发上限 ≈ N / max_model_len"
+      },
+      {
+        "metric": "Maximum concurrency",
+        "meaning": "按 max_model_len 估算的最大并发请求数",
+        "use": "启动日志直接看"
+      },
+      {
+        "metric": "vllm:gpu_cache_usage_perc",
+        "meaning": "KV 块池使用率",
+        "use": "/metrics，接近 1 时开始抢占"
+      }
+    ],
+    "note": "vLLM 是 PagedAttention 的提出者（2023）；后续 SGLang、TensorRT-LLM 也有类似的块管理。块、block table 与 gather 的机制见 KVCache 三章。"
+  },
+  "llamacpp": {
+    "title": "llama.cpp：把 LLM 塞进单机 / 端侧",
+    "lead": "llama.cpp 从纯 C/C++ 的 LLaMA 推理起步：GGUF 量化权重 + CPU/GPU 混合执行（Metal / CUDA / Vulkan），一条命令起 OpenAI 兼容服务。",
+    "points": [
+      {
+        "name": "GGUF + 量化",
+        "detail": "权重压成 Q4_K_M / Q5_K_M / Q8_0 等格式，一个文件包含权重、tokenizer 和元数据；-m / -hf 直接加载。"
+      },
+      {
+        "name": "CPU/GPU 混合",
+        "detail": "-ngl N|auto|all 决定多少层卸载到 GPU，剩余层留在 CPU；-kvo / -nkvo 决定 KV cache 是否 offload 到 GPU（默认 enabled）。"
+      },
+      {
+        "name": "slots 与连续批处理",
+        "detail": "-np 是并发槽位数；连续批处理默认开启（--no-cont-batching 可关）；-kvu 让所有槽共享同一个 KV buffer。"
+      },
+      {
+        "name": "KV 量化",
+        "detail": "-ctk / -ctv 选 K/V 的数据类型（f16 / bf16 / q8_0 / q4_0…）；量化 V 需要 -fa on（FlashAttention）。"
+      },
+      {
+        "name": "Host memory 缓存",
+        "detail": "--cache-ram（默认 8192 MiB）+ --ctx-checkpoints 把空闲 slot 的上下文 checkpoint 缓存在 host RAM；--slot-save-path + /slots 的 save / restore 可以落盘。"
+      },
+      {
+        "name": "没有块级自动二级层",
+        "detail": "-nkvo 是静态选择（KV 全放 host），没有 vLLM 那种块级自动换入换出；--cache-reuse 复用相似 prompt 的 KV。"
+      }
+    ],
+    "cmd": "llama-server -m qwen3-coder-30b-a3b-q4_k_m.gguf \\\n  -c 32768 -ngl all -fa auto -ctk q8_0 -ctv q8_0 -np 2",
+    "flags": [
+      { "flag": "-ngl N | auto | all", "does": "卸载到 GPU 的层数；0 = 纯 CPU" },
+      { "flag": "-c N", "does": "上下文长度，也是 KV pool 的总预算（0 = 模型训练长度，慎用）" },
+      { "flag": "-np N", "does": "并发槽位数；-kvu 让所有槽共享统一 KV buffer" },
+      { "flag": "-ctk / -ctv TYPE", "does": "K/V cache 的数据类型；量化需要 -fa on" },
+      { "flag": "-nkvo", "does": "不把 KV offload 到 GPU，KV 留在 host memory" },
+      { "flag": "--cache-ram N", "does": "空闲 slot 的上下文缓存上限（MiB）" }
+    ],
+    "note": "Ollama 底层也用 llama.cpp；llama.cpp 的 -c 直接决定 KV 总量，调并发前先算总内存。"
+  },
+  "compare": {
+    "title": "vLLM vs llama.cpp：一张表看清边界",
+    "lead": "不是谁替代谁，而是不同的硬件与部署目标。",
+    "rows": [
+      {
+        "dim": "定位",
+        "vllm": "GPU 服务器、高并发 OpenAI 兼容服务",
+        "llamacpp": "单机 / 端侧 / 离线，CPU+GPU 混合",
+        "note": "先定硬件，再选引擎"
+      },
+      {
+        "dim": "权重格式",
+        "vllm": "HF safetensors（BF16 / FP8 / GPTQ / AWQ）",
+        "llamacpp": "GGUF（Q4_K_M / Q5_K_M / Q8_0 …）",
+        "note": "vLLM 加载原精度或离线量化权重；llama.cpp 用 GGUF 量化权重"
+      },
+      {
+        "dim": "KV 管理",
+        "vllm": "paged 块 + block table + prefix caching",
+        "llamacpp": "槽位 / 连续 KV 池 + 可选 KV 量化，host 可选缓存",
+        "note": "公式相同：2 × 层 × KV 头 × head_dim × 字节"
+      },
+      {
+        "dim": "批处理",
+        "vllm": "continuous batching + chunked prefill",
+        "llamacpp": "continuous batching + slots",
+        "note": "都在填满槽位，不做整批等待"
+      },
+      {
+        "dim": "多卡",
+        "vllm": "张量并行 / 流水并行 / 数据并行 / PD 分离",
+        "llamacpp": "以单机为主：-sm layer|row|tensor 拆分到多卡",
+        "note": "多机服务选 vLLM 更成熟"
+      },
+      {
+        "dim": "量化",
+        "vllm": "FP8 / INT8 / AWQ / GPTQ（通常需转换或离线量化）",
+        "llamacpp": "GGUF 量化开箱即用；KV 量化 -ctk/-ctv",
+        "note": "量化省容量也省带宽"
+      },
+      {
+        "dim": "显存 / 上下文控制",
+        "vllm": "--gpu-memory-utilization / --max-model-len，日志给 KV 容量",
+        "llamacpp": "-c 决定 KV 总预算，-ngl 决定 GPU 层数",
+        "note": "调并发前先算 KV 账"
+      },
+      {
+        "dim": "典型场景",
+        "vllm": "多租户、长上下文、多卡",
+        "llamacpp": "笔记本 / Mac / 单机私用、离线",
+        "note": "vLLM 的 offloading 是块级；llama.cpp 的缓存是 slot/checkpoint 级"
+      }
+    ],
+    "note": "两个引擎都能把 KV 放到 host memory：vLLM 用 --kv-offloading-size（块级、命中异步搬回），llama.cpp 用 -nkvo（整体放 host）+ --cache-ram（slot 缓存）。两者都不改变活跃 decode 的带宽瓶颈。"
+  },
+  "kv": {
+    "title": "KV 内存账本：paged、prefix 与 host 二级层",
+    "lead": "两个引擎都受同一张账约束：KV = 2 × 层 × KV 头 × head_dim × 字节；以 96 KiB/token 的 Qwen3-Coder-30B-A3B 为例。",
+    "rows": [
+      { "ctx": "32,768", "kv": "3.2 GB", "gpu": "~16 个", "host": "~55 个", "reload": "~0.05 s" },
+      { "ctx": "262,144", "kv": "25.8 GB", "gpu": "2 个", "host": "6 个", "reload": "~0.40 s" }
+    ],
+    "notes": [
+      "84 GB 卡先扣掉 FP8 权重 30.5 GB 和运行时 1.6 GB，余给 KV ≈ 52 GB；host 预留 128 GB。",
+      "host memory 只扩驻留容量：同一时刻在 GPU 上活跃 decode 的仍是那 2 个。PCIe 5.0 x16 理论 64 GB/s，从 host 读 KV 的 decode 上限约 2.2 tok/s，而从 HBM 读约 54 tok/s。",
+      "vLLM：--kv-offloading-size <GiB> + --kv-offloading-backend native；默认只 offload prompt 块，store_trigger=on_preemption 可整体换出。llama.cpp：-nkvo 把 KV 放 host，--cache-ram / --ctx-checkpoints 缓存空闲 slot 的上下文。",
+      "KV 量化是另一条省容量路线：fp16 → q8_0 每 token 96 KiB → 48 KiB，262,144 的每请求 KV 从 25.8 GB 降到 12.9 GB，同一张卡并发从 2 个变 4 个。"
+    ]
+  },
+  "batching": {
+    "title": "批处理调度：连续批处理为什么更快",
+    "lead": "固定 batch 里最短的请求早就生成完了，却要等最长的请求；连续批处理让槽位完成即补位。",
+    "rows": [
+      { "mode": "静态 batch", "steps": "40 步", "time": "2.00 s", "tokens": "96", "tps": "48.0" },
+      { "mode": "连续批处理", "steps": "28 步", "time": "1.40 s", "tokens": "96", "tps": "68.6" }
+    ],
+    "note": "条件：4 个槽位、8 个请求（decode 20 / 4 步交替）、每步 50 ms（见 example/engine_sim.py）。vLLM 的 scheduler 每步从 waiting / running 队列挑请求；llama.cpp 用 -np 槽位 + 连续批处理。"
+  },
+  "choose": {
+    "title": "怎么选：先定硬件，再定并发与上下文",
+    "lead": "同样是推理，硬件边界比参数表更能决定选型。",
+    "items": [
+      {
+        "scene": "Mac / 笔记本 / 只有 CPU 或 CPU+GPU 混合",
+        "choice": "llama.cpp / Ollama",
+        "why": "GGUF 量化 + -ngl 混合执行；-nkvo、--cache-ram 可以用 host 内存扩容量"
+      },
+      {
+        "scene": "GPU 服务器、多并发、长上下文、多卡",
+        "choice": "vLLM",
+        "why": "paged 块 + 连续批处理 + prefix cache，日志直接给出 KV 容量和并发上限"
+      },
+      {
+        "scene": "已有 HF 权重 / 训练后直接部署",
+        "choice": "vLLM",
+        "why": "safetensors 直接加载，FP8 / AWQ / GPTQ 现成"
+      },
+      {
+        "scene": "显存紧、上下文长",
+        "choice": "两条路线都先做 KV 量化",
+        "why": "vLLM 用 --kv-cache-dtype（视后端支持）；llama.cpp 用 -ctk/-ctv q8_0（需 -fa on）"
+      },
+      {
+        "scene": "需要精确控制显存 / 上下文",
+        "choice": "先看两边日志",
+        "why": "vLLM 的 GPU KV cache size / Maximum concurrency；llama.cpp 的 -c 是 KV 总预算"
+      }
+    ],
+    "conclusion": "引擎不是越新越好：KV 公式和带宽瓶颈对两者一样。先定硬件与并发目标，再选引擎。"
+  },
+  "codeSection": {
+    "title": "示例：engine_sim.py",
+    "lead": "三个账本：静态 batch vs 连续批处理、连续 KV 预留 vs paged 块、KV 放 GPU 还是 host memory；数字和正文一致。",
+    "file": "example/engine_sim.py",
+    "run": "python3 example/engine_sim.py",
+    "notes": [
+      "纯标准库、输出确定性，build.py 会运行它并把输出注入本章",
+      "改数字后重跑 python3 web/tools/build.py"
+    ]
+  },
+  "check": {
+    "title": "自查：引擎、KV 与带宽",
+    "lead": "能用自己的话回答下面几条，这一章就算读懂了。",
+    "checklist": [
+      "能说出推理引擎的四项职责：加载与精度、KV 管理、调度与批处理、并行与分发",
+      "能解释 PagedAttention 为什么减少碎片：按块分配 + block table 映射",
+      "能说清连续批处理比静态 batch 省在哪：完成的槽位立刻补新请求",
+      "能算出 KV 容量：2 × 层 × KV 头 × head_dim × 字节，96 KiB/token 从哪来",
+      "能区分 vLLM --kv-offloading-size、llama.cpp -nkvo 与 --cache-ram",
+      "知道 host memory 只扩驻留容量，不扩活跃 decode 带宽"
+    ],
+    "questions": [
+      {
+        "q": "为什么把 KV 放到 host memory 不能提高并发 decode 吞吐？",
+        "a": "decode 每一步都要读全部历史 KV；从 host 读要走 PCIe（~64 GB/s），比 HBM（~1–3 TB/s）慢 15–30 倍。host memory 只是容量层，搬回 GPU 才能全速 decode。"
+      },
+      {
+        "q": "vLLM 日志里的 GPU KV cache size 和 Maximum concurrency 怎么用？",
+        "a": "前者是按剩余显存算出的 KV token 总容量；后者是按 max_model_len 估算的最大并发。并发上限 ≈ KV 容量 / 每请求 token 数；上下文调大，并发按比例下降。"
+      },
+      {
+        "q": "llama.cpp 的 -c 和 -np 是什么关系？",
+        "a": "-c 是 KV pool 的总预算（token）；-np 是并发槽位数。显式写 -np 时默认按槽拆分（每槽约 -c / -np），-kvu 可让所有槽共享同一个 KV buffer。"
+      }
+    ]
+  },
+  "lesson": {
+    "think": [
+      {
+        "q": "单卡部署 Qwen3-Coder-30B-A3B（FP8 权重），上下文 262,144 tok，一块 84 GB 的卡能同时驻留几个请求的 KV？",
+        "options": ["2 个", "6 个", "16 个"],
+        "answer": 0,
+        "why": "每请求 KV = 262,144 × 96 KiB ≈ 25.8 GB；84 GB − 30.5 GB 权重 − 1.6 GB 运行时 ≈ 52 GB 留给 KV → 2 个。加到 128 GB host memory 能驻留 6 个，但活跃 decode 仍只有 2 个。",
+        "summary": "KV 容量 = (显存 − 权重 − 运行时) / (上下文 × KV/token)",
+        "detail": "先算每 token 的 KV（96 KiB），再算每请求 KV，最后看显存扣掉权重和运行时后能装几个。",
+        "step": 5
+      },
+      {
+        "q": "4 个槽位的静态 batch 里，最短的请求 4 步就生成完了，却要等到同批最长的 20 步。最直接的改进是？",
+        "options": ["让完成的槽位立刻补新请求（连续批处理）", "把 KV 放到 host memory", "把 KV 量化到 q4_0", "增大 batch size"],
+        "answer": 0,
+        "why": "连续批处理让槽位完成即补位；示例里 8 个请求从 40 步降到 28 步，吞吐 48 → 69 tok/s。KV 放 host 只扩容量；量化省字节；加槽位反而更吃显存。",
+        "summary": "槽位空转是调度浪费，不是显存浪费",
+        "detail": "看 engine_sim.py 的第 1 节：静态 batch 等最长的请求结束；连续批处理每个 step 都尝试填满槽位。",
+        "step": 6
+      },
+      {
+        "q": "一台只有统一内存的 Mac，要本地跑 30B 级 Q4 LLM，更现实的引擎是？",
+        "options": ["vLLM（CUDA 后端）", "llama.cpp（GGUF + Metal / CPU 混合）", "NCCL", "NVIDIA Triton"],
+        "answer": 1,
+        "why": "llama.cpp 支持 GGUF 量化权重与 CPU / GPU（Metal）混合执行，-ngl 决定多少层上 GPU；vLLM 的强项是 GPU 服务器上的 paged 块与多并发。",
+        "summary": "引擎选型先看硬件与权重格式",
+        "detail": "Mac 没有 NVIDIA GPU，Metal 后端可用；GGUF 是 llama.cpp 的量化权重格式。",
+        "step": 3
+      }
+    ],
+    "reflect": [
+      {
+        "id": "engine-r1",
+        "q": "用一句话说清推理引擎在 LLM 和 GPU 之间管什么。",
+        "ref": "权重加载与精度选择、KV 的分配 / 复用 / 换出、请求的排队与批处理、多卡并行与 API 分发。"
+      },
+      {
+        "id": "engine-r2",
+        "q": "为什么 KV 缓存放 host memory 只能扩容量，不能按同样比例提速？",
+        "ref": "decode 每步要读全部历史 KV；从 host 读要过 PCIe（64 GB/s 量级），比 HBM 的 1–3 TB/s 慢 15–30 倍。"
+      },
+      {
+        "id": "engine-r3",
+        "q": "vLLM 的 paged 块和 llama.cpp 的 GGUF 量化各自解决哪一类问题？",
+        "ref": "paged 块解决 KV 分配碎片和前缀共享（显存利用率）；GGUF 量化解决权重体积和带宽（能不能装下、跑多快）。"
+      }
+    ],
+    "attribution": [
+      {
+        "id": "engine-a1",
+        "label": "并发一多，KV cache 就把显存吃满，开始抢占 / 排队",
+        "bucket": "engine",
+        "why": "KV 的分配、复用与换出由引擎的 KV manager 决定；容量管理属于引擎侧。"
+      },
+      {
+        "id": "engine-a2",
+        "label": "decode 每步只生成 1 个 token，速度却卡在显存带宽",
+        "bucket": "gpu",
+        "why": "decode 是 bandwidth-bound：每步读激活权重 + 全部历史 KV；host / PCIe 更慢。"
+      },
+      {
+        "id": "engine-a3",
+        "label": "上下文从 32K 加到 256K，KV 显存涨 8 倍",
+        "bucket": "model",
+        "why": "KV/token = 2 × 层 × KV 头 × head_dim × 字节，是 LLM 结构与精度决定的常数；上下文线性乘上去。"
+      }
+    ],
+    "summary": {
+      "brief": "推理引擎把 LLM 的 KV 账、请求调度和硬件带宽拼成一个服务：vLLM 走 paged 块 + 连续批处理服务 GPU 多并发，llama.cpp 用 GGUF 量化 + CPU/GPU 混合跑单机与端侧；host memory 只是 KV 的容量层，不是提速手段。",
+      "detail": "一次请求依次经过 tokenize、排队、prefill、decode、KV 回收、采样返回。vLLM 的核心是 PagedAttention（块 + block table）+ 连续批处理 + prefix caching + KV offloading；llama.cpp 的核心是 GGUF 量化权重 + -ngl 混合执行 + 槽位 / 连续批处理 + -ctk/-ctv KV 量化，并有 --cache-ram 缓存空闲 slot 的上下文。-nkvo 把 KV 留在 host memory；vLLM --kv-offloading-size 把已算完的块放到 pinned host memory。两者都受同一张账约束：KV = 2 × 层 × KV 头 × head_dim × 字节；96 KiB/token 下 262,144 tok 要 25.8 GB，84 GB 卡（FP8 权重 30.5 GB）只能驻留 2 个并发；加 128 GB host 扩到 6 个驻留，但活跃 decode 仍 2 个，因为从 host 读 KV 受 PCIe 64 GB/s 限制（约 2.2 tok/s vs HBM 约 54 tok/s）。"
+    },
+    "quiz": [
+      {
+        "q": "关于 vLLM 的 PagedAttention，下列哪项最准确？",
+        "options": [
+          "把权重量化到 4 bit",
+          "把 KV 按块分配，用 block table 把逻辑位置映射到物理块，减少碎片",
+          "跳过注意力计算",
+          "只在 CPU 上运行"
+        ],
+        "answer": 1,
+        "why": "PagedAttention 是 KV 的块管理与映射；量化与它无关，attention 计算照常进行，vLLM 主要还是跑在 GPU 上。",
+        "summary": "PagedAttention 解决 KV 的分配与布局",
+        "detail": "回忆 PagedAttention 一章：逻辑连续的 token 位置通过 block table 映射到不连续的物理块。",
+        "section": "vLLM：为 GPU 多并发服务设计"
+      },
+      {
+        "q": "llama.cpp 里 -nkvo 的作用是？",
+        "options": [
+          "把 KV cache 留在 host memory，而不是 offload 到 GPU",
+          "把权重从磁盘读入显存",
+          "启用 FlashAttention",
+          "强制单线程"
+        ],
+        "answer": 0,
+        "why": "-nkvo 是 --no-kv-offload：KV cache 不 offload 到 GPU、留在 host memory；它是静态选择，不是块级自动换入换出。",
+        "summary": "llama.cpp 的 KV offload 开关",
+        "detail": "看 llama.cpp 的 -kvo / -nkvo：默认 KV offload 到 GPU，-nkvo 把它留在 host memory。",
+        "section": "llama.cpp：把 LLM 塞进单机 / 端侧"
+      },
+      {
+        "q": "把 KV cache offload 到 host memory，能改善哪一项？",
+        "options": [
+          "活跃 decode 吞吐",
+          "attention 的计算量（FLOPs）",
+          "GPU 显存不足时的驻留并发（容量）",
+          "权重加载时间"
+        ],
+        "answer": 2,
+        "why": "host memory 扩展的是驻留容量（能放进多少请求）；decode 每步要读全部历史 KV，从 host 读受 PCIe 带宽限制，活跃 decode 吞吐不会变好。",
+        "summary": "host memory 的作用边界",
+        "detail": "decode 每步要读全部历史 KV，从 host 读要过 PCIe；想清楚它扩的是容量还是带宽。",
+        "section": "KV 内存账本：paged、prefix 与 host 二级层"
+      }
+    ],
+    "open": "你手头有 2 张 84 GB 卡和 256 GB host memory，要服务一批 128K 上下文的代码请求。你会选哪个引擎、开哪些参数，如何验证够不够？"
+  }
+}

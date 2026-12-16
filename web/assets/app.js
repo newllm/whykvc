@@ -34,7 +34,7 @@
 
   const kv = D.kv;
   const MAX_GEN = TR.generated.length;
-  const VIEWS = ["think", "kv", "prefix", "paged", "transformer", "anatomy", "calc", "train", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "glossary", "feedback"];
+  const VIEWS = ["think", "kv", "prefix", "paged", "transformer", "anatomy", "calc", "train", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "engine", "glossary", "feedback"];
   const state = { view: "think", step: 0, genStep: MAX_GEN, playing: false, timer: null };
 
   const $ = (sel) => document.querySelector(sel);
@@ -54,6 +54,7 @@
     gpu: $("#view-gpu"),
     npu: $("#view-npu"),
     opt: $("#view-opt"),
+    engine: $("#view-engine"),
     glossary: $("#view-glossary"),
     feedback: $("#view-feedback"),
     tabs: Array.from(document.querySelectorAll("#tabs [data-view]")),
@@ -83,6 +84,7 @@
     gpu: $("#stepnav-gpu"),
       npu: $("#stepnav-npu"),
       opt: $("#stepnav-opt"),
+      engine: $("#stepnav-engine"),
     },
     doc: $("#doc-card"),
     viz: $("#viz"),
@@ -105,6 +107,7 @@
     gpuBody: $("#gpu-body"),
     npuBody: $("#npu-body"),
     optBody: $("#opt-body"),
+    engineBody: $("#engine-body"),
     trainMain: $("#train-main"),
     netMain: $("#net-main"),
     ncclMain: $("#nccl-main"),
@@ -114,6 +117,7 @@
     gpuMain: $("#gpu-main"),
     npuMain: $("#npu-main"),
     optMain: $("#opt-main"),
+    engineMain: $("#engine-main"),
     feedbackBody: $("#feedback"),
     ovWhy: $("#ov-why"),
   };
@@ -138,7 +142,7 @@
   const CHAPTERS = ["kv", "prefix", "paged"];
   // 按路线图的完整地图顺序串起所有章节；最后一章读完去学习反馈。
   const LEARNING_ORDER = [
-    "gpu", "npu", "cuda", "transformer", "anatomy", "train",
+    "gpu", "npu", "cuda", "transformer", "anatomy", "train", "engine",
     "kv", "prefix", "paged", "net", "nccl", "ecn", "opt",
   ];
   const CHAPTER_LABELS = {
@@ -155,8 +159,9 @@
     ecn: "ECN + DCQCN",
     train: "LLM 训练",
     opt: "LLM 优化",
+    engine: "推理引擎",
   };
-  const DOC_CHAPTERS = ["transformer", "anatomy", "net", "train", "nccl", "cuda", "ecn", "gpu", "npu", "opt"];
+  const DOC_CHAPTERS = ["transformer", "anatomy", "net", "train", "engine", "nccl", "cuda", "ecn", "gpu", "npu", "opt"];
   const ALL_CHAPTERS = CHAPTERS.concat(DOC_CHAPTERS);
   const DOC_SECTIONS = {
     transformer: ["why", "attn", "arch", "timeline", "scaling", "win", "limits", "codeSection", "check"],
@@ -169,14 +174,15 @@
     gpu: ["why", "compare", "llm", "replace", "memory", "cache", "access", "eco", "codeSection", "check"],
     npu: ["why", "compare", "vendors", "stack", "llm", "select", "codeSection", "check"],
     opt: ["why", "map", "flash", "paged", "quant", "decode", "schedule", "model", "choose", "codeSection", "check"],
+    engine: ["why", "lifecycle", "vllm", "llamacpp", "compare", "kv", "batching", "choose", "codeSection", "check"],
   };
-  const DOC_RENDERERS = { transformer: "transformer", anatomy: "anatomy", net: "net", train: "train", nccl: "nccl", cuda: "cuda", ecn: "ecn", gpu: "gpu", npu: "npu", opt: "opt" };
-  const DOC_MODULES = { transformer: () => LK.transformer, anatomy: () => LK.anatomy, net: () => LK.net, train: () => LK.train, nccl: () => LK.nccl, cuda: () => LK.cuda, ecn: () => LK.ecn, gpu: () => LK.gpu, npu: () => LK.npu, opt: () => LK.opt };
+  const DOC_RENDERERS = { transformer: "transformer", anatomy: "anatomy", net: "net", train: "train", nccl: "nccl", cuda: "cuda", ecn: "ecn", gpu: "gpu", npu: "npu", opt: "opt", engine: "engine" };
+  const DOC_MODULES = { transformer: () => LK.transformer, anatomy: () => LK.anatomy, net: () => LK.net, train: () => LK.train, nccl: () => LK.nccl, cuda: () => LK.cuda, ecn: () => LK.ecn, gpu: () => LK.gpu, npu: () => LK.npu, opt: () => LK.opt, engine: () => LK.engine };
   const STAGE_NAMES = ["think", "explore", "reflect"];
   state.stages = {};
-  state.docStep = { transformer: 0, anatomy: 0, net: 0, train: 0, nccl: 0, cuda: 0, ecn: 0, gpu: 0, npu: 0, opt: 0 };
-  state.docLock = { transformer: 0, anatomy: 0, net: 0, train: 0, nccl: 0, cuda: 0, ecn: 0, gpu: 0, npu: 0, opt: 0 };
-  state.navCollapsed = { kv: false, prefix: false, paged: false, transformer: false, anatomy: false, net: false, train: false, nccl: false, cuda: false, ecn: false, gpu: false, npu: false, opt: false };
+  state.docStep = { transformer: 0, anatomy: 0, net: 0, train: 0, engine: 0, nccl: 0, cuda: 0, ecn: 0, gpu: 0, npu: 0, opt: 0 };
+  state.docLock = { transformer: 0, anatomy: 0, net: 0, train: 0, engine: 0, nccl: 0, cuda: 0, ecn: 0, gpu: 0, npu: 0, opt: 0 };
+  state.navCollapsed = { kv: false, prefix: false, paged: false, transformer: false, anatomy: false, net: false, train: false, engine: false, nccl: false, cuda: false, ecn: false, gpu: false, npu: false, opt: false };
   const world = { presets: D.anatomy.presets, gpus: D.anatomy.context.gpus };
 
   const esc = (s) =>
