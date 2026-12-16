@@ -47,6 +47,8 @@ const ROUTES = [
   "#transformer",
   "#anatomy",
   "#train",
+  "#engine",
+  "#engine/9",
   "#net",
   "#nccl",
   "#opt",
@@ -914,7 +916,7 @@ function expectedViewFor(route) {
 function validateRoutes() {
   const knownViews = new Set([
     "think", "kv", "prefix", "paged", "transformer", "anatomy", "calc",
-    "train", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "glossary", "feedback",
+    "train", "engine", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "glossary", "feedback",
   ]);
   for (const route of ROUTES) {
     const view = expectedViewFor(route);

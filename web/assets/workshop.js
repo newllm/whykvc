@@ -17,7 +17,7 @@
   /* ============================================ progress + think tests */
 
   const PROGRESS_KEY = "whykvc.progress.v1";
-  const LEARNING_VIEWS = ["think", "kv", "prefix", "paged", "transformer", "anatomy", "train", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt"];
+  const LEARNING_VIEWS = ["think", "kv", "prefix", "paged", "transformer", "anatomy", "train", "engine", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt"];
   const EMPTY_PROGRESS = { pre: null, post: null, gpu: "rtx4090", views: [], steps: [] };
 
   function loadProgress() {
@@ -233,7 +233,8 @@
     { no: "02", title: "认识 LLM", chapters: [
       { view: "transformer", label: "Transformer 与 LLM", note: "为什么胜出" },
       { view: "anatomy", label: "LLM 结构", note: "参数 / 层 / 运行时" },
-      { view: "train", label: "LLM 训练", note: "四笔显存账" }
+      { view: "train", label: "LLM 训练", note: "四笔显存账" },
+      { view: "engine", label: "推理引擎", note: "vLLM / llama.cpp" }
     ], tools: [
       { view: "calc", label: "显存计算器", note: "工具" }
     ] },
@@ -298,12 +299,12 @@
     return '<section class="roadmap" aria-labelledby="roadmap-title">' +
       '<div class="roadmap-head"><div><p class="kicker">学习路线图</p>' +
       '<h2 id="roadmap-title">先走 KV 核心路径，再按需选学</h2></div>' +
-      '<span class="roadmap-meta">核心 5 站 · 约 3 小时 · 进阶 9 章</span></div>' +
+      '<span class="roadmap-meta">核心 5 站 · 约 3 小时 · 进阶 10 章</span></div>' +
       '<div class="rm-core">' +
       '<div class="rm-core-head"><div><p class="kicker">KV 核心路径</p>' +
       "<h3>从 LLM 结构到显存账本</h3></div><span>约 3 小时 · 5 站</span></div>" +
       '<div class="rm-core-steps">' + core + "</div>" +
-      '<p class="rm-core-note">只学 KV 就走这条；GPU / NPU / CUDA / 训练 / 网络 / 优化是进阶选修，按工作场景挑。</p>' +
+      '<p class="rm-core-note">只学 KV 就走这条；GPU / NPU / CUDA / 训练 / 推理引擎 / 网络 / 优化是进阶选修，按工作场景挑。</p>' +
       "</div>" +
       '<details class="roadmap-more">' +
       '<summary><b>完整地图 · 进阶选修</b><span>带 ✓ 的是已完成章节；也可以直接点任意章节跳转。</span></summary>' +
@@ -897,8 +898,8 @@
 
   /* =================================================== lesson stages */
 
-  const CHAPTER_LABELS = { transformer: "Transformer 与 LLM", anatomy: "LLM 结构", kv: "单请求 KV cache", prefix: "Prefix cache", paged: "PagedAttention", net: "推理网络", train: "LLM 训练", nccl: "NCCL 学习章节", cuda: "CUDA 执行模型", ecn: "ECN + DCQCN", gpu: "认识 GPU", npu: "NPU 与国产算力", opt: "LLM 优化" };
-  const ALL_CHAPTERS = ["transformer", "anatomy", "gpu", "npu", "cuda", "kv", "prefix", "paged", "net", "nccl", "ecn", "train", "opt"];
+  const CHAPTER_LABELS = { transformer: "Transformer 与 LLM", anatomy: "LLM 结构", kv: "单请求 KV cache", prefix: "Prefix cache", paged: "PagedAttention", net: "推理网络", train: "LLM 训练", engine: "推理引擎", nccl: "NCCL 学习章节", cuda: "CUDA 执行模型", ecn: "ECN + DCQCN", gpu: "认识 GPU", npu: "NPU 与国产算力", opt: "LLM 优化" };
+  const ALL_CHAPTERS = ["transformer", "anatomy", "gpu", "npu", "cuda", "kv", "prefix", "paged", "net", "nccl", "ecn", "train", "engine", "opt"];
 
   function lessonOf(chapter) {
     const p = loadProgress();

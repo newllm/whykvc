@@ -401,6 +401,10 @@ def build_opt() -> dict:
     return build_doc_sim("opt")
 
 
+def build_engine() -> dict:
+    return build_doc_sim("engine")
+
+
 def build_glossary() -> dict:
     """Chapter-grouped proper nouns / abbreviations for the #glossary tool page."""
     here = Path(__file__).resolve().parent
@@ -616,12 +620,13 @@ def check_question_numbers(data: dict) -> None:
 
 def check_sim_units(data: dict) -> None:
     """The generated sim stdout must use decimal GB, not mislabeled GiB."""
-    for ch in ("gpu", "train", "transformer"):
+    for ch in ("gpu", "train", "transformer", "engine"):
         out = data[ch].get("simOutput", "")
         assert "GB" in out, f"{ch}: simOutput should use GB"
         assert "GiB" not in out, f"{ch}: simOutput still contains GiB"
     assert "CPU 桌面" in data["gpu"]["simOutput"] and "CPU 服务器" in data["gpu"]["simOutput"]
     assert "fit 72GB" in data["train"]["simOutput"]
+    assert "68.6 tok/s" in data["engine"]["simOutput"]
 
 
 # The glossary must cover every exploration chapter, in reading order, and
@@ -629,7 +634,7 @@ def check_sim_units(data: dict) -> None:
 # the page a reference for what is taught, not an invented mini-dictionary.
 GLOSSARY_CHAPTERS = [
     "gpu", "npu", "cuda", "transformer", "anatomy", "train",
-    "kv", "prefix", "paged", "net", "nccl", "ecn", "opt",
+    "engine", "kv", "prefix", "paged", "net", "nccl", "ecn", "opt",
 ]
 GLOSSARY_MARKDOWN = {
     "kv": ("KV_CACHE_READING.md", "kv_cache.py", "steps.json"),
@@ -707,9 +712,10 @@ def main() -> None:
         "npu": build_npu(),
         "transformer": build_transformer(),
         "opt": build_opt(),
+        "engine": build_engine(),
         "glossary": build_glossary(),
     }
-    for ch in ("anatomy", "net", "train", "nccl", "cuda", "ecn", "gpu", "npu", "transformer", "opt"):
+    for ch in ("anatomy", "net", "train", "nccl", "cuda", "ecn", "gpu", "npu", "transformer", "opt", "engine"):
         data["lessons"][ch] = data[ch]["lesson"]
     check_question_bank(data)
     check_question_numbers(data)
@@ -734,7 +740,8 @@ def main() -> None:
     doc = [f"{ch}:{len(build['lesson']['think'])} think / {len(build['simOutput'].splitlines())} out"
            for ch, build in (("anatomy", data["anatomy"]), ("nccl", data["nccl"]), ("cuda", data["cuda"]),
                              ("ecn", data["ecn"]), ("gpu", data["gpu"]),
-                             ("npu", data["npu"]), ("transformer", data["transformer"]), ("opt", data["opt"]))]
+                             ("npu", data["npu"]), ("transformer", data["transformer"]), ("opt", data["opt"]),
+                             ("engine", data["engine"]))]
     print("doc chapters:", " · ".join(doc))
     print("built:", ", ".join(s["id"] for s in kv["steps"]))
 

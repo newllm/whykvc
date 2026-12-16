@@ -53,19 +53,19 @@ python3 web/tools/build.py
 
 ## 学习地图
 
-交互页分 5 个学习入口 + 前测/后测，共 13 个三段式章节（另有两个工具页：显存计算器与名词表，从顶栏一级入口进入）。每章都按「**猜猜看 → 探索阅读 → 我问你答**」推进：先猜，再用代码/仿真验证，最后用自己的话总结。
+交互页分 5 个学习入口 + 前测/后测，共 14 个三段式章节（另有两个工具页：显存计算器与名词表，从顶栏一级入口进入）。每章都按「**猜猜看 → 探索阅读 → 我问你答**」推进：先猜，再用代码/仿真验证，最后用自己的话总结。
 
 | 入口 | 章节 | 核心问题 | 配套 |
 | --- | --- | --- | --- |
 | 认识 GPU | GPU / NPU 与国产算力 / CUDA 执行模型 | CPU 与 GPU 怎么分工、GPU/NPU/ASIC 差异、国产卡与软件栈、decode 为什么 memory-bound | `gpu_sim.py`、`npu_sim.py`、`cuda_sim.py` |
-| 认识 LLM | Transformer 与 LLM / LLM 结构 / LLM 训练 | 自注意力、缩放定律、为什么 LLM 胜出；参数/层/运行时；一次训练 step 的账 | `transformer_sim.py`、`structure_sim.py`、`train_sim.py`、`train_tiny.py` |
+| 认识 LLM | Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎（vLLM / llama.cpp） | 自注意力、缩放定律、为什么 LLM 胜出；参数/层/运行时；一次训练 step 的账；推理引擎的调度、KV 管理与 host 二级层 | `transformer_sim.py`、`structure_sim.py`、`train_sim.py`、`train_tiny.py`、`engine_sim.py` |
 | 认识 KVCache | 单请求 / Prefix / PagedAttention | 为什么缓存、块怎么共享、逻辑位置怎么映射到物理块 | `kv_cache.py`、`prefix_cache_demo.py`、`paged_attention.py` |
 | 推理网络 | 总览 / NCCL / ECN + DCQCN | TP/EP 怎么通信、ring/tree、RoCE 怎么做到无损 | `net_sim.py`、`nccl_sim.py`、`ecn_sim.py` |
 | LLM 优化 | 优化地图（FlashAttention / 量化 / 投机解码 / 调度 / 选型） | 先找瓶颈，再选 2–3 个高杠杆技术 | `opt_sim.py` |
 | 显存计算器 | 工具页：权重 + KV + 运行时是否放得下 | 顶栏一级入口，不进三段式 | `anatomy.json` |
-| 名词表 | 工具页：13 章专有名词/缩写，按阅读顺序分组、可跨章搜索 | 顶栏一级入口，不进三段式 | `glossary.json` |
+| 名词表 | 工具页：14 章专有名词/缩写，按阅读顺序分组、可跨章搜索 | 顶栏一级入口，不进三段式 | `glossary.json` |
 
-- 核心路径（约 3 小时）：LLM 结构 → 单请求 KV cache → Prefix cache → PagedAttention → 显存计算器；GPU / NPU / CUDA / 训练 / 网络 / 优化为进阶选修。
+- 核心路径（约 3 小时）：LLM 结构 → 单请求 KV cache → Prefix cache → PagedAttention → 显存计算器；GPU / NPU / CUDA / 训练 / 推理引擎 / 网络 / 优化为进阶选修。
 - 前测 10 题：提交前不显示对错；学完做后测，得到按概念对照、学习完成度与错题回看。
 - 每章「我问你答」按「前后对照 → 易错红线 → 归因 → 一句话总结 → 快问快答 → 开放思考 → 参考总结」组织，答案与参考默认折叠；**所有回答都可跳过，完成本章不校验任何一项**。学习反馈页汇总章节测验得分；「导出 Markdown」会把已填写的总结/反思/归因/测验/开放思考与整章内容写成一个 `.md` 文件。
 - 探索阅读里点代码文件名、页尾「代码：」或「讲解：」链接弹出**阅读框**：代码模式给整份源码 + 原行号，KV 小节自动高亮并定位到本节，可切换「只看本节 / 显示全文」；Markdown 模式给整份 `*_READING.md`（渲染后的标题/表格/代码），按当前小节定位并标「当前小节」，顶部下拉可跳小节。Esc、✕ 或点遮罩关闭。
@@ -82,7 +82,7 @@ python3 web/tools/build.py
 │   ├── prefix_cache_demo.py  # 多请求共享前缀：块池 + 哈希 + 引用计数 + LRU
 │   ├── paged_attention.py    # PagedAttention：block table + gather
 │   ├── train_tiny.py         # 最小 PyTorch 训练循环（需要 torch）
-│   ├── *_sim.py              # 10 份纯 Python 仿真：net/train/nccl/cuda/gpu/npu/transformer/structure/ecn/opt
+│   ├── *_sim.py              # 11 份纯 Python 仿真：net/train/nccl/cuda/gpu/npu/transformer/structure/ecn/opt/engine
 │   └── *_READING.md          # KV 三章的逐段阅读导图
 ├── web/                      # 零依赖交互式学习页
 │   ├── index.html
@@ -103,7 +103,7 @@ python3 web/tools/build.py
 | [`example/KV_CACHE_READING.md`](example/KV_CACHE_READING.md) | 无 cache / cached attention、mask 与绝对位置、GQA、滑动窗口、reorder/fork |
 | [`example/PREFIX_CACHE_READING.md`](example/PREFIX_CACHE_READING.md) | 块池、链式哈希、引用计数、LRU + 叶子淘汰、与 vLLM / SGLang 的对应 |
 | [`example/PAGED_ATTENTION_READING.md`](example/PAGED_ATTENTION_READING.md) | block table、gather、内部碎片、与 vLLM 的对应 |
-| [`web/README.md`](web/README.md) | 交互页：前测/后测、13 个三段式章节、图表/仿真、导航与数据管线 |
+| [`web/README.md`](web/README.md) | 交互页：前测/后测、14 个三段式章节、图表/仿真、导航与数据管线 |
 | [`AGENTS.md`](AGENTS.md) | 开发约定：单一事实来源、章节 checklist、UI/验收、数据管线 |
 | [`web/DESIGN.md`](web/DESIGN.md) | 设计稿：信息架构、三段式机制、交互与验收 |
 | [`docker/vllm/README.md`](docker/vllm/README.md) | Docker 跑 vLLM：PagedAttention 参数、块池日志与指标 |
@@ -127,7 +127,7 @@ python3 web/tools/build.py
 ```bash
 python3 web/tools/build.py                       # 生成 data.js / traces.js，含题目/数字/单位断言
 for f in web/assets/*.js web/assets/viz/*.js; do node --check "$f" || exit 1; done
-node web/tools/smoke.mjs                          # headless Chrome：20 路由 × 2 视口
+node web/tools/smoke.mjs                          # headless Chrome：22 路由 × 2 视口
 ```
 
 仓库为纯静态页，`file://` 直接打开即可；所有示例可独立运行且输出确定性。

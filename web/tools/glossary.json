@@ -1,7 +1,7 @@
 {
-  "kicker": "术语参考 · 13 章",
-  "title": "名词表：一次查完 13 章的专有名词与缩写",
-  "lead": "按探索阅读的顺序，把 13 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
+  "kicker": "术语参考 · 14 章",
+  "title": "名词表：一次查完 14 章的专有名词与缩写",
+  "lead": "按探索阅读的顺序，把 14 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
   "note": "术语按「最相关的那一章」归类；同一个词在别的章出现时，只解释本章语境下的含义。想回到上下文，点每组右上角的「去读这一章」。",
   "groups": [
     {
@@ -513,6 +513,85 @@
           "term": "序列并行",
           "en": "Sequence Parallel",
           "desc": "把长序列切到多卡，专治长上下文激活；切的是序列维，不是矩阵。"
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "chapter": "engine",
+      "title": "推理引擎",
+      "kicker": "认识 LLM · 第 4 章",
+      "intro": "vLLM 面向 GPU 服务器的高并发，llama.cpp 面向单机 / 端侧的 CPU+GPU 混合；KV 容量与带宽是共同约束。",
+      "terms": [
+        {
+          "term": "推理引擎",
+          "en": "Inference engine",
+          "desc": "负责权重加载与精度、KV 管理、请求调度与并行分发的服务层。"
+        },
+        {
+          "term": "vLLM",
+          "en": "GPU 推理引擎",
+          "desc": "以 PagedAttention、连续批处理和 prefix caching 为核心的 GPU 服务引擎。"
+        },
+        {
+          "term": "llama.cpp",
+          "en": "C/C++ 推理引擎",
+          "desc": "用 GGUF 量化权重 + CPU/GPU 混合执行，面向单机、端侧与离线。"
+        },
+        {
+          "term": "GGUF",
+          "en": "llama.cpp 权重格式",
+          "desc": "单文件包含权重、tokenizer 与元数据；常见 Q4_K_M / Q5_K_M / Q8_0。"
+        },
+        {
+          "term": "PagedAttention",
+          "en": "分页注意力",
+          "desc": "KV 按 token 块分配，block table 把逻辑位置映射到物理块，减少碎片。"
+        },
+        {
+          "term": "连续批处理",
+          "en": "Continuous batching",
+          "desc": "每个调度步都能加入新请求、移走完成的请求，槽位完成即补位。"
+        },
+        {
+          "term": "prefix caching",
+          "en": "前缀缓存",
+          "desc": "相同前缀按块哈希复用已有 KV，避免重复 prefill。"
+        },
+        {
+          "term": "KV offloading",
+          "en": "KV 卸载",
+          "desc": "把已算完的 KV 块放到 pinned host memory，命中时再异步搬回 GPU。"
+        },
+        {
+          "term": "host memory",
+          "en": "主机内存",
+          "desc": "KV 的容量层；从 host 读 KV 受 PCIe 带宽限制，活跃 decode 仍需 GPU。"
+        },
+        {
+          "term": "-nkvo",
+          "en": "--no-kv-offload",
+          "desc": "llama.cpp 开关：KV cache 留在 host memory，不 offload 到 GPU。"
+        },
+        {
+          "term": "cache-ram",
+          "en": "--cache-ram",
+          "desc": "llama.cpp 用 host RAM 缓存空闲 slot 的上下文上限（MiB）。"
+        },
+        {
+          "term": "chunked prefill",
+          "en": "分块预填充",
+          "desc": "长 prompt 切块与 decode 混排，避免一个长 prefill 卡住所有 decode。"
+        },
+        {
+          "term": "张量并行",
+          "en": "Tensor Parallel",
+          "desc": "把权重矩阵切到多卡并行计算；vLLM 用 --tensor-parallel-size。"
+        },
+        {
+          "term": "slots",
+          "en": "槽位",
+          "desc": "llama.cpp 的并发槽位（-np）；-kvu 让所有槽共享统一 KV buffer。"
         }
       ]
     },
