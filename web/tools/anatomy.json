@@ -352,6 +352,15 @@
         "note": "Blackwell 工作站/服务器卡：96GB GDDR7（ECC）、PCIe 5.0；BF16 470 为 dense 口径（TF32 234）；容量 4× 4090，但 decode 上限和 5090 一样卡在 1792 GB/s"
       },
       {
+        "id": "rtx6000d",
+        "name": "RTX 6000D 84GB",
+        "vram": 84,
+        "bandwidth": 1568,
+        "bf16": 362,
+        "pcie": 64,
+        "note": "RTX PRO 6000 Blackwell 的中国特供版（RTX PRO 6000D）：84GB GDDR7（448-bit、1,568 GB/s）、19,968 CUDA / 156 SM、无风扇、ECC；带宽和算力约为满血 6000 的 77%（BF16 362 为 dense 口径，按 470 × 156/188 × 2430/2617 折算）；单卡能把 30B Q4 + 262,144 tok KV 放下（≈46 GB）"
+      },
+      {
         "id": "a100",
         "name": "A100 80GB",
         "vram": 80,
