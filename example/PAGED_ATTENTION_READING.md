@@ -225,7 +225,8 @@ cache.feed(seq_c, ...)     # 立刻复用其中两块
 - `--gpu-memory-utilization`：允许 vLLM 用多少显存，启动时按剩余显存算出能放多少块，日志会打印 `GPU KV cache size: N tokens`；
 - `--max-model-len`：单请求最大上下文，决定一个请求最多需要多少块，也影响并发数；
 - `--block-size`：块越大，block table 越短、kernel 越高效，但最后一块的内部碎片越多；
-- `/metrics` 里的 `vllm:gpu_cache_usage_perc`：块池使用率，接近 1 时调度器会开始抢占。
+- `/metrics` 里的 `vllm:gpu_cache_usage_perc`：块池使用率，接近 1 时调度器会开始抢占；
+- `--kv-offloading-size <GiB>` + `--kv-offloading-backend native`：把已算完的 KV 块 offload 到 pinned host memory（默认关闭），host 命中时再异步搬回 GPU；`store_trigger=on_preemption` 可在请求被抢占时整体换出。
 
 ## 代码阅读顺序
 
@@ -252,5 +253,14 @@ cache.feed(seq_c, ...)     # 立刻复用其中两块
 - **抢占与换出**：池满时 vLLM 会重算或换出请求，而不是像这里直接抛 `RuntimeError`。
 - **GPU 上的 block table**、多序列 batch、chunked prefill、KV 量化、多卡并行与显存池化。
 - **调度策略**：块分配与请求调度（FCFS、优先级）耦合在一起。
+
+**显存不够时，host memory 可以当 KV 的二级层**：GPU 只留活跃请求的 KV，其余请求或已完成前缀的块放到 pinned host memory，需要时再异步搬回。vLLM 里对应 `--kv-offloading-size <GiB>` + `--kv-offloading-backend native`（默认关闭；native 后端用 pinned host memory 扩展 prefix cache，默认只 offload prompt 块）。以锚点模型 Qwen3-Coder-30B-A3B（fp16 KV 96 KiB/token）和 RTX 6000D 84GB（FP8 权重 30.5 GB、KV 预算 ≈ 52 GB）为例：
+
+| 上下文/请求 | 每请求 KV | 84 GB 卡能驻留 | 从 host 搬回（PCIe 5.0 x16 64 GB/s） |
+| --- | --- | --- | --- |
+| 32,768 | 3.2 GB | ~16 个并发 | ~0.05 s |
+| 262,144 | 25.8 GB | **2 个并发** | ~0.4 s |
+
+若 decode 每一步都从 host 读 KV，带宽变成 64 GB/s ÷ (25.8 GB KV + 3.4 GB 激活权重) ≈ **2.2 tok/s**，而同卡从 HBM 读约 **54 tok/s**——所以 host memory 扩展的是「能驻留多少请求」（容量），不是「同时能全速 decode 多少请求」（带宽）；这块内存是 pinned（mlock）的，要占真实 RAM。
 
 因此它适合理解“逻辑位置 → 物理块”的映射和 attention 的读取方式；生产系统会在同样的映射上换上 CUDA kernel、共享与调度策略。
