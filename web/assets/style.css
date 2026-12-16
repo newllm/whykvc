@@ -1325,6 +1325,7 @@ body[data-view="paged"] .timeline { display: flex; }
 .calc-field input[type="range"] { accent-color: var(--accent); }
 .ctx-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .calc-hint { margin: 0; font-size: 11px; line-height: 1.55; color: var(--faint); }
+.calc-hint.alert { color: var(--red); }
 .calc-result { min-width: 0; }
 .calc-result .stat-value.bad { color: var(--red); }
 .calc-result .stat-value.warn { color: var(--accent-2); }
