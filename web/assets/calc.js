@@ -79,6 +79,10 @@
     if (sec < 3600) return (sec / 60).toFixed(1) + " 分";
     return (sec / 3600).toFixed(1) + " 小时";
   }
+  function fmtRate(tps) {
+    if (!tps) return "—";
+    return tps >= 1000 ? (tps / 1000).toFixed(1) + "K tok/s" : Math.round(tps) + " tok/s";
+  }
 
   // 内部一律用 byte；展示时容量用十进制 GB（与 GPU 的 24GB/80GB 标称一致），
   // 不再把 GB 数值贴上 GiB 标签。KiB/MiB 只用于二进制缓存/块大小的说明。
@@ -154,6 +158,18 @@
     const activeWeightBytes = (m.active * q.bits) / 8;
     const gpuDecodeOne = gpu.bandwidth ? (gpu.bandwidth * 1e9) / (activeWeightBytes + perReqKvBytes) : 0;
     const hostDecodeOne = pcieBw ? (pcieBw * 1e9) / (activeWeightBytes + perReqKvBytes) : 0;
+    // 体验阈值：单请求 prefill（TTFT）与 decode（流式输出）的判定。
+    const prefillTps = prefillSec > 0 ? state.ctx / prefillSec : 0;
+    const singleDecodeTps = gpuDecodeOne;
+    const ttftLabel = prefillSec <= 1 ? "即时" : prefillSec <= 3 ? "可用" : prefillSec <= 5 ? "偏慢" : "卡";
+    const ttftTone = prefillSec <= 3 ? "ok" : prefillSec <= 5 ? "warn" : "bad";
+    const decLabel =
+      singleDecodeTps >= 50 ? "很跟手" : singleDecodeTps >= 30 ? "舒服" : singleDecodeTps >= 20 ? "流畅" :
+      singleDecodeTps >= 10 ? "偏慢" : "卡";
+    const decTone = singleDecodeTps >= 20 ? "ok" : singleDecodeTps >= 10 ? "warn" : "bad";
+    const expTone = ttftTone === "bad" || decTone === "bad" ? "bad" : ttftTone === "warn" || decTone === "warn" ? "warn" : "ok";
+    const expLabel =
+      expTone === "bad" ? "卡" : expTone === "warn" ? "偏慢" : prefillSec <= 1 && singleDecodeTps >= 30 ? "流畅" : "可用";
     const kvTokText =
       kvBytesPerToken >= 1024 * 1024
         ? fmtMem(kvBytesPerToken)
@@ -282,9 +298,21 @@
       '<div class="stat"><div class="stat-label">prefill 时间下限</div><div class="stat-value">' +
       fmtDur(prefillSec) + '</div><div class="stat-sub">假设打满 ' + gpu.bf16 +
       " TFLOPS；实际差 2–3 倍</div></div>" +
-      '<div class="stat"><div class="stat-label">decode 带宽上限</div><div class="stat-value">' +
+      '<div class="stat"><div class="stat-label">decode 带宽上限（并发 ' + state.batch + ' 个）</div><div class="stat-value">' +
       Math.round(decodeTok) + ' tok/s</div><div class="stat-sub">每步读激活权重 + 全部 KV</div></div>' +
       "</div>" +
+      '<h3 class="sec-sub">体验阈值（单请求）：prefill → 首 token，decode → 流式输出</h3>' +
+      '<div class="compare">' +
+      stat("prefill 吞吐（n=" + fmt(state.ctx) + "）", fmtRate(prefillTps),
+        "TTFT 下限 " + fmtDur(prefillSec) + " → " + ttftLabel + "（≤ 1 s 即时 / ≤ 3 s 可用 / 3–5 s 偏慢 / > 5 s 卡）", ttftTone) +
+      stat("decode 速率（单请求）", fmtRate(singleDecodeTps),
+        "HBM 理论上限 → " + decLabel + "（≥ 50 很跟手 / ≥ 30 舒服 / ≥ 20 流畅 / ≥ 10 偏慢 / < 10 卡）", decTone) +
+      stat("体验结论", expLabel,
+        "TTFT " + fmtDur(prefillSec) + " + decode " + fmtRate(singleDecodeTps) +
+        "；TTFT 不含排队 / 网络，decode 实测常比带宽上限低 30–50%" +
+        (fitsWeights ? "" : "；当前配置连权重都放不下，仅为理论估算"), expTone) +
+      "</div>" +
+      '<p class="note">人阅读约 4–8 tok/s：decode 20 tok/s 已是 3–5 倍阅读速度。prefill 看 TTFT，prompt 越长越慢——长上下文要靠 prefix cache / 更多算力把 TTFT 压回 1–3 s。</p>' +
       '<h2 class="sec-title">4 · 显存不够时：host memory 当 KV 的二级层</h2>' +
       '<p class="note">GPU 只留活跃请求的 KV；其余请求或已完成前缀的 KV 可以放到 host memory，需要时再异步搬回。' +
       "vLLM 里对应 <code>--kv-offloading-size &lt;GiB&gt;</code>（默认关闭）+ <code>--kv-offloading-backend native</code>：" +
