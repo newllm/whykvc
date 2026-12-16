@@ -291,6 +291,13 @@ def build_anatomy() -> dict:
         c["math"] = model_math(c)
         presets.append(c)
     by_id = {p["id"]: p for p in presets}
+    # 每个模型的推荐量化/KV 精度（显存计算器切换 preset 时自动套用）；键必须与 calc.js 的 QUANTS/KVDTYPES 一致。
+    for p in presets:
+        rec = p.get("recommend") or {}
+        assert rec.get("quant") in {"q4", "q5", "q8", "fp8", "bf16"}, p["id"]
+        assert rec.get("kv") in {"fp16", "q8", "q4"}, p["id"]
+    assert by_id["qwen30b"]["recommend"]["quant"] == "fp8"
+    assert by_id["qwen7b"]["recommend"]["quant"] == "bf16"
     # Sanity checks against the published sizes.
     assert abs(by_id["qwen30b"]["math"]["total"] / 1e9 - 30.5) < 0.2, by_id["qwen30b"]["math"]["total"]
     assert abs(by_id["qwen30b"]["math"]["active"] / 1e9 - 3.3) < 0.2, by_id["qwen30b"]["math"]["active"]

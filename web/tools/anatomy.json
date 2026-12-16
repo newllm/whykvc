@@ -66,7 +66,8 @@
       "vocab": 64,
       "max_pos": 256,
       "pos_embed": true,
-      "tie": true
+      "tie": true,
+      "recommend": { "quant": "bf16", "kv": "fp16" }
     },
     {
       "id": "qwen7b",
@@ -84,7 +85,8 @@
       "vocab": 152064,
       "max_pos": 32768,
       "pos_embed": false,
-      "tie": false
+      "tie": false,
+      "recommend": { "quant": "bf16", "kv": "fp16" }
     },
     {
       "id": "qwen32b",
@@ -102,7 +104,8 @@
       "vocab": 152064,
       "max_pos": 32768,
       "pos_embed": false,
-      "tie": false
+      "tie": false,
+      "recommend": { "quant": "bf16", "kv": "fp16" }
     },
     {
       "id": "qwen30b",
@@ -120,7 +123,8 @@
       "vocab": 151936,
       "max_pos": 262144,
       "pos_embed": false,
-      "tie": false
+      "tie": false,
+      "recommend": { "quant": "fp8", "kv": "fp16" }
     }
   ],
   "timeline": [

@@ -7,16 +7,16 @@
   const fmt = (n) => Number(n).toLocaleString("en-US");
 
   const QUANTS = {
-    q4: { label: "Q4_K_M（4.85 bit）", bits: 4.85 },
-    q5: { label: "Q5_K_M（5.5 bit）", bits: 5.5 },
-    q8: { label: "Q8_0（8.5 bit）", bits: 8.5 },
-    fp8: { label: "FP8（8 bit）", bits: 8 },
-    bf16: { label: "BF16（16 bit）", bits: 16 },
+    q4: { label: "Q4_K_M（4.85 bit）", short: "Q4_K_M", bits: 4.85 },
+    q5: { label: "Q5_K_M（5.5 bit）", short: "Q5_K_M", bits: 5.5 },
+    q8: { label: "Q8_0（8.5 bit）", short: "Q8_0", bits: 8.5 },
+    fp8: { label: "FP8（8 bit）", short: "FP8", bits: 8 },
+    bf16: { label: "BF16（16 bit）", short: "BF16", bits: 16 },
   };
   const KVDTYPES = {
-    fp16: { label: "fp16（2 B）", scale: 1 },
-    q8: { label: "q8_0（1 B）", scale: 0.5 },
-    q4: { label: "q4_0（0.5 B）", scale: 0.25 },
+    fp16: { label: "fp16 / bf16（2 B）", short: "fp16/bf16", scale: 1 },
+    q8: { label: "q8_0（1 B）", short: "q8_0", scale: 0.5 },
+    q4: { label: "q4_0（0.5 B）", short: "q4_0", scale: 0.25 },
   };
 
   // 上下文滑杆走对数刻度：2^11 (2K) → 2^21 (2M)，每一格等比放大，
@@ -29,12 +29,29 @@
 
   const state = {
     presetId: "qwen30b",
-    quant: "q4",
-    kv: "fp16",
+    // 权重/KV 精度首次渲染按模型推荐值初始化（anatomy.json presets[].recommend），
+    // 用户手动改后保持；切换 preset 时重新套用新模型的推荐值。
+    quant: null,
+    kv: null,
     ctx: 32768,
     batch: 1,
     gpu: "rtx4090",
   };
+
+  // 模型官方发布精度：Qwen3-Coder 有官方 FP8 仓库，Qwen2.5-Coder 官方只发 BF16；
+  // KV cache 官方默认 bf16/fp16（都是 2 B），对应 KVDTYPES.fp16。
+  function recommendation(preset) {
+    const r = preset.recommend || {};
+    return {
+      quant: QUANTS[r.quant] ? r.quant : "q4",
+      kv: KVDTYPES[r.kv] ? r.kv : "fp16",
+    };
+  }
+  function applyRecommendation(preset) {
+    const rec = recommendation(preset);
+    state.quant = rec.quant;
+    state.kv = rec.kv;
+  }
 
   function ctxFromPos(pos) {
     const e = 11 + (10 * pos) / CTX_POS; // 2^11 = 2,048 → 2^21 = 2,097,152
@@ -73,6 +90,8 @@
     const preset = data.presets.find((p) => p.id === state.presetId) || data.presets[0];
     const m = preset.math;
     const gpu = data.context.gpus.find((g) => g.id === state.gpu) || data.context.gpus[0];
+    if (!QUANTS[state.quant] || !KVDTYPES[state.kv]) applyRecommendation(preset);
+    const rec = recommendation(preset);
     const q = QUANTS[state.quant];
     const kv = KVDTYPES[state.kv];
 
@@ -117,7 +136,8 @@
       Object.entries(QUANTS)
         .map(
           ([id, v]) =>
-            '<option value="' + id + '"' + (id === state.quant ? " selected" : "") + ">" + v.label + "</option>"
+            '<option value="' + id + '"' + (id === state.quant ? " selected" : "") + ">" + v.label +
+            (id === rec.quant ? "（模型推荐）" : "") + "</option>"
         )
         .join("") +
       "</select></label>" +
@@ -125,10 +145,13 @@
       Object.entries(KVDTYPES)
         .map(
           ([id, v]) =>
-            '<option value="' + id + '"' + (id === state.kv ? " selected" : "") + ">" + v.label + "</option>"
+            '<option value="' + id + '"' + (id === state.kv ? " selected" : "") + ">" + v.label +
+            (id === rec.kv ? "（模型推荐）" : "") + "</option>"
         )
         .join("") +
       "</select></label>" +
+      '<p class="calc-hint">已按 ' + esc(preset.name) + " 官方发布精度预置（" + QUANTS[rec.quant].short +
+      " 权重 + " + KVDTYPES[rec.kv].short + " KV）；换模型自动重设，可手动改。</p>" +
       '<label class="calc-field"><span>上下文 <b>' + fmt(state.ctx) + " tok</b></span>" +
       '<input type="range" data-field="ctx" min="0" max="' + CTX_POS + '" step="1" value="' +
       posFromCtx(state.ctx) + '"></label>' +
@@ -187,7 +210,9 @@
       '<p class="note">同一套公式：<code>权重 = 参数量 × 每参数字节</code>，' +
       "<code>KV = 上下文 × 层数 × KV 头 × head_dim × 2 × 字节</code>，" +
       "<code>decode ≈ 带宽 / (激活权重 + KV)</code>。并发请求各自占一份 KV；prefix cache 共享前缀时才会计数复用。" +
-      "上下文上限 2M（" + fmt(CTX_MAX) + " tok），超过模型原生上下文的部分只用于估算 KV 增长。</p>" +
+      "上下文上限 2M（" + fmt(CTX_MAX) + " tok），超过模型原生上下文的部分只用于估算 KV 增长。" +
+      "权重 / KV 精度默认按模型官方发布精度（Qwen3-Coder-30B-A3B 提供官方 FP8 仓库，Qwen2.5-Coder 官方发布 BF16，KV 为 fp16/bf16 的 2 B 口径），" +
+      "切换模型时自动套用，也可手动改回其他量化。</p>" +
       "</div></div>";
 
     el.querySelectorAll("[data-field]").forEach((inp) => {
@@ -198,6 +223,10 @@
         } else {
           const key = field === "preset" ? "presetId" : field;
           state[key] = inp.tagName === "SELECT" ? inp.value : +inp.value;
+          if (field === "preset") {
+            const next = data.presets.find((p) => p.id === state.presetId) || data.presets[0];
+            applyRecommendation(next);
+          }
         }
         C.render(el, data);
       });
