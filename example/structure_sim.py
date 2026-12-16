@@ -6,7 +6,6 @@ KV/token = 2 × layers × kv_heads × head_dim × dtype_bytes。
 """
 PRESETS = [
     ("Tiny", 2, 32, 4, 2, 8, 64, 0, 0, 0, 64, True, 256, True),
-    ("Qwen2.5-7B", 28, 3584, 28, 4, 128, 18944, 0, 0, 0, 152064, False, 32768, False),
     ("Qwen2.5-32B", 64, 5120, 40, 8, 128, 27648, 0, 0, 0, 152064, False, 32768, False),
     ("Qwen3-30B-A3B", 48, 2048, 32, 4, 128, 6144, 128, 768, 8, 151936, False, 262144, False),
 ]
@@ -53,11 +52,10 @@ def main():
     assert abs(rows["Qwen3-30B-A3B"][0] / 1e9 - 30.5) < 0.2
     assert abs(rows["Qwen3-30B-A3B"][1] / 1e9 - 3.3) < 0.2
     assert rows["Qwen3-30B-A3B"][2] == 96 * 1024
-    assert rows["Qwen2.5-7B"][2] == 56 * 1024
     assert rows["Qwen2.5-32B"][2] == 256 * 1024
 
     print("\n== 2. 同样的 48 层，MoE 与 dense 的激活账本 ==")
-    p = PRESETS[3]
+    p = PRESETS[2]
     total, active, kv, per_layer, q_dim, kv_dim = math(p)
     print(f"Qwen3-30B-A3B：{p[1]} 层 × 每层 {fmt(per_layer)} 参数 = 总参数 {fmt(total)}")
     print(f"Qwen 头维度：Q {q_dim} / KV {kv_dim}；attention 输出回到 hidden {p[2]}")

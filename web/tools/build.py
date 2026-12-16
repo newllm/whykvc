@@ -297,13 +297,15 @@ def build_anatomy() -> dict:
         assert rec.get("quant") in {"q4", "q5", "q8", "fp8", "bf16"}, p["id"]
         assert rec.get("kv") in {"fp16", "q8", "q4"}, p["id"]
     assert by_id["qwen30b"]["recommend"]["quant"] == "fp8"
-    assert by_id["qwen7b"]["recommend"]["quant"] == "bf16"
+    assert by_id["qwen32b"]["recommend"]["quant"] == "bf16"
+    assert by_id["tiny"]["recommend"]["quant"] == "bf16"
     # Sanity checks against the published sizes.
     assert abs(by_id["qwen30b"]["math"]["total"] / 1e9 - 30.5) < 0.2, by_id["qwen30b"]["math"]["total"]
     assert abs(by_id["qwen30b"]["math"]["active"] / 1e9 - 3.3) < 0.2, by_id["qwen30b"]["math"]["active"]
     assert by_id["qwen30b"]["math"]["kv_bytes"] == 96 * 1024
-    assert by_id["qwen7b"]["math"]["kv_bytes"] == 56 * 1024
     assert by_id["qwen32b"]["math"]["kv_bytes"] == 256 * 1024
+    # 预设保留 3 个：TinyModel 用来学习公式，32B dense 与 30B-A3B MoE 能处理复杂开发任务。
+    assert [p["id"] for p in presets] == ["tiny", "qwen32b", "qwen30b"], [p["id"] for p in presets]
     sim_path = ROOT / "example" / "structure_sim.py"
     spec["simCode"] = {
         "file": "example/structure_sim.py",
