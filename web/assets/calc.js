@@ -36,6 +36,8 @@
     ctx: 32768,
     batch: 1,
     gpu: "rtx4090",
+    // host memory 当 KV 二级层时的预留（GB）；0 = 关闭。
+    hostGb: 128,
   };
 
   // 模型官方发布精度：Qwen3-Coder 有官方 FP8 仓库，Qwen2.5-Coder 官方只发 BF16；
@@ -111,6 +113,26 @@
     const decodeBytes = (m.active * q.bits) / 8 + state.ctx * state.batch * kvBytesPerToken;
     const decodeTok = gpu.bandwidth ? (gpu.bandwidth * 1e9) / decodeBytes : 0;
 
+    // host memory 当 KV 二级层：GPU 只留活跃请求的 KV，其余驻留在 host。
+    const perReqKvBytes = state.ctx * kvBytesPerToken;
+    const gpuKvBudgetBytes = usableBytes - weightsBytes - runtimeBytes;
+    const fitsWeights = gpuKvBudgetBytes > 0;
+    const gpuSeqs = fitsWeights ? Math.floor(gpuKvBudgetBytes / perReqKvBytes) : 0;
+    const hostBytes = state.hostGb * GB;
+    const hostSeqs = fitsWeights ? Math.floor((gpuKvBudgetBytes + hostBytes) / perReqKvBytes) : 0;
+    const pcieBw = gpu.pcie || 0; // GB/s；统一内存设备为 0
+    const swapSec = pcieBw ? perReqKvBytes / (pcieBw * 1e9) : 0;
+    const activeWeightBytes = (m.active * q.bits) / 8;
+    const gpuDecodeOne = gpu.bandwidth ? (gpu.bandwidth * 1e9) / (activeWeightBytes + perReqKvBytes) : 0;
+    const hostDecodeOne = pcieBw ? (pcieBw * 1e9) / (activeWeightBytes + perReqKvBytes) : 0;
+    const kvTokText =
+      kvBytesPerToken >= 1024 * 1024
+        ? fmtMem(kvBytesPerToken)
+        : (kvBytesPerToken / 1024).toFixed(0) + " KiB";
+    const stat = (label, value, sub) =>
+      '<div class="stat"><div class="stat-label">' + label + '</div><div class="stat-value">' + value +
+      '</div><div class="stat-sub">' + sub + "</div></div>";
+
     const bar = (label, bytes, cls) =>
       '<div class="memrow ' + cls + '"><span>' + label + "</span>" +
       '<div class="membar"><i style="width:' + Math.max(1, (bytes / totalBytes) * 100) + '%"></i></div>' +
@@ -119,9 +141,9 @@
     el.innerHTML =
       '<p class="kicker">P4 · 显存与速度估算</p>' +
       '<h1 class="page-title">这套 LLM 跑在这张卡上，要多少显存？</h1>' +
-      '<p class="page-lead">参数、量化、上下文、并发、KV 精度——五个滑杆决定同一组数字。' +
+      '<p class="page-lead">参数、量化、上下文、并发、KV 精度、host memory——几个输入决定同一组数字。' +
       "公式和「本次学习设定」一致：权重看参数量，KV 看上下文 × 层数 × KV 头，速度看带宽和算力。</p>" +
-      '<h2 class="sec-title">1 · 输入：LLM / 精度 / 上下文 / 并发 / GPU</h2>' +
+      '<h2 class="sec-title">1 · 输入：LLM / 精度 / 上下文 / 并发 / GPU / host memory</h2>' +
       '<div class="calc-layout"><div class="calc-controls">' +
       '<label class="calc-field"><span>LLM</span><select data-field="preset">' +
       data.presets
@@ -182,7 +204,12 @@
       '<div class="spec"><span>带宽</span><b>' + gpu.bandwidth + " GB/s</b></div>" +
       '<div class="spec"><span>BF16 算力</span><b>' + gpu.bf16 + " TFLOPS</b></div>" +
       '<div class="spec"><span>decode 理论</span><b>' + Math.round(decodeTok) + " tok/s</b></div>" +
-      "</div></div>" +
+      "</div>" +
+      '<label class="calc-field"><span>Host memory（KV 二级层）<b>' + state.hostGb + " GB</b></span>" +
+      '<input type="range" data-field="host" min="0" max="512" step="32" value="' + state.hostGb + '"></label>' +
+      '<p class="calc-hint">0 = 关闭；vLLM 开启：<code>--kv-offloading-size &lt;GiB&gt;</code> + ' +
+      "<code>--kv-offloading-backend native</code>。只放 KV，不放权重。</p>" +
+      "</div>" +
       '<div class="calc-result">' +
       '<h2 class="sec-title">2 · 显存账本：权重 + KV + 运行时</h2>' +
       '<div class="compare">' +
@@ -206,7 +233,24 @@
       '<div class="stat"><div class="stat-label">decode 带宽上限</div><div class="stat-value">' +
       Math.round(decodeTok) + ' tok/s</div><div class="stat-sub">每步读激活权重 + 全部 KV</div></div>' +
       "</div>" +
-      '<h2 class="sec-title">4 · 公式与口径</h2>' +
+      '<h2 class="sec-title">4 · 显存不够时：host memory 当 KV 的二级层</h2>' +
+      '<p class="note">GPU 只留活跃请求的 KV；其余请求或已完成前缀的 KV 可以放到 host memory，需要时再异步搬回。' +
+      "vLLM 里对应 <code>--kv-offloading-size &lt;GiB&gt;</code>（默认关闭）+ <code>--kv-offloading-backend native</code>：" +
+      "native 后端用 pinned host memory 扩展 prefix cache，默认只 offload prompt 块；被抢占的请求也可以整体换出（<code>store_trigger=on_preemption</code>）。</p>" +
+      '<div class="compare">' +
+      stat("每请求 KV（n=" + fmt(state.ctx) + "）", fmtMem(perReqKvBytes), "= 上下文 × KV/token（" + kvTokText + "）") +
+      stat("GPU 余给 KV 的预算", fitsWeights ? fmtMem(gpuKvBudgetBytes) : "放不下权重", "可用预算 " + fmtMem(usableBytes) + " − 权重 " + fmtMem(weightsBytes) + " − 运行时 " + fmtMem(runtimeBytes)) +
+      stat("全放 GPU 能驻留", fitsWeights ? gpuSeqs + " 个" : "—", fitsWeights ? "当前并发 " + state.batch + " 个；超出时只能排队或换出" : "权重 + 运行时已超出 GPU 预算，host 只存 KV，帮不上") +
+      stat("加 host memory 后能驻留", fitsWeights ? hostSeqs + " 个" : "—", fitsWeights ? (state.hostGb ? "host 预留 " + state.hostGb + " GB（pinned memory，占真实 RAM）" : "host memory = 0（关闭）") : "先换卡或降权重精度") +
+      "</div>" +
+      '<div class="compare calc-est">' +
+      stat("host → GPU 搬回 1 个请求", pcieBw ? fmtDur(swapSec) : "—", pcieBw ? fmtMem(perReqKvBytes) + " ÷ " + pcieBw + " GB/s（PCIe 理想值）" : "统一内存没有独立 PCIe 这一层") +
+      stat("若每步都从 host 读 KV：decode 上限", pcieBw ? Math.round(hostDecodeOne) + " tok/s" : "—", pcieBw ? "对比 HBM 同配置 ≈ " + Math.round(gpuDecodeOne) + " tok/s（差 " + (gpuDecodeOne / hostDecodeOne).toFixed(0) + "×）" : "KV 本来就在 host 内存") +
+      "</div>" +
+      '<p class="note">带宽是硬门槛：decode 每一步都要读全部历史 KV，PCIe 5.0 x16 理论 64 GB/s，和 HBM 的 1–3 TB/s 差 15–30 倍。' +
+      "host memory 扩展的是<b>驻留并发</b>（能放进多少请求），不是<b>活跃 decode 吞吐</b>——同一时刻在 GPU 上跑的请求数仍由 GPU 的 KV 预算决定；" +
+      "要让所有并发全速 decode，只能加卡、降 KV 精度或缩上下文。</p>" +
+      '<h2 class="sec-title">5 · 公式与口径</h2>' +
       '<p class="note">同一套公式：<code>权重 = 参数量 × 每参数字节</code>，' +
       "<code>KV = 上下文 × 层数 × KV 头 × head_dim × 2 × 字节</code>，" +
       "<code>decode ≈ 带宽 / (激活权重 + KV)</code>。并发请求各自占一份 KV；prefix cache 共享前缀时才会计数复用。" +
@@ -221,7 +265,7 @@
         if (field === "ctx") {
           state.ctx = ctxFromPos(+inp.value);
         } else {
-          const key = field === "preset" ? "presetId" : field;
+          const key = field === "preset" ? "presetId" : field === "host" ? "hostGb" : field;
           state[key] = inp.tagName === "SELECT" ? inp.value : +inp.value;
           if (field === "preset") {
             const next = data.presets.find((p) => p.id === state.presetId) || data.presets[0];
