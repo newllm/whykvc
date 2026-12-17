@@ -17,7 +17,7 @@
   /* ============================================ progress + think tests */
 
   const PROGRESS_KEY = "whykvc.progress.v1";
-  const LEARNING_VIEWS = ["think", "kv", "prefix", "paged", "transformer", "anatomy", "train", "engine", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt"];
+  const LEARNING_VIEWS = ["think", "kv", "prefix", "paged", "transformer", "anatomy", "train", "engine", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "eval"];
   const EMPTY_PROGRESS = { pre: null, post: null, gpu: "rtx4090", views: [], steps: [] };
 
   function loadProgress() {
@@ -101,7 +101,7 @@
       '<div class="ctx-chips"><span>认识 GPU（GPU / NPU / 国产算力）</span><span>① KV cache 章</span>' +
       "<span>② Prefix 章（含多次提问）</span><span>③ PagedAttention 章</span>" +
       "<span>推理网络（NCCL / 无损）</span><span>认识 LLM（解剖 / 训练 / 计算器）</span>" +
-      "<span>LLM 优化（FlashAttention / 量化 / 投机）</span></div>" +
+      "<span>LLM 优化（FlashAttention / 量化 / 投机）</span><span>LLM 评测（benchmark / pass@k）</span></div>" +
       '<div class="ctx-grid">' +
       '<div class="ctx-model"><h4>LLM 信息</h4>' +
       row("总参数 / 激活", calcP(m.total) + " / " + calcP(m.active)) +
@@ -249,7 +249,8 @@
       { view: "ecn", label: "ECN + DCQCN", note: "RoCE 无损" }
     ] },
     { no: "05", title: "LLM 优化", chapters: [
-      { view: "opt", label: "优化总览", note: "先找瓶颈再选技术" }
+      { view: "opt", label: "优化总览", note: "先找瓶颈再选技术" },
+      { view: "eval", label: "LLM 评测", note: "benchmark / pass@k" }
     ] }
   ];
 
@@ -299,12 +300,12 @@
     return '<section class="roadmap" aria-labelledby="roadmap-title">' +
       '<div class="roadmap-head"><div><p class="kicker">学习路线图</p>' +
       '<h2 id="roadmap-title">先走 KV 核心路径，再按需选学</h2></div>' +
-      '<span class="roadmap-meta">核心 5 站 · 约 3 小时 · 进阶 10 章</span></div>' +
+      '<span class="roadmap-meta">核心 5 站 · 约 3 小时 · 进阶 11 章</span></div>' +
       '<div class="rm-core">' +
       '<div class="rm-core-head"><div><p class="kicker">KV 核心路径</p>' +
       "<h3>从 LLM 结构到显存账本</h3></div><span>约 3 小时 · 5 站</span></div>" +
       '<div class="rm-core-steps">' + core + "</div>" +
-      '<p class="rm-core-note">只学 KV 就走这条；GPU / NPU / CUDA / 训练 / 推理引擎 / 网络 / 优化是进阶选修，按工作场景挑。</p>' +
+      '<p class="rm-core-note">只学 KV 就走这条；GPU / NPU / CUDA / 训练 / 推理引擎 / 网络 / 优化 / 评测是进阶选修，按工作场景挑。</p>' +
       "</div>" +
       '<details class="roadmap-more">' +
       '<summary><b>完整地图 · 进阶选修</b><span>带 ✓ 的是已完成章节；也可以直接点任意章节跳转。</span></summary>' +
@@ -615,7 +616,7 @@
       })
       .join("");
     const visitedViews = p.views.filter((v) => LEARNING_VIEWS.includes(v)).length;
-    const totalSteps = data.totalSteps || 14;
+    const totalSteps = data.totalSteps || 155;
     const doneSteps = p.steps.length;
     const when = (t) => (t ? new Date(t).toLocaleString() : "—");
     const lessonsContent = (window.LK_DATA && LK_DATA.lessons) || {};
@@ -898,8 +899,8 @@
 
   /* =================================================== lesson stages */
 
-  const CHAPTER_LABELS = { transformer: "Transformer 与 LLM", anatomy: "LLM 结构", kv: "单请求 KV cache", prefix: "Prefix cache", paged: "PagedAttention", net: "推理网络", train: "LLM 训练", engine: "推理引擎", nccl: "NCCL 学习章节", cuda: "CUDA 执行模型", ecn: "ECN + DCQCN", gpu: "认识 GPU", npu: "NPU 与国产算力", opt: "LLM 优化" };
-  const ALL_CHAPTERS = ["transformer", "anatomy", "gpu", "npu", "cuda", "kv", "prefix", "paged", "net", "nccl", "ecn", "train", "engine", "opt"];
+  const CHAPTER_LABELS = { transformer: "Transformer 与 LLM", anatomy: "LLM 结构", kv: "单请求 KV cache", prefix: "Prefix cache", paged: "PagedAttention", net: "推理网络", train: "LLM 训练", engine: "推理引擎", nccl: "NCCL 学习章节", cuda: "CUDA 执行模型", ecn: "ECN + DCQCN", gpu: "认识 GPU", npu: "NPU 与国产算力", opt: "LLM 优化", eval: "LLM 评测" };
+  const ALL_CHAPTERS = ["transformer", "anatomy", "gpu", "npu", "cuda", "kv", "prefix", "paged", "net", "nccl", "ecn", "train", "engine", "opt", "eval"];
 
   function lessonOf(chapter) {
     const p = loadProgress();

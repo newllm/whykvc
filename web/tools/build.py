@@ -16,6 +16,7 @@ from __future__ import annotations
 import ast
 import html
 import json
+import math
 import re
 import subprocess
 import sys
@@ -405,6 +406,10 @@ def build_engine() -> dict:
     return build_doc_sim("engine")
 
 
+def build_eval() -> dict:
+    return build_doc_sim("eval")
+
+
 def build_glossary() -> dict:
     """Chapter-grouped proper nouns / abbreviations for the #glossary tool page."""
     here = Path(__file__).resolve().parent
@@ -617,10 +622,17 @@ def check_question_numbers(data: dict) -> None:
     train_bpp = _find_question(data["lessons"]["train"]["think"], "参数状态大约占多少 B/参数")
     assert 2 + 2 + 12 == 16 and "16 B" in option_text(train_bpp)
 
+    # Eval: n=100, p=0.5 -> 95% Wilson half-width ~ 9.6pp
+    eval_ci = _find_question(data["lessons"]["eval"]["think"], "ClassEval 只有 100 道题")
+    z, p, n = 1.959963984540054, 0.5, 100
+    half_pp = (z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)) * 100
+    assert abs(half_pp - 9.6) < 0.1, half_pp
+    assert "约 ±10 个百分点" in option_text(eval_ci), f"eval CI answer should be ~10pp: {option_text(eval_ci)}"
+
 
 def check_sim_units(data: dict) -> None:
     """The generated sim stdout must use decimal GB, not mislabeled GiB."""
-    for ch in ("gpu", "train", "transformer", "engine"):
+    for ch in ("gpu", "train", "transformer", "engine", "eval"):
         out = data[ch].get("simOutput", "")
         assert "GB" in out, f"{ch}: simOutput should use GB"
         assert "GiB" not in out, f"{ch}: simOutput still contains GiB"
@@ -634,7 +646,7 @@ def check_sim_units(data: dict) -> None:
 # the page a reference for what is taught, not an invented mini-dictionary.
 GLOSSARY_CHAPTERS = [
     "gpu", "npu", "cuda", "transformer", "anatomy", "train",
-    "engine", "kv", "prefix", "paged", "net", "nccl", "ecn", "opt",
+    "engine", "kv", "prefix", "paged", "net", "nccl", "ecn", "opt", "eval",
 ]
 GLOSSARY_MARKDOWN = {
     "kv": ("KV_CACHE_READING.md", "kv_cache.py", "steps.json"),
@@ -713,9 +725,10 @@ def main() -> None:
         "transformer": build_transformer(),
         "opt": build_opt(),
         "engine": build_engine(),
+        "eval": build_eval(),
         "glossary": build_glossary(),
     }
-    for ch in ("anatomy", "net", "train", "nccl", "cuda", "ecn", "gpu", "npu", "transformer", "opt", "engine"):
+    for ch in ("anatomy", "net", "train", "nccl", "cuda", "ecn", "gpu", "npu", "transformer", "opt", "engine", "eval"):
         data["lessons"][ch] = data[ch]["lesson"]
     check_question_bank(data)
     check_question_numbers(data)
@@ -741,7 +754,7 @@ def main() -> None:
            for ch, build in (("anatomy", data["anatomy"]), ("nccl", data["nccl"]), ("cuda", data["cuda"]),
                              ("ecn", data["ecn"]), ("gpu", data["gpu"]),
                              ("npu", data["npu"]), ("transformer", data["transformer"]), ("opt", data["opt"]),
-                             ("engine", data["engine"]))]
+                             ("engine", data["engine"]), ("eval", data["eval"]))]
     print("doc chapters:", " · ".join(doc))
     print("built:", ", ".join(s["id"] for s in kv["steps"]))
 

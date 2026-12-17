@@ -86,7 +86,7 @@
 用户需要先知道「这次学的是哪个 LLM、跑在什么 GPU 上」，否则后面的显存/带宽数字没有着力点。
 
 - **本次学习设定**（猜猜看页顶部）：锚点 LLM Qwen3-Coder-30B-A3B 的规格卡（30.53B / 3.35B 激活、48 层、hidden 2048、32/4 头、128 expert、256K 上下文、96 KiB/token、Q4 18.5 GB）；GPU 可选 RTX 4090/RTX PRO 6000 96GB/RTX 6000D 84GB/5090、A100 80GB、Apple M2 16GB，展示显存/带宽/BF16 算力/PCIe，并实时给出「Q4 + 32K KV + 运行时 ≈ 23 GB → 能否跑、decode 理论上限、prefill 计算下限」。
-- **学习路线图**（猜猜看页）：5 个阶段（GPU → LLM → KVCache → 推理网络 → 优化）的纵向路线，14 个章节节点直接跳到 `#<chapter>/think`，显存计算器作为工具链接；节点按 `lessons.<ch>.summary` 显示 ✓，阶段显示完成数；放在学习设定之后、前测之前。
+- **学习路线图**（猜猜看页）：5 个阶段（GPU → LLM → KVCache → 推理网络 → 优化）的纵向路线，15 个章节节点直接跳到 `#<chapter>/think`，显存计算器作为工具链接；节点按 `lessons.<ch>.summary` 显示 ✓，阶段显示完成数；放在学习设定之后、前测之前。
 - **前测（评分）**：10 题，选完点提交才显示对错和解释；分数存 `localStorage`，作为基线。避免「边做边看答案」。
 - **后测（评分）**：同概念换问法的 10 题，提交后生成反馈。
 - **问题两层**：每题都有「考什么」一句话概要 + 可展开的「背景 / 怎么想」详细描述，帮助理解题意但不泄露答案。
@@ -119,9 +119,9 @@
 - **测评**：修正后测 b2（8-token prompt + 7 个新 token → 8 + 6 = 14）；前/后测的 `detail` 改写为「背景 / 怎么想」，不出现正确选项原文；选项在题库中打散，避免答案集中在 A/B；每章章节测验扩到 3 题并新增 `section` 字段，覆盖不同小节，删掉与 think 题重复的题目。
 - **完成门槛（v3.3 已取消）**：v2.9 曾要求归因已提交、至少 2 条反思、自己的总结、章节测验提交后才能完成；v3.3 改为全部可选（见 3.64），避免把「读完一章」变成填表任务。
 - **顺序**：反思 → 归因 → 我的总结 → 章节测验 → 参考总结 → 完成/导出；参考总结不再提前出现在测验之前。
-- **路线图**：顶部新增「KV 核心路径」（LLM 结构 → KV → Prefix → Paged → 显存计算器，约 3 小时）以及「进阶选修」说明；14 章不再等价推荐。
+- **路线图**：顶部新增「KV 核心路径」（LLM 结构 → KV → Prefix → Paged → 显存计算器，约 3 小时）以及「进阶选修」说明；15 章不再等价推荐。
 - **数字与单位**：容量内部统一 byte，展示用十进制 GB/MB；`calc.js`、`train.js`、`gpu_sim.py`、`train_sim.py` 一致；CPU 分桌面（2ch ~80 GB/s）与服务器（8ch ~400 GB/s）两档；PD 公式补齐 attention 项；CUDA 的「两个数量级」改为约 17.8×。`build.py` 的 `check_question_bank` / `check_question_numbers` / `check_sim_units` 拦截回归。
-- **测试与交互**：`.github/workflows/ci.yml` 跑 build + `node --check` + `web/tools/smoke.mjs`（22 路由 × 1440/760，active view / console error / 横向溢出）；修复 paged 物理块点击与复用高亮、反馈页 `stage: "summary"` 的跳转。
+- **测试与交互**：`.github/workflows/ci.yml` 跑 build + `node --check` + `web/tools/smoke.mjs`（24 路由 × 1440/760，active view / console error / 横向溢出）；修复 paged 物理块点击与复用高亮、反馈页 `stage: "summary"` 的跳转。
 
 ## 3.62 KV 三章改为上下阅读（v3.1）
 
@@ -130,14 +130,14 @@
 - 代码片段只保留该 step 的 `codeRanges` 行（行号沿用源文件，多个 range 按源码顺序合并）；没有代码的 step 不渲染代码块。每个 step 的交互可视化使用独立局部状态，互不共享播放位置。
 - 猜猜看底部始终有可点的「进入探索阅读」按钮（未答完为「先跳过」）；我问你答底部有「下一章」按钮；两处都不要求先作答；探索阅读的小节不放导航按钮，只显示序号和 sticky 当前进度。
 - 不做滚到底/下滑自动跳转，避免误操作；前进必须点击按钮、上一步/下一步或左侧导航。文档章节的底部上一步/下一步也能切小节；首节上一步回猜猜看，末节下一步进下一章。跳转后顶部章节菜单、左侧导航、URL hash 同步更新。
-- 按钮顺序按完整地图：GPU → NPU → CUDA → Transformer → LLM 结构 → 训练 → KV → Prefix → Paged → 网络 → NCCL → ECN → 优化；最后 opt 进入学习反馈。
+- 按钮顺序按完整地图：GPU → NPU → CUDA → Transformer → LLM 结构 → 训练 → KV → Prefix → Paged → 网络 → NCCL → ECN → 优化 → 评测；最后 eval 进入学习反馈。
 - ≤980px：左侧步骤导航在顶部，连续长页继续；代码片段横向可滚，不出现代码区内部纵向滚动条。
 - 验收：1440px 下 KV 探索只有一个 `.kv-main` 纵向滚动条；左侧步骤点击/滚动定位到对应 `.kv-sec`；760px 下导航折叠、长页仍可滚动；无横向溢出。
 
-## 3.63 名词表：14 章术语与缩写（v3.2）
+## 3.63 名词表：15 章术语与缩写（v3.2）
 
-- **定位**：顶栏一级入口「名词表」（`#glossary`），是工具页，不进入三段式；它把 14 个探索章节的专有名词、缩写和型号名收在一页，每条一句话，尽量点到该章的数字/机制。
-- **单一事实来源**：`web/tools/glossary.json` 按阅读顺序分 14 组，每组 `chapter` 指向对应章节；`build.py` 的 `build_glossary()` 注入 `data.glossary`，`check_glossary()` 硬校验：组顺序固定、覆盖全部 14 章、每组 8–18 条、术语不重复、`term/desc` 长度上限，并且每条术语（或 `aliases`）必须在该章源文件里出现过——避免名词表写成脱离教程的「小词典」。
+- **定位**：顶栏一级入口「名词表」（`#glossary`），是工具页，不进入三段式；它把 15 个探索章节的专有名词、缩写和型号名收在一页，每条一句话，尽量点到该章的数字/机制。
+- **单一事实来源**：`web/tools/glossary.json` 按阅读顺序分 15 组，每组 `chapter` 指向对应章节；`build.py` 的 `build_glossary()` 注入 `data.glossary`，`check_glossary()` 硬校验：组顺序固定、覆盖全部 15 章、每组 8–18 条、术语不重复、`term/desc` 长度上限，并且每条术语（或 `aliases`）必须在该章源文件里出现过——避免名词表写成脱离教程的「小词典」。
 - **渲染**：`assets/glossary.js` 生成 `.gloss-group` + `.gloss-term`；左栏复用 `assets/sectionnav.js`（200px 可折叠、滚动高亮、`whykvc.sectionnav` 记忆，key=`glossary`），分组标题用 `h2.sec-title` 供其自动收集。每组右上角「去读这一章 →」派发 `lk:navigate`，直达该章探索阅读。
 - **搜索**：顶部 sticky 搜索框（`#gloss-q`）按「术语 + 展开名 + 解释」做标点/空格无关的过滤（`Q/K/V == QKV == qkv`），逐组显示「命中 / 总数」，全局显示「匹配 M / 全部 N」；无命中的组保留标题与空状态，保证左栏小节数和滚动定位稳定。Esc 清空。
 - **样式**：两列卡片（≤980px 单列），暗/亮主题都用 `--panel/--line/--fg/--dim` 变量；搜索条在桌面 `top:0`、移动端按 `--tool-nav-h` 贴在左栏下方，避免和顶部小节条重叠。
@@ -159,7 +159,7 @@
 - **前后对照**：我问你答开头回看 3 道猜猜看题，显示你当时的选择与对错；正确答案和解释放在 `<details>` 里默认折叠，形成「学之前以为是 A，学完后知道是 B」的对照。
 - **分区收口**：前后对照 → ⚠️ 易错红线（原 2–4 个反思问题，参考折叠）→ 🧩 归因（可选）→ 📝 一句话总结（可选）→ ⚡ 快问快答（章节测验，提交后计分）→ 🧠 开放思考（每章 `lesson.open`，无标准答案，写 `openText`）→ 📚 参考总结（整块折叠）。
 - **答案默认隐藏**：前后对照答案、易错红线参考、参考总结都不是一进页面就能扫到；章节测验仍是提交后显示对错。写下的内容只在本机，完成本章不校验任何一项。
-- **完整地图默认折叠**：请回答页的学习路线图保留「KV 核心路径」，5 阶段 / 14 章的「完整地图 · 进阶选修」收进 `<details>`，默认不展开，避免首屏被地图占满。
+- **完整地图默认折叠**：请回答页的学习路线图保留「KV 核心路径」，5 阶段 / 15 章的「完整地图 · 进阶选修」收进 `<details>`，默认不展开，避免首屏被地图占满。
 - **章节导航头部**：左栏顶部显示「当前章节名 / 章节导航 / 当前 / 总数」，折叠到 36px 时只留箭头；章节名过长省略并用 `title` 保留全文。
 - **探索 → 复盘导航**：探索阅读顶部 sticky 进度条右侧、以及全部小节末尾的卡片，都提供「💬 我问你答 →」链接（`#<chapter>/reflect`）；前者随时可见，后者避免滚到底后没有出口。
 - **题库精修**：把 18 道偏定义/背诵的题改成场景或估算题（如「block table 存什么」→「block table [5,1,3] 读下标 9 去哪个块/slot」、「O(N²) 代价」→「4K→32K 分数矩阵涨几倍」），选项顺序保持分散。
@@ -173,6 +173,19 @@
 - **交互**：`role="dialog"` + `aria-modal`，打开后焦点进入对话框，背景 `#main/.topbar/.timeline` 加 `inert` + `aria-hidden`；Esc、✕、点击遮罩关闭；Tab / Shift+Tab 在框内循环；关闭后焦点回到触发按钮。背景滚动锁定（`body.code-reader-open`），切章节/阶段/路由时自动关闭。
 - **主题与尺寸**：暗色深底浅字、亮色浅底深色语法高亮；桌面 `min(1080px, 100%)` × `min(88vh, 960px)`，≤760px 接近全屏、头部操作换行，代码横向滚动；Markdown 正文 38px 内边距、≤760px 收窄到 18px。
 - **单一事实来源不变**：代码读 `data.js` 里已有的 `lines` / `simCode`，Markdown 读 build 期由 `*_READING.md` 生成的 `docHTML` / `docSections`，不复制文档、不新增构建产物。
+
+## 3.67 LLM 评测：benchmark、pass@k 与 harness（v3.6）
+
+- **定位**：新增文档型三段式章节 `eval`，放在「LLM 优化」之后（同一导航组内），把「跑得多快」和「写得对不对」分开；学习路线变为 5 阶段 / 15 章，最后 eval 进入学习反馈。
+- **内容（11 节）**：性能 vs 能力 → 评测地图（函数级 / 库级 / 类级 / 仓库级 / 时间戳 / 编辑 / Agent / 通用 / 私有）→ BigCodeBench → SWE-bench → ClassEval → pass@k / resolved / Wilson 置信区间 → harness 与命令 → Qwen3-Coder-30B-A3B 分层方案 → 评测成本 → `eval_sim.py` 仿真 → 自查。
+- **三个重点 benchmark**：BigCodeBench（1,140 题 / 139 库 / 5.6 测试 / Hard 148）、SWE-bench（2,294 / 12 repo；Verified 500、Lite 300、Multilingual 300、Pro 1,865；resolved 口径；scaffold/轮数）、ClassEval（100 类 / 410 方法 / 33.1 测试；holistic/incremental/compositional）。
+- **统计与反污染**：pass@k 无偏估计 `1−C(n−c,k)/C(n,k)`（n≥k）；100 / 300 / 500 / 1,140 / 2,294 题的 95% Wilson 半宽分别为 9.6 / 5.6 / 4.4 / 2.9 / 2.0pp；LiveCodeBench / SWE-bench Live / 私有题用于降低背题效应。
+- **Qwen3-Coder 自报与边界**：官方图（标题 Qwen3-Coder-Flash）Verified 51.6（OpenHands 100/500 turns）、Live 20.7、Multilingual 34.7、Aider Polyglot 33.3、Terminal-Bench 31.3、BFCL-v3 62.2、τ-bench 68.7/48.0；BigCodeBench / ClassEval 未列，需自测；厂商自报不可跨 scaffold 横比。
+- **仿真**：`example/eval_sim.py` 纯标准库，输出 pass@k 表、Wilson 半宽、Verified vs Live 案例、评测 token/小时成本；build 期注入 `simOutput`，`check_sim_units` 校验 GB 单位，`check_question_numbers` 校验 100 题 ±9.6pp 的断言。
+- **交互**：`assets/eval.js` 渲染全部 section；`metrics` 内置 pass@k / Wilson 实验台（n / c / k 三个滑杆，pass@1、pass@k、95% CI 半宽实时更新），其余为表格与卡片；代码阅读框复用 `.train-code-head`。
+- **三段式**：`lesson.think` 3 题（pass@1 vs pass@10、Verified vs Live、100 题的置信区间）、`reflect` 3 题、`attribution` 3 卡（model / engine）、`summary` 概要 + 详细、`quiz` 3 题、`open` 1 题；quiz section 互不相同且不与 think 重复。
+- **导航与计数**：`DOC_CHAPTERS` / `DOC_SECTIONS` / `DOC_MODULES` / `DOC_RENDERERS` 加 `eval`；顶栏「LLM 优化」下拉加「LLM 评测」；`LEARNING_ORDER` 在 `opt` 后加 `eval`；`learning_views` 15 → 16；总步数 144 → 155；glossary 14 → 15 章；smoke 路由 22 → 24（`#eval`、`#eval/9`）。
+- **验收**：`build.py`、`node --check`、smoke 的 `#eval` / `#eval/9`、`#eval/think|explore|reflect`、`#eval/2`；1440 下无 console error / 横向溢出，760 下表格横滚、卡片单列；`file://` 可开。
 
 ## 3.6 LLM 结构（v2.1）
 
@@ -514,6 +527,7 @@ web/
 | P12 ✅ | NPU 与国产算力（`npu.json` + `npu.js` + `npu_sim.py`）：GPU/NPU/ASIC、厂商地图、软件栈、选型 | 已完成：8 节、厂商筛选、三段式可完成 |
 | P13 ✅ | Transformer 与 LLM（`transformer.json` + `transformer.js` + `transformer_sim.py`）：自注意力、架构、缩放、为什么胜出 | 已完成：9 节、序列滑杆、三段式可完成 |
 | P14 ✅ | LLM 结构转为三段式章节（`anatomy.json` + `anatomy.js` + `structure_sim.py`）：参数/层/维度/GPU 加载/kernel 地图/运行时 + 10 节仿真 | 已完成：三段式、10 节、仿真输出、章节测验 |
+| P15 ✅ | LLM 评测（`eval.json` + `eval.js` + `eval_sim.py`）：pass@k / Wilson / BigCodeBench / SWE-bench / ClassEval / harness / 成本 | 已完成：11 节、pass@k 实验台、三段式、章节测验 |
 
 每阶段独立可交付：P0 完成就能替代「纯 Markdown 阅读」，后续只是加交互。
 

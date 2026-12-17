@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>whykvc · 启发式阅读器</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/style.css?v=2026-12-01-82">
-<link rel="stylesheet" href="assets/nccl.css?v=2026-12-01-82">
-<link rel="stylesheet" href="assets/cuda.css?v=2026-12-01-82">
-<link rel="stylesheet" href="assets/gpu.css?v=2026-12-01-82">
-<link rel="stylesheet" href="assets/npu.css?v=2026-12-01-82">
-<link rel="stylesheet" href="assets/transformer.css?v=2026-12-01-82">
-<link rel="stylesheet" href="assets/ecn.css?v=2026-12-01-82">
-<link rel="stylesheet" href="assets/opt.css?v=2026-12-01-82">
+<link rel="stylesheet" href="assets/style.css?v=2026-12-17-83">
+<link rel="stylesheet" href="assets/nccl.css?v=2026-12-17-83">
+<link rel="stylesheet" href="assets/cuda.css?v=2026-12-17-83">
+<link rel="stylesheet" href="assets/gpu.css?v=2026-12-17-83">
+<link rel="stylesheet" href="assets/npu.css?v=2026-12-17-83">
+<link rel="stylesheet" href="assets/transformer.css?v=2026-12-17-83">
+<link rel="stylesheet" href="assets/ecn.css?v=2026-12-17-83">
+<link rel="stylesheet" href="assets/opt.css?v=2026-12-17-83">
 </head>
 <body data-view="think">
 <a class="skip" href="#main">跳到正文</a>
@@ -125,6 +125,10 @@
           <span class="nav-item-title">投机解码</span>
           <span class="nav-item-sub">draft + verify / 加速比</span>
         </button>
+        <button type="button" role="menuitem" data-view="eval" data-short="评测" aria-current="false">
+          <span class="nav-item-title">LLM 评测</span>
+          <span class="nav-item-sub">benchmark / pass@k / harness</span>
+        </button>
       </div>
     </div>
     <button data-view="calc">显存计算器</button>
@@ -132,7 +136,7 @@
     <button data-view="feedback">学习反馈</button>
   </nav>
   <button class="theme-btn" id="theme-toggle" aria-pressed="false" title="切换亮/暗主题">☀ 亮色</button>
-  <a class="badge" href="https://github.com/newllm/whykvc" target="_blank" rel="noopener" title="打开 whykvc 项目" aria-label="打开 whykvc 项目（GitHub）">v3.4 · 线索版</a>
+  <a class="badge" href="https://github.com/newllm/whykvc" target="_blank" rel="noopener" title="打开 whykvc 项目" aria-label="打开 whykvc 项目（GitHub）">v3.6 · 评测版</a>
 </header>
 
 <main id="main">
@@ -308,6 +312,14 @@
     </div>
   </section>
 
+  <!-- 4h2. LLM 评测（三段式章节） -->
+  <section class="view" id="view-eval">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-eval"></aside>
+      <div class="doc-main" id="eval-main"><div class="workshop" id="eval-body"></div></div>
+    </div>
+  </section>
+
   <!-- 4g. 认识 GPU（三段式章节） -->
   <section class="view" id="view-gpu">
     <div class="chapter doc-chapter">
@@ -377,28 +389,29 @@
 </noscript>
 
 <!-- bump ?v= below whenever web/assets or web/data change (GitHub Pages caches assets) -->
-<script src="data/data.js?v=2026-12-01-82"></script>
-<script src="data/traces.js?v=2026-12-01-82"></script>
-<script src="assets/codeview.js?v=2026-12-01-82"></script>
-<script src="assets/codereader.js?v=2026-12-01-82"></script>
-<script src="assets/viz/kv.js?v=2026-12-01-82"></script>
-<script src="assets/viz/prefix.js?v=2026-12-01-82"></script>
-<script src="assets/viz/paged.js?v=2026-12-01-82"></script>
-<script src="assets/workshop.js?v=2026-12-01-82"></script>
-<script src="assets/anatomy.js?v=2026-12-01-82"></script>
-<script src="assets/calc.js?v=2026-12-01-82"></script>
-<script src="assets/transformer.js?v=2026-12-01-82"></script>
-<script src="assets/train.js?v=2026-12-01-82"></script>
-<script src="assets/net.js?v=2026-12-01-82"></script>
-<script src="assets/nccl.js?v=2026-12-01-82"></script>
-<script src="assets/cuda.js?v=2026-12-01-82"></script>
-<script src="assets/gpu.js?v=2026-12-01-82"></script>
-<script src="assets/npu.js?v=2026-12-01-82"></script>
-<script src="assets/opt.js?v=2026-12-01-82"></script>
-<script src="assets/engine.js?v=2026-12-01-82"></script>
-<script src="assets/glossary.js?v=2026-12-01-82"></script>
-<script src="assets/ecn.js?v=2026-12-01-82"></script>
-<script src="assets/sectionnav.js?v=2026-12-01-82"></script>
-<script src="assets/app.js?v=2026-12-01-82"></script>
+<script src="data/data.js?v=2026-12-17-83"></script>
+<script src="data/traces.js?v=2026-12-17-83"></script>
+<script src="assets/codeview.js?v=2026-12-17-83"></script>
+<script src="assets/codereader.js?v=2026-12-17-83"></script>
+<script src="assets/viz/kv.js?v=2026-12-17-83"></script>
+<script src="assets/viz/prefix.js?v=2026-12-17-83"></script>
+<script src="assets/viz/paged.js?v=2026-12-17-83"></script>
+<script src="assets/workshop.js?v=2026-12-17-83"></script>
+<script src="assets/anatomy.js?v=2026-12-17-83"></script>
+<script src="assets/calc.js?v=2026-12-17-83"></script>
+<script src="assets/transformer.js?v=2026-12-17-83"></script>
+<script src="assets/train.js?v=2026-12-17-83"></script>
+<script src="assets/net.js?v=2026-12-17-83"></script>
+<script src="assets/nccl.js?v=2026-12-17-83"></script>
+<script src="assets/cuda.js?v=2026-12-17-83"></script>
+<script src="assets/gpu.js?v=2026-12-17-83"></script>
+<script src="assets/npu.js?v=2026-12-17-83"></script>
+<script src="assets/opt.js?v=2026-12-17-83"></script>
+<script src="assets/engine.js?v=2026-12-17-83"></script>
+<script src="assets/eval.js?v=2026-12-17-83"></script>
+<script src="assets/glossary.js?v=2026-12-17-83"></script>
+<script src="assets/ecn.js?v=2026-12-17-83"></script>
+<script src="assets/sectionnav.js?v=2026-12-17-83"></script>
+<script src="assets/app.js?v=2026-12-17-83"></script>
 </body>
 </html>
