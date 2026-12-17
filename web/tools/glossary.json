@@ -1,7 +1,7 @@
 {
-  "kicker": "术语参考 · 14 章",
-  "title": "名词表：一次查完 14 章的专有名词与缩写",
-  "lead": "按探索阅读的顺序，把 14 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
+  "kicker": "术语参考 · 15 章",
+  "title": "名词表：一次查完 15 章的专有名词与缩写",
+  "lead": "按探索阅读的顺序，把 15 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
   "note": "术语按「最相关的那一章」归类；同一个词在别的章出现时，只解释本章语境下的含义。想回到上下文，点每组右上角的「去读这一章」。",
   "groups": [
     {
@@ -1205,6 +1205,100 @@
           "term": "split-K",
           "en": "FlashDecoding",
           "desc": "把 decode 的 K 维切给多个 block 并行，长上下文提吞吐。"
+        }
+      ]
+    },
+    {
+      "id": "eval",
+      "chapter": "eval",
+      "title": "LLM 评测",
+      "kicker": "LLM 优化 · 第 2 章",
+      "intro": "评测的关键词：任务粒度、pass@k、置信区间、污染、harness 与 scaffold；先看「测什么」，再看「怎么测」。",
+      "terms": [
+        {
+          "term": "pass@k",
+          "en": "Pass at k",
+          "desc": "n 个样本中至少 1 个通过的概率估计；标准无偏估计 1−C(n−c,k)/C(n,k)，要求 n≥k。"
+        },
+        {
+          "term": "SWE-bench",
+          "en": "Software Engineering Benchmark",
+          "desc": "从真实 GitHub issue 生成 patch 并用仓库测试验证的仓库级 benchmark；主指标是 resolved。"
+        },
+        {
+          "term": "BigCodeBench",
+          "en": "BigCodeBench",
+          "desc": "1,140 道库级函数任务，覆盖 139 个 Python 库；考复杂指令与组合调用。"
+        },
+        {
+          "term": "ClassEval",
+          "en": "Class-level Evaluation",
+          "desc": "100 个类 / 410 个方法的类级 Python 代码生成 benchmark；平均每类 33.1 个测试。"
+        },
+        {
+          "term": "LiveCodeBench",
+          "en": "LiveCodeBench",
+          "desc": "从 LeetCode / AtCoder / Codeforces 持续收题的时间戳 benchmark；覆盖生成、自修复、执行、测试输出预测。"
+        },
+        {
+          "term": "HumanEval",
+          "en": "HumanEval",
+          "desc": "164 道函数级 Python 代码生成题；便宜、易污染，适合冒烟。"
+        },
+        {
+          "term": "MBPP",
+          "en": "Mostly Basic Python Problems",
+          "desc": "基础编程题集；EvalPlus 的 MBPP+ 扩充了测试。"
+        },
+        {
+          "term": "EvalPlus",
+          "en": "EvalPlus",
+          "desc": "对 HumanEval / MBPP 扩充测试的评测套件（HumanEval+ / MBPP+）。"
+        },
+        {
+          "term": "resolved",
+          "en": "Resolved rate",
+          "desc": "SWE-bench 的通过率：patch 让 FAIL_TO_PASS 全过且 PASS_TO_PASS 不退步。"
+        },
+        {
+          "term": "harness",
+          "en": "Evaluation harness",
+          "desc": "负责发题、采样本、跑测试、聚合指标的评测框架；模型服务与评测框架要分开。"
+        },
+        {
+          "term": "scaffold",
+          "en": "Agent scaffold",
+          "desc": "Agent 的提示、工具、轮数、重试策略；同一模型换 scaffold 分数会变。"
+        },
+        {
+          "term": "污染",
+          "en": "Contamination",
+          "desc": "公开题进入训练数据导致分数虚高；用时间戳 / 新题 / 私有题缓解。"
+        },
+        {
+          "term": "置信区间",
+          "en": "Confidence interval",
+          "desc": "由样本数和观测通过率估计的不确定性范围；n=100、p=0.5 时 95% Wilson 半宽约 9.6pp。"
+        },
+        {
+          "term": "Aider Polyglot",
+          "en": "Aider Polyglot",
+          "desc": "225 道 Exercism 编辑题、6 种语言；看 edit format 和成本。"
+        },
+        {
+          "term": "RULER",
+          "en": "RULER",
+          "desc": "长上下文评测集，测检索 / 推理随上下文长度的变化。"
+        },
+        {
+          "term": "BFCL",
+          "en": "Berkeley Function Calling Leaderboard",
+          "desc": "测函数调用 / 工具使用；与 τ-bench 互补。"
+        },
+        {
+          "term": "τ-bench",
+          "en": "tau-bench",
+          "desc": "多轮工具使用与策略遵循的 agent benchmark；零售 / 航空等场景。"
         }
       ]
     }

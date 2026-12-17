@@ -1,0 +1,392 @@
+{
+  "kicker": "学习章节 · LLM 评测",
+  "title": "LLM 评测：从 BigCodeBench 到 SWE-bench，怎么测代码模型",
+  "lead": "速度评测回答「跑得多快」，能力评测回答「写得对不对」。本章先立三条纪律（同 harness、同预算、报不确定性），再把函数级 / 库级 / 类级 / 仓库级 / Agent 级测试排成一张地图，最后给 Qwen3-Coder-30B-A3B 一套在单卡 84GB 上可执行的分层评测方案。",
+  "why": {
+    "title": "1 · 先分清：性能测试 vs 能力评测",
+    "lead": "上一章讲优化，优化前后都要量；但「tokens/s」和「会写代码」是两套坐标系，混在一起会得出「跑得快但写错」的结论。",
+    "cards": [
+      {
+        "name": "性能（速度 / 成本）",
+        "tag": "题速",
+        "does": "TTFT、TPOT、output tok/s、并发、GPU-hours、每百万 token 成本。回答：跑得多快、多少钱。"
+      },
+      {
+        "name": "能力（正确率）",
+        "tag": "题质",
+        "does": "pass@1、pass@k、resolved、测试通过率、胜率。回答：写得对不对、能不能修。"
+      },
+      {
+        "name": "Agent / 工程能力",
+        "tag": "题程",
+        "does": "多轮工具调用、终端操作、patch 生成、测试修复、自主规划。回答：能不能把活干完。"
+      },
+      {
+        "name": "安全 / 对齐 / 指令遵循",
+        "tag": "边界",
+        "does": "拒答、越狱、指令遵循、格式约束。回答：会不会闯祸、听不听指令。"
+      }
+    ],
+    "note": "评测是测量，不是排行榜：同一个模型换 harness、轮数、prompt、解码参数，分数会变。先定「测什么」，再定「怎么测」，最后才看分数。速度与能力要一起报。"
+  },
+  "map": {
+    "title": "2 · 评测地图：任务粒度 × 执行方式",
+    "lead": "从 164 道函数题到 2,294 个 GitHub issue，成本和信息量一起涨。先按「任务粒度」排，不要一上来就 SWE-bench。",
+    "rows": [
+      {
+        "layer": "函数级",
+        "benchmarks": "HumanEval（164）/ MBPP / EvalPlus（HumanEval+ 164、MBPP+ 378）",
+        "measures": "给定签名和 docstring，写一个函数；执行单测。",
+        "cost": "分钟级；最便宜",
+        "when": "冒烟 / harness 自检；但题少、测试弱、易污染。"
+      },
+      {
+        "layer": "库级 / 复杂指令",
+        "benchmarks": "BigCodeBench（1,140；139 个库；Hard 148）",
+        "measures": "按长指令组合多个库函数；平均 5.6 个测试/题、99% 分支覆盖。",
+        "cost": "小时级（n=1 约 1.4M token 量级）",
+        "when": "看会不会用真实库、读长指令。"
+      },
+      {
+        "layer": "类级",
+        "benchmarks": "ClassEval（100 个类 / 410 个方法）",
+        "measures": "写整个类：字段、构造器、方法、方法依赖；holistic / incremental / compositional。",
+        "cost": "小时级；每类平均 33.1 个测试",
+        "when": "看类的整体设计与方法依赖。"
+      },
+      {
+        "layer": "仓库级 issue",
+        "benchmarks": "SWE-bench（2,294 / 12 repo）；Verified 500；Lite 300；Multilingual 300 / 42 repo / 9 语言；Pro 1,865 / 41 repo；Live 持续更新",
+        "measures": "读 issue + 仓库，生成 patch，跑 FAIL_TO_PASS / PASS_TO_PASS。",
+        "cost": "GPU 小时到天；还要 Docker / CPU / 磁盘",
+        "when": "看真实软件工程；agentic，scaffold 影响大。"
+      },
+      {
+        "layer": "时间戳 / 抗污染",
+        "benchmarks": "LiveCodeBench",
+        "measures": "持续从 LeetCode / AtCoder / Codeforces 收新题；生成、自修复、执行、测试输出预测。",
+        "cost": "中等",
+        "when": "看新题、持续跟踪；降低背题效应。"
+      },
+      {
+        "layer": "编辑 / 多语言",
+        "benchmarks": "Aider Polyglot（225 题 / 6 语言）",
+        "measures": "在已有代码上按指令编辑；看 edit format 和成本。",
+        "cost": "中等",
+        "when": "看「改代码」而不是「从零写」；接 IDE 场景。"
+      },
+      {
+        "layer": "Agent / 工具",
+        "benchmarks": "Terminal-Bench、BFCL-v3、τ-bench",
+        "measures": "终端任务、函数调用、多轮工具使用与策略遵循。",
+        "cost": "中到高",
+        "when": "看会不会用工具、能不能完成多步任务。"
+      },
+      {
+        "layer": "通用 / 长上下文",
+        "benchmarks": "MMLU-Pro、GPQA、IFEval；RULER、∞Bench、LongBench",
+        "measures": "知识/推理/指令遵循；长上下文检索与推理。",
+        "cost": "中等",
+        "when": "看通用底子与 256K/1M 长上下文。"
+      },
+      {
+        "layer": "私有 / held-out",
+        "benchmarks": "你自己的 30–100 个真实任务",
+        "measures": "真实仓库、真实 bug、真实验收标准。",
+        "cost": "自定",
+        "when": "最重要；防过拟合/污染，最后看这个。"
+      }
+    ],
+    "note": "同层之间可比，跨层不可直接比。排行榜上的分数 = 模型 + scaffold + harness + prompt + 数据版本；不是模型的固有属性。"
+  },
+  "bigcode": {
+    "title": "3 · BigCodeBench：把「会写函数」升级到「会调库」",
+    "lead": "HumanEval 像课后题；BigCodeBench 更像「给我一个真实库，按这段需求把事办了」。",
+    "facts": [
+      { "k": "题目数", "v": "1,140 道函数级任务" },
+      { "k": "库", "v": "139 个 Python 库" },
+      { "k": "测试", "v": "平均 5.6 个测试/题；平均分支覆盖 99%" },
+      { "k": "Hard 子集", "v": "148 道更难的任务" },
+      { "k": "口径", "v": "pass@1、calibrated pass@1、pass@k" }
+    ],
+    "points": [
+      "考的是「读复杂指令 + 组合多个库函数」，不是单纯算法。",
+      "官方强调减少污染（较新的库/任务），但公开分数仍只作参考；自己的私有题更可靠。",
+      "calibrated pass@1 会把模型省略的 import / 常量等 setup 补上再判，避免「因为没写 import 就全错」；报告时要写清用没用 calibration。",
+      "BigCodeBench-Hard 只有 148 题，跑得快，适合做量化/改 prompt 的小步 A/B；但它更窄，不要只看 Hard。",
+      "它不覆盖仓库级 patch、测试执行和多轮工具调用；要和 SWE-bench / ClassEval 组合。"
+    ],
+    "pitfalls": [
+      "只报 pass@1，不报 n / 温度；不同 n 的 pass@k 不可比。",
+      "Greedy 与采样混用；官方用 calibrated pass@1，自己改口径要注明。",
+      "测试执行必须用沙箱 / Docker，别在宿主直接 exec 模型生成的代码。",
+      "库版本变化会影响可运行性；固定环境。"
+    ],
+    "run": "bigcodebench.generate --model <model> --subset instruct --backend vllm --n_samples 5 --temperature 0.7 --base_url http://127.0.0.1:8000/v1\nbigcodebench.sanitize --samples samples.jsonl --calibrate\nbigcodebench.evaluate --subset instruct --samples samples-sanitized-calibrated.jsonl",
+    "note": "适合回答「模型会不会用库、能不能读长指令」；不适合单独回答「能不能修仓库」。"
+  },
+  "swebench": {
+    "title": "4 · SWE-bench：真实 GitHub issue 的仓库级修复",
+    "lead": "给你一个仓库和一个 issue，让 agent 自己找文件、改代码、跑测试；最后只认 patch 能不能让测试从失败变通过。",
+    "facts": [
+      { "k": "原版", "v": "2,294 个实例，来自 12 个 Python 仓库" },
+      { "k": "Verified", "v": "500 个；人工验证过可解" },
+      { "k": "Lite", "v": "300 个；保留分布、成本更低" },
+      { "k": "Multilingual", "v": "300 个 / 42 个仓库 / 9 种语言" },
+      { "k": "Pro", "v": "1,865 个 / 41 个仓库（公开 / held-out / 商业；长程）" },
+      { "k": "Live", "v": "持续收新 issue；抗污染" }
+    ],
+    "rows": [
+      { "name": "SWE-bench", "what": "原始 2,294 / 12 repo", "note": "最全，最贵" },
+      { "name": "Lite", "what": "300", "note": "先跑这个" },
+      { "name": "Verified", "what": "500", "note": "人工验证，主榜常用" },
+      { "name": "Multilingual", "what": "300 / 9 语言", "note": "多语言 agent" },
+      { "name": "Pro", "what": "1,865 / 41 repo", "note": "长程、企业级；有 held-out / 商业集" },
+      { "name": "Live", "what": "持续更新", "note": "新 issue，降低污染" }
+    ],
+    "points": [
+      "指标是 % Resolved：生成的 patch 让 FAIL_TO_PASS 全过，且 PASS_TO_PASS 不退步。",
+      "它不是「单轮补全」：要读 issue、定位、改多个文件、跑测试、根据失败重试；轮数和工具协议影响很大。",
+      "scaffold 很重要：同一模型用 OpenHands 100 轮 / 500 轮、mini-SWE-agent、私有 scaffold 分数不同；厂商图里的 51.6 是特定 scaffold / 轮数下的结果，不能直接和别的 harness 比。",
+      "Qwen3-Coder-30B-A3B 官方图：SWE-bench Verified 51.6（OpenHands，100/500 turns）；SWE-bench Live 20.7；Multilingual 34.7。Verified 与 Live 的差距，是新鲜度 / 污染 / 分布变化的一个警告。",
+      "评测侧成本：Docker 环境、120GB 磁盘、16GB RAM、8 CPU；推理在 GPU，验证在 CPU / Docker；两者不是同一笔预算。",
+      "污染：SWE-bench 公开、经典；用 Verified + Live + 私有题交叉看；报告日期 / 数据版本。"
+    ],
+    "gap": "同一模型的 Verified 51.6% vs Live 20.7%：差 30.9pp。这不是「模型参数变了」，而是数据新鲜度 / 污染、scaffold、轮数、分布共同作用。",
+    "run": "swebench eval verified --gold\nswebench infer verified -m <model> -o preds -w 8\nswebench eval verified -p preds --run-id qwen3coder-1 -j 8",
+    "note": "SWE-bench 测的是「agent 能不能修仓库」，不是「模型补全下一个 token」；要同时报 scaffold、轮数、token / 成本。当前 CLI 是 swebench eval / infer；旧的 python -m swebench.harness.run_evaluation 仍可用。"
+  },
+  "classeval": {
+    "title": "5 · ClassEval：类级代码生成，不是「函数拼起来」",
+    "lead": "HumanEval 是一个函数；ClassEval 是一个类：字段、构造器、多个方法、方法互相调用。",
+    "facts": [
+      { "k": "任务", "v": "100 个类级 Python 任务" },
+      { "k": "类 / 方法", "v": "100 个类、410 个方法" },
+      { "k": "测试", "v": "平均 33.1 个测试用例/类" },
+      { "k": "成本", "v": "人工构造，约 500 人时" },
+      { "k": "策略", "v": "holistic / incremental / compositional" },
+      { "k": "指标", "v": "class-level 与 method-level 的 pass@1 / pass@k" }
+    ],
+    "strategies": [
+      { "name": "holistic", "what": "一次生成整个类。" },
+      { "name": "incremental", "what": "按方法顺序逐步补，已有方法作为上下文。" },
+      { "name": "compositional", "what": "按方法签名 / 依赖补，模拟真实开发。" }
+    ],
+    "points": [
+      "论文发现：类级比方法级难得多；方法级分数不能等价类级能力。",
+      "策略有交互：强模型 holistic 最好；弱模型分步更好，因为一次读不完长指令、利用中间信息差。",
+      "方法依赖（字段、其他方法、库）是错误高发区；这也是它比 HumanEval 多出来的信号。",
+      "不覆盖仓库级、多文件、真实环境；它填的是「函数 ↔ 仓库」之间的类级空白。",
+      "100 题 + 每类 33 个测试：p=0.5 时 95% Wilson 半宽约 9.6pp，别拿 1–2pp 的差异当结论。"
+    ],
+    "note": "ClassEval 适合看「写一个类」；如果你要的是「改一个仓库」，直接上 SWE-bench。"
+  },
+  "metrics": {
+    "title": "6 · 指标与统计：pass@k、resolved、置信区间",
+    "lead": "评测不是「跑一遍取一个数」：样本数、采样方式、置信区间、配对比较，决定你能不能相信这个数。",
+    "formula": "pass@k = 1 − C(n−c, k) / C(n, k)，要求 n ≥ k；pass@1 = c / n。",
+    "points": [
+      "pass@k：n 个样本里至少有 1 个通过的概率估计；标准无偏估计要 n ≥ k；n < k 时不可估。",
+      "pass@k 随 k 增大；不要把 pass@10 和别人的 pass@1 比。",
+      "avg@k：每题跑 k 次取平均 pass@1；cons@k：k 次里多数一致才判对（常见于数学/推理）。",
+      "SWE-bench 用 resolved rate：patch 过 FAIL_TO_PASS 且不改坏 PASS_TO_PASS；不是 pass@k。",
+      "采样：贪心（T=0）可复现但只代表一个点；T>0 + n 次采样看 pass@k；报温度 / seed / 样本数。",
+      "置信区间：n 道题、观测 p，95% Wilson 半宽随 n 降；p=0.5 时 100 题约 ±9.6pp，500 题约 ±4.4pp，1,140 题约 ±2.9pp。",
+      "题目之间通常相关 / 难度不均；Wilson 只是最低限度不确定性；要配对比较（同题同 harness）+ 多次运行。",
+      "污染：公开题可能被训练过；用时间戳（LiveCodeBench）、新 issue（SWE-bench Live）、私有题；报告数据版本 / 日期。",
+      "测试质量：弱测试会让模型「蒙过」；EvalPlus 扩测试；测试 flaky / 环境不稳定会造成假阴性；固定 Docker / 镜像。",
+      "LLM-as-judge：适合开放式 / 无单测的任务，但有偏差；能执行测试就用测试；judge 要固定 rubric / model / 温度并抽样复核。"
+    ],
+    "ciRows": [
+      { "n": "100", "half": "±9.6pp" },
+      { "n": "300", "half": "±5.6pp" },
+      { "n": "500", "half": "±4.4pp" },
+      { "n": "1,140", "half": "±2.9pp" },
+      { "n": "2,294", "half": "±2.0pp" }
+    ],
+    "labNote": "拖动 n / c / k：pass@1 = c/n；pass@k 用无偏估计；k 超过 n 时不可估。",
+    "note": "先问「这个分数的不确定性多大」，再问「和基线差多少」。100 题的基准里 3pp 的提升很可能只是噪声。"
+  },
+  "harness": {
+    "title": "7 · 怎么跑：harness 与命令",
+    "lead": "模型服务负责生成，harness 负责发题、采样本、跑测试、聚合指标；两层要分开。",
+    "rows": [
+      { "benchmark": "HumanEval+ / MBPP+", "harness": "EvalPlus / bigcode-evaluation-harness / lm-evaluation-harness", "needs": "Python 执行环境；沙箱；n_samples" },
+      { "benchmark": "BigCodeBench", "harness": "bigcodebench", "needs": "vLLM / OpenAI 后端；Docker；库版本" },
+      { "benchmark": "ClassEval", "harness": "ClassEval 官方仓库", "needs": "Python 3.8+；output/model_output；测试运行器" },
+      { "benchmark": "SWE-bench", "harness": "swebench CLI / harness", "needs": "Docker；120GB 磁盘；16GB RAM；8 CPU；x86_64" },
+      { "benchmark": "LiveCodeBench", "harness": "LiveCodeBench repo / harness", "needs": "时间窗口；代码执行沙箱" },
+      { "benchmark": "Aider Polyglot", "harness": "aider --benchmark / leaderboard 脚本", "needs": "6 语言环境；edit format；成本" },
+      { "benchmark": "工具 / Agent", "harness": "BFCL / τ-bench / Terminal-Bench", "needs": "工具环境；多轮；vLLM --tool-call-parser qwen3_coder" }
+    ],
+    "cmds": [
+      { "label": "通用代码 / 知识（lm-evaluation-harness）", "code": "lm_eval --model vllm --model_args pretrained=<model> --tasks mmlu,ifeval --batch_size auto" },
+      { "label": "BigCodeBench（生成 → 清洗 → 评测）", "code": "bigcodebench.generate --model <model> --subset instruct --backend vllm --n_samples 5 --temperature 0.7 --base_url http://127.0.0.1:8000/v1\nbigcodebench.sanitize --samples samples.jsonl --calibrate\nbigcodebench.evaluate --subset instruct --samples samples-sanitized-calibrated.jsonl" },
+      { "label": "SWE-bench（先 gold 验证环境，再 infer / eval）", "code": "swebench eval verified --gold\nswebench infer verified -m <model> -o preds -w 8\nswebench eval verified -p preds --run-id qwen3coder-1 -j 8" },
+      { "label": "ClassEval（官方仓库）", "code": "git clone https://github.com/FudanSELab/ClassEval\npip install -e ClassEval\n# 按 README 把模型输出放到 output/model_output，再跑官方评测脚本" }
+    ],
+    "notes": [
+      "模型服务与 harness 分开：vLLM 起 OpenAI 兼容 API，harness 用 --backend openai / vllm 或 base_url 指向它。",
+      "一次只改一个变量；报告模型 / 量化、harness 版本、数据版本、n / 温度 / seed、轮数 / 工具、成本、置信区间。",
+      "先跑 --gold / 参考解验证 harness；环境问题会伪装成模型失败。",
+      "SWE-bench 当前 CLI 是 swebench eval / infer（v5）；旧版 python -m swebench.harness.run_evaluation 仍可用。Docker 建议 120GB 盘、16GB RAM、8 CPU。"
+    ]
+  },
+  "plan": {
+    "title": "8 · 给 Qwen3-Coder-30B-A3B 的评测方案",
+    "lead": "先看官方自报（只作参考），再按「便宜 → 贵」分层跑；最后用自己的私有题收口。",
+    "vendorRows": [
+      { "metric": "SWE-bench Verified", "score": "51.6%", "note": "OpenHands，100/500 turns；厂商自报" },
+      { "metric": "SWE-bench Live", "score": "20.7%", "note": "新鲜 issue；抗污染参考" },
+      { "metric": "SWE-bench Multilingual", "score": "34.7%", "note": "42 repo / 9 语言" },
+      { "metric": "Aider Polyglot", "score": "33.3%", "note": "225 题 / 6 语言编辑" },
+      { "metric": "Terminal-Bench", "score": "31.3", "note": "终端 agent" },
+      { "metric": "BFCL-v3", "score": "62.2%", "note": "函数调用" },
+      { "metric": "τ-bench Retail", "score": "68.7%", "note": "多轮工具使用" },
+      { "metric": "τ-bench Airline", "score": "48.0%", "note": "多轮工具使用" },
+      { "metric": "BigCodeBench / ClassEval", "score": "—", "note": "官方图未列；需自测" }
+    ],
+    "tiers": [
+      { "tier": "T0 冒烟", "time": "30–60 分钟", "what": "HumanEval+ 164 / MBPP+ 378（n=1 greedy）；ClassEval 100；验证 harness 与环境。" },
+      { "tier": "T1 能力", "time": "几小时", "what": "BigCodeBench Full 1,140（n=1 / n=5）+ Hard 148；ClassEval 三种策略；LiveCodeBench 一个时间窗口。" },
+      { "tier": "T2 仓库", "time": "1–2 天", "what": "SWE-bench Lite 300 → Verified 500；OpenHands / mini-SWE-agent；100 / 500 turns；Aider Polyglot 225；BFCL / τ-bench / Terminal-Bench。" },
+      { "tier": "T3 收口", "time": "持续", "what": "私有 50–100 题；FP8 vs BF16 / 量化 A/B；固定 seed / harness / 轮数；每月重跑 Live / 新题。" }
+    ],
+    "notes": [
+      "厂商图里的 51.6 是「OpenHands + 100/500 turns」；和别的 scaffold / 轮数的数字不可直接横比。",
+      "BigCodeBench / ClassEval 官方图未列，必须自己跑；先 100–200 题的小样本做 A/B，再上全量。",
+      "量化对比：同题、同 harness、同轮数、同 n / 温度；报 pass@1 + 置信区间；不要只看平均。",
+      "Qwen3-Coder-30B-A3B 原生 256K、YaRN 1M；长上下文评测另加 RULER / ∞Bench 和真实仓库。",
+      "SWE-bench 的瓶颈是 Docker / CPU / 磁盘和 agent 轮数，不只是 GPU；AutoDL 上先确认 120GB 盘和 CPU。"
+    ]
+  },
+  "cost": {
+    "title": "9 · 评测成本：不是只跑模型，还要跑环境",
+    "lead": "函数级评测是「几十分钟、1M token 量级」；仓库级是「几十 M token + Docker + 几小时到几天」。",
+    "rows": [
+      { "benchmark": "HumanEval+", "tasks": "164", "tokens": "0.13M", "hours": "0.04h", "note": "n=1" },
+      { "benchmark": "MBPP+", "tasks": "378", "tokens": "0.30M", "hours": "0.08h", "note": "n=1" },
+      { "benchmark": "ClassEval", "tasks": "100", "tokens": "0.15M", "hours": "0.04h", "note": "n=1" },
+      { "benchmark": "BigCodeBench Full", "tasks": "1,140", "tokens": "1.37M", "hours": "0.38h", "note": "n=1；n=5 → 6.8M / 1.9h" },
+      { "benchmark": "BigCodeBench Hard", "tasks": "148", "tokens": "0.18M", "hours": "0.05h", "note": "n=1" },
+      { "benchmark": "SWE-bench Lite", "tasks": "300", "tokens": "12.00M", "hours": "8.33h", "note": "32K；400 tok/s" },
+      { "benchmark": "SWE-bench Verified", "tasks": "500", "tokens": "20.00M", "hours": "13.89h", "note": "32K；400 tok/s" }
+    ],
+    "note": "量级假设：函数 / 类 / 库级聚合 1000 tok/s；SWE-bench 32K 上下文聚合 400 tok/s；token/case 为量级；不含 CPU / Docker / 重试。SWE-bench 还要 120GB 空闲磁盘、16GB RAM、8 CPU。n_samples 与重跑次数直接乘 token；prefix cache 命中会降低长上下文成本。"
+  },
+  "codeSection": {
+    "title": "10 · 仿真代码：评测账本",
+    "lead": "三本账：pass@k 的无偏估计、95% Wilson 置信区间、评测成本。",
+    "file": "example/eval_sim.py",
+    "run": "python3 example/eval_sim.py",
+    "notes": [
+      "纯标准库、输出确定性；build.py 会运行并把输出注入本章",
+      "改数字 / 公式后重跑 python3 web/tools/build.py",
+      "数字与正文的 pass@k / 置信区间 / 成本表一致"
+    ]
+  },
+  "check": {
+    "title": "11 · 自查清单与自问",
+    "lead": "能不看资料回答下面几条，说明你知道「怎么测」而不只是「有哪些 benchmark」。",
+    "checklist": [
+      "能区分性能（TTFT / TPOT / tok/s / 并发 / 成本）与能力（pass@1 / pass@k / resolved）。",
+      "能解释 BigCodeBench 比 HumanEval 多了什么：库调用 + 复杂指令 + 更多测试。",
+      "能解释 ClassEval 的类级 / 方法级差异，以及 holistic / incremental / compositional。",
+      "能说出 SWE-bench 的 resolved 判定（FAIL_TO_PASS + PASS_TO_PASS）和 scaffold 的影响。",
+      "能写出 pass@k 的无偏估计，并说明 n ≥ k、pass@1 与 pass@k 不可混用。",
+      "能估算 100 / 500 / 1,140 题时的置信区间，知道 100 题上的小差异不可信。",
+      "能说出污染、测试质量、Docker / 环境、轮数 / 工具对分数的影响。",
+      "能按成本给评测排序：函数级 → 类级 / 库级 → 仓库级 → 私有题。"
+    ],
+    "questions": [
+      { "q": "为什么同一模型在 SWE-bench Verified 和 Live 上能差 30pp？", "a": "数据新鲜度 / 污染、分布、scaffold / 轮数 / 工具协议都不同；Verify 是人工验证过的公开题，Live 是新 issue；要同 harness 同轮数比较。" },
+      { "q": "BigCodeBench 的 1,140 题、139 个库说明它考什么？", "a": "读复杂指令 + 组合库调用；不是纯算法；平均 5.6 个测试/题、99% 分支覆盖。" },
+      { "q": "100 题的 ClassEval 上，3pp 的提升值得高兴吗？", "a": "p=0.5 时 95% Wilson 半宽约 9.6pp；3pp 在噪声内；需要更多题 / 配对比较 / 多次运行。" },
+      { "q": "为什么 SWE-bench 的评测成本不能只按 GPU tok/s 算？", "a": "还要 Docker 环境、CPU worker、磁盘、agent 轮数 / 重试；建议 120GB 盘、16GB RAM、8 CPU；GPU 只负责推理。" }
+    ]
+  },
+  "lesson": {
+    "think": [
+      {
+        "q": "同一个模型，pass@1=30%、pass@10=80%，要回答「单次写对」该看哪个？",
+        "options": ["pass@1", "pass@10", "两个都可以", "看平均"],
+        "answer": 0,
+        "why": "pass@1 是单次采样通过率；pass@10 是给 10 次机会至少一次通过；不同 k 不可混用。",
+        "step": 5
+      },
+      {
+        "q": "同一模型 SWE-bench Verified 51.6 vs Live 20.7，最主要该先怀疑什么？",
+        "options": ["模型参数不同", "scaffold / 轮数 / 数据新鲜度 / 污染等评测条件不同", "Live 的题一定不可解", "GPU 算力不同"],
+        "answer": 1,
+        "why": "是同一个模型；差异来自 scaffold、轮数、工具协议、数据分布 / 新鲜度 / 污染；不能直接归因于模型参数。",
+        "step": 3
+      },
+      {
+        "q": "ClassEval 只有 100 道题，单题通过率约 50% 时，95% 置信区间大约多宽？",
+        "options": ["约 ±2 个百分点", "约 ±10 个百分点", "约 ±30 个百分点", "无法估计"],
+        "answer": 1,
+        "why": "n=100、p=0.5 → 95% Wilson 半宽约 9.6pp；100 题不足以区分 1–2pp 的差异。",
+        "step": 4
+      }
+    ],
+    "reflect": [
+      { "id": "ev-r1", "q": "评测一个代码模型，最少要报哪三类信息？", "ref": "正确率 + 置信区间 / 样本数 + 成本 / 环境 / scaffold（以及模型 / 数据版本）。" },
+      { "id": "ev-r2", "q": "为什么不能直接比较 leaderboard 上的 SWE-bench 分数？", "ref": "scaffold、轮数、工具协议、prompt、数据版本 / 污染、测试环境不同；必须同 harness 同预算。" },
+      { "id": "ev-r3", "q": "BigCodeBench / ClassEval / SWE-bench 分别补了 HumanEval 的什么短板？", "ref": "库调用与复杂指令 / 类级方法与字段依赖 / 仓库级 issue 与 patch 测试。" }
+    ],
+    "attribution": [
+      { "id": "ev-a1", "label": "同一模型换 scaffold / 轮数，SWE-bench 分数变很多", "bucket": "engine", "why": "agent 工具协议、轮数、重试策略是评测 / 推理引擎侧变量；不是模型参数。" },
+      { "id": "ev-a2", "label": "pass@k 明显高于 pass@1", "bucket": "model", "why": "多次采样看的是模型输出分布；pass@k 是「给 k 次机会」的指标，不是单次能力。" },
+      { "id": "ev-a3", "label": "SWE-bench 跑一次要几小时、120GB 磁盘", "bucket": "engine", "why": "Docker 环境、CPU worker、磁盘和 agent 轮数决定；GPU 只负责生成。" }
+    ],
+    "summary": {
+      "brief": "评测代码模型要回答三件事：会不会写（正确率）、信不信（样本数 / 置信区间 / 污染）、花多少（token / 环境 / scaffold）；BigCodeBench 看库调用，ClassEval 看类级，SWE-bench 看仓库修复，HumanEval / LiveCodeBench 做冒烟与抗污染。",
+      "detail": "BigCodeBench 1,140 题 / 139 库 / 5.6 测试；ClassEval 100 类 / 410 方法 / 33.1 测试；SWE-bench 2,294 / 12 repo（Verified 500、Lite 300、Multilingual 300、Pro 1,865）；LiveCodeBench 时间戳抗污染。pass@k 用 1−C(n−c,k)/C(n,k)，n≥k；100 题 95% Wilson 约 ±9.6pp，500 题 ±4.4pp。SWE-bench 要 Docker / CPU / 磁盘，scaffold / 轮数影响大；厂商图 51.6 Verified vs 20.7 Live 提醒不能只看一个数。评测顺序：函数级 → 类级 / 库级 → 仓库级 → 私有题。"
+    },
+    "quiz": [
+      {
+        "q": "BigCodeBench 与 HumanEval 的关键区别是？",
+        "options": [
+          "只需要写一个函数，不需要调用库",
+          "强调复杂指令与组合多个库函数，平均 5.6 个测试/题",
+          "只测 C++",
+          "不需要执行测试"
+        ],
+        "answer": 1,
+        "why": "BigCodeBench 是 1,140 道函数级任务，覆盖 139 个 Python 库，平均 5.6 个测试/题、99% 分支覆盖；考读长指令与组合库调用。",
+        "summary": "BigCodeBench 的定位：库级、复杂指令、执行测试",
+        "detail": "对比 HumanEval 的单函数任务，看 BigCodeBench 覆盖多少库、多少测试。",
+        "section": "3 · BigCodeBench：把「会写函数」升级到「会调库」"
+      },
+      {
+        "q": "SWE-bench 的 % Resolved 最准确的定义是？",
+        "options": [
+          "patch 让 FAIL_TO_PASS 全过且 PASS_TO_PASS 不退步的比例",
+          "patch 行数最少",
+          "输出与参考 patch 完全一致",
+          "1 轮内回答正确的比例"
+        ],
+        "answer": 0,
+        "why": "SWE-bench 只认仓库测试：FAIL_TO_PASS 全过、PASS_TO_PASS 不退步；不是文本相似度，也不是轮数。",
+        "summary": "SWE-bench 的 resolved 口径",
+        "detail": "看 SWE-bench 的评分脚本如何检查仓库测试。",
+        "section": "4 · SWE-bench：真实 GitHub issue 的仓库级修复"
+      },
+      {
+        "q": "BigCodeBench / HumanEval 这类执行式评测，为什么要在 Docker / 沙箱里跑模型生成的代码？",
+        "options": [
+          "让模型更快",
+          "防止生成代码影响宿主，并让测试环境可复现",
+          "为了提高 pass@1",
+          "因为测试框架不支持 Python"
+        ],
+        "answer": 1,
+        "why": "模型生成的代码要被执行；隔离可以防止破坏宿主，固定镜像 / 依赖能让结果可复现、减少环境假阴性。",
+        "summary": "执行式评测的环境隔离",
+        "detail": "想想执行模型生成的代码时，环境隔离和可复现性为什么重要。",
+        "section": "7 · 怎么跑：harness 与命令"
+      }
+    ],
+    "open": "如果你要为自己团队的仓库做一套 30–50 题的私有评测，你会怎么选题、怎么防止过拟合？"
+  }
+}
