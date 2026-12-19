@@ -961,7 +961,7 @@
         "step": 5
       },
       {
-        "q": "8K prompt、prefill 60K tok/s/GPU 时，加载 KV 的回本带宽最接近？",
+        "q": "约 8,590-token prompt（8K 级）、prefill 60K tok/s/GPU 时，加载 KV 的回本带宽最接近？",
         "options": [
           "0.79 GB/s",
           "5.90 GB/s",
