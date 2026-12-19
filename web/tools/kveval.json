@@ -1,0 +1,1072 @@
+{
+  "kicker": "学习章节 · 认识 KVCache",
+  "title": "评估 LMCache 与 Mooncake：host memory 怎样改变 TTFT 与 tokens/s",
+  "lead": "前两章讲了 LMCache 和 Mooncake 怎么做；这一章回答怎么判断它们值不值得：host memory 加多少、网络选 200G 还是 400G、PCIe 5/6 值不值得、什么时候反而不该开。核心是把 host memory 拆成容量、命中率与加载路径带宽，把 PCIe/NIC/host DRAM 放到同一条端到端路径上，再用同一份 trace、口径与 SLO 去量 TTFT 与 tokens/s。本章数字来自合成 trace + 8 GPU 假设的教学模型，不是 benchmark；§8 给出在真实环境里怎么测。",
+  "model": {
+    "name": "KVeval teaching model",
+    "kvKiB": 96,
+    "promptTok": 8590,
+    "outputTok": 182,
+    "prefillTokS": 8000,
+    "decodeTokS": 2400,
+    "pcieGbps": 25,
+    "teGbps": 87,
+    "totalGpus": 8,
+    "prompts": 500,
+    "zipfS": 0.8,
+    "requests": 20000,
+    "warmup": 2000,
+    "seed": 42,
+    "promptBytesGb": 0.84443136,
+    "workingSetGb": 422.21568,
+    "note": "96 KiB/token、8,590/182 与 Mooncake 章同锚点；8 GPU、prefill 8,000/decode 2,400 tok/s/GPU、PCIe 4.0 x16 25 GB/s/GPU、4×200GbE TE 87 GB/s。全部是量级假设，不是 benchmark。 LMCache 同置 archetype 的 prefill 与 decode 共享 8 GPU（按时间相加，属保守口径）；Mooncake 的自动 P:D 是模型上界（真实调度器通常固定/粗粒度 P:D，不能按命中率瞬时重配）。"
+  },
+  "hitCurve": [
+    {
+      "gb": 0,
+      "cap": 0,
+      "hit": 0.0
+    },
+    {
+      "gb": 32,
+      "cap": 37,
+      "hit": 0.293222
+    },
+    {
+      "gb": 64,
+      "cap": 75,
+      "hit": 0.435556
+    },
+    {
+      "gb": 128,
+      "cap": 151,
+      "hit": 0.604722
+    },
+    {
+      "gb": 200,
+      "cap": 236,
+      "hit": 0.734389
+    },
+    {
+      "gb": 300,
+      "cap": 355,
+      "hit": 0.873222
+    },
+    {
+      "gb": 400,
+      "cap": 473,
+      "hit": 0.979556
+    },
+    {
+      "gb": 500,
+      "cap": 500,
+      "hit": 0.995833
+    }
+  ],
+  "why": {
+    "title": "先定问题：host memory 改变了哪几个量，网络又在哪一层",
+    "lead": "「加 host memory 能不能降 TTFT、提 tokens/s」不是一个变量的问题。容量决定能缓存多少，命中率决定省掉多少 prefill，PCIe/NVLink 或 NIC/RDMA 决定 KV 搬回 GPU 要多久，decode 速率决定输出 tokens/s 的上限；而 host DRAM、NIC、交换机和运维本身都是成本。评估前先把这几个量拆开。",
+    "questions": [
+      {
+        "q": "加 host memory，TTFT 一定会降吗？",
+        "a": "不一定。容量↑ → 命中率↑ → 省 prefill；但命中后要经 PCIe/NVLink 把 KV 加载回 GPU。如果这条路径的有效带宽低于回本带宽，加载比重算还慢。真实 TTFT 还含排队、查表、tokenize 与调度。"
+      },
+      {
+        "q": "host memory 越大，tokens/s 一定越高吗？",
+        "a": "不一定。命中率提高会减少未命中 prefill；当瓶颈在 decode 时，host memory 对 tokens/s 的边际收益变小。本模型里 Mooncake 的 P/D 池在 H≥400 后 tokens/s 停在 12,000（decode-bound），而 LMCache 同置共享 GPU 因仍有少量 miss prefill，H=400→500 仍从 14,890 升到 18,130（命中率接近 100% 后也逼近 19,200 的 decode 上限），但 H=400→500 只多 1.6pp 命中率、多 100 GB。继续加要看边际收益 vs 成本。"
+      },
+      {
+        "q": "200G 还是 400G、PCIe 5 还是 6，应该看什么？",
+        "a": "看端到端带宽预算：QPS × 每次搬运的 KV 字节、目标延迟，以及 PCIe、host DRAM、NIC/交换哪个先饱和。不是单看某个端口峰值；400G/PCIe 6 只有在高 QPS、长上下文或 PCIe 确实成为瓶颈时才回本。"
+      }
+    ],
+    "levers": [
+      {
+        "name": "容量",
+        "where": "host DRAM（LMCache L1 / Mooncake Store DRAM/SSD）",
+        "how": "决定能缓存多少 KV；影响命中率与容量占比，是 TTFT 的第一杠杆。"
+      },
+      {
+        "name": "命中率",
+        "where": "缓存策略 + trace + 路由",
+        "how": "真正省掉 prefill 的比例；由工作集、淘汰/TTL、冷启动、cache-aware routing 共同决定，不是容量单独决定的。"
+      },
+      {
+        "name": "加载路径",
+        "where": "PCIe/NVLink（host→GPU）；NIC/RDMA/TE（跨节点/P→D）",
+        "how": "决定每次命中要等多久、能否高并发；要看有效带宽而不是线速或 DRAM 通道带宽。"
+      },
+      {
+        "name": "网络与主机开销",
+        "where": "NIC/交换机/PCIe/DRAM/CPU",
+        "how": "决定成本与上限；400G/PCIe 6 可能只改善 TTFT，不一定抬高 tokens/s（取决于瓶颈与 P:D 是否可调）。"
+      }
+    ],
+    "principles": [
+      "同口径：同模型、量化、引擎版本、GPU 数、max batch/上下文、trace、输出长度与 SLO；只改一个变量。",
+      "报中间量：命中率、工作集/容量、TTFT 分解、prefill/load/transfer、P50/P99、实际有效带宽与瓶颈；不要只给一个 TTFT 或 tokens/s。",
+      "区分实测与模型：论文数字（15×、75%、525%）、厂商 README 的 87/190 GB/s、本章合成 trace 都是不同口径；标注来源与假设。",
+      "成本收益是全局的：省下的 GPU 时间 vs host DRAM、NIC/交换/PCIe、功耗、运维、正确性与安全成本。"
+    ],
+    "relation": [
+      "LMCache 章：L1/L2、回本带宽、CacheBlend 的取舍；本章把回本带宽放到 PCIe 5/6 与 200G/400G 的链路上。",
+      "Mooncake 章：Store、Transfer Engine、P:D 配比；本章量化 TE 带宽对 TTFT 与 tokens/s 的影响。",
+      "ECN + DCQCN 章：无损网络与 PFC/ECN；网络选型不是只看峰值，还要看拥塞控制与余量。",
+      "GPU / CUDA 章：HBM 3.35 TB/s、PCIe 带宽与 roofline；本章的 host→GPU 路径最终由这些硬件接口决定。"
+    ],
+    "note": "本章默认 8 GPU：LMCache 典型为同置 8 卡（无 P→D 交接）；Mooncake 典型为 8 卡内自动选 P:D。它们是教学 archetype，不是两家产品的全部部署方式；真实系统可以同置、可以 PD、也可以组合。 反过来 LMCache 也能做 PD（NIXL），Mooncake 也能同置；两行是 archetype，不是两个产品的全部形态。"
+  },
+  "metrics": {
+    "title": "口径：TTFT、TPOT/TBT、tokens/s 与命中率要一起报",
+    "lead": "同一个「TTFT 降了 50%」可能来自缓存、也可能来自排队变短；同一个「tokens/s 翻倍」可能是输出变长、batch 变大或统计口径不同。先把指标定义与计时边界对齐，再比较 LMCache/Mooncake 或不同 host memory/网络配置。",
+    "defs": [
+      {
+        "name": "TTFT",
+        "def": "请求到达 → 第一个输出 token 的时间。包含排队、tokenize、查表、KV 加载、未命中 prefill、P→D 交接（PD 时）与首 token decode；起止点（服务端入口/客户端）必须写明。"
+      },
+      {
+        "name": "TPOT / ITL",
+        "def": "TPOT：首 token 之后平均每个输出 token 的间隔（(总时长−TTFT)/(输出 token 数−1)）；ITL：相邻 token 间隔的分布。低并发看 TPOT，高并发看 P95/P99。"
+      },
+      {
+        "name": "TBT",
+        "def": "相邻 token 时间（time between tokens）。Mooncake 论文用 TBT SLO（如 0.1 s/token）衡量 decode 体验；和 TPOT 类似但口径以论文/引擎定义为准。"
+      },
+      {
+        "name": "tokens/s",
+        "def": "三种口径：① 单请求 decode 速度 = 1/TPOT；② 聚合输出 tokens/s = 输出 token 总数/时长（本文用）；③ 总 token/s 把输入也计入。比较前必须说明是哪种。"
+      },
+      {
+        "name": "req/s 与 goodput",
+        "def": "req/s 是完成请求数/时长；goodput 是满足 SLO 的请求/token 数/时长。vLLM/SGLang 的 --goodput 键是 ttft/tpot/e2el；TBT 是 Mooncake 论文口径，不要写 --goodput tbt:…。offered load 高不等于 goodput 高。"
+      },
+      {
+        "name": "命中率",
+        "def": "token 级/前缀级 vs prompt 级。报告工作集、缓存容量、命中长度分布与预热状态；本章合成 trace 是 prompt 级（所有 prompt 等长，约等于 token 级）。"
+      },
+      {
+        "name": "加载/传输量",
+        "def": "命中加载字节、加载耗时、有效带宽；Mooncake P→D 交接的整段 prompt KV 字节与 TE 带宽；host→GPU 的 PCIe 流量。"
+      },
+      {
+        "name": "资源利用率",
+        "def": "prefill/decode GPU 秒、GPU 利用率、host DRAM 用量/带宽、PCIe 发送/接收、NIC 带宽、CPU、队列深度；用来确认瓶颈与模型假设。"
+      }
+    ],
+    "formula": "TTFT ≈ 排队 + tokenize + lookup + (1−h)·prefill + h·load + [PD] transfer + 首 token；load = h × prompt KV 字节 / 有效加载带宽。h 是命中 token 比例；prefill = prompt_tokens / prefill_rate。",
+    "report": [
+      {
+        "item": "命中率 + 工作集 + 缓存容量",
+        "why": "没有工作集与容量的 hit 不可解释；合成 trace 的 hit 不能当生产结果。"
+      },
+      {
+        "item": "TTFT P50/P95/P99 与 SLO 达标率",
+        "why": "均值掩盖尾延迟；SLO 下的 goodput 才是业务指标。"
+      },
+      {
+        "item": "TPOT/TBT 与输出 tokens/s",
+        "why": "区分单请求延迟与聚合吞吐；说明 tokens/s 是输出还是总 token。"
+      },
+      {
+        "item": "prefill/load/transfer 分解",
+        "why": "知道时间花在算、搬还是排队；定位 host memory / PCIe / 网络 / decode 瓶颈。"
+      },
+      {
+        "item": "实际有效带宽",
+        "why": "PCIe/NIC 的标称与有效差很多；同一条链路在并发、NUMA、拓扑不同下结果不同。"
+      },
+      {
+        "item": "host DRAM / PCIe / NIC 利用率与成本",
+        "why": "确认 host memory 与网络是否成为瓶颈或成本大头；计算 TCO。"
+      }
+    ],
+    "note": "vLLM/SGLang、LMCache、Mooncake 的指标命名与计时边界不完全相同；跨系统比较前先对齐。不要用单一均值或单一 tokens/s 下结论。"
+  },
+  "workload": {
+    "title": "负载与 trace：先固定工作集，再谈容量与网络",
+    "lead": "容量→命中率→收益的曲线完全由 workload 决定：prompt 长度分布、前缀复用、到达过程（QPS/并发）、热点分布和输出长度。评估第一步不是调参数，而是拿到或构造一份能代表目标业务的 trace，并明确冷/热缓存与预热。",
+    "kinds": [
+      {
+        "name": "多轮对话",
+        "pattern": "历史不断增长，前几轮构成稳定前缀；输出长度中等",
+        "impact": "热前缀多、容量收益高；截断/滑动窗口会破坏前缀；命中后省 prefill 明显。"
+      },
+      {
+        "name": "RAG / 文档问答",
+        "pattern": "同一文档反复出现，但不一定在 prompt 开头；文档顺序变化",
+        "impact": "纯前缀命中可能低；CacheBlend 类非前缀复用才有用；要区分命中长度与质量代价。"
+      },
+      {
+        "name": "长上下文 / Agent",
+        "pattern": "32K–128K prompt，单请求 KV 3.22–12.88 GB；多步工具调用",
+        "impact": "单请求传输/加载字节巨大；PCIe/网络带宽与容量更敏感；host memory 很有价值但也最贵。"
+      },
+      {
+        "name": "多租户 / 共享 system prompt",
+        "pattern": "同一 system prompt、工具定义、few-shot 被多实例/多用户共享",
+        "impact": "跨实例共享收益高；但 cache key 必须隔离租户/LoRA/adapter，否则会读到别人的 KV。"
+      }
+    ],
+    "traces": [
+      {
+        "name": "Mooncake FAST'25 trace",
+        "shape": "真实 Kimi 类负载；Table 2 三组：Conversation 12,035/343、Tool&Agent 8,596/182、Synthetic 15,325/149",
+        "use": "PD、缓存、调度的真实分布；适合研究跨实例复用与 Store。",
+        "caution": "论文用 dummy LLaMA3-70B；你的模型、上下文长度、tokenizer 与输出分布不同，不能直接照搬数字。"
+      },
+      {
+        "name": "arXiv 2407.00079 v5",
+        "shape": "平均输入 8,590 / 输出 182 tokens；Table 1 命中率曲线",
+        "use": "本章锚点与 P:D/缓存模型；与 Mooncake 章同源。",
+        "caution": "v5 与 FAST'25 camera-ready 的数字口径不同；不要混用。"
+      },
+      {
+        "name": "LMCache long-doc-qa",
+        "shape": "lmcache bench engine 的长文档问答 workload；重复长文档 + 问题",
+        "use": "演示 CPU offload/L1 收益，可导出配置并回放 baseline vs LMCache。",
+        "caution": "合成文档分布；必须再用自己的业务 trace 验证命中率与收益。"
+      },
+      {
+        "name": "本章合成 trace",
+        "shape": "500 个等长 prompt（8,590 token），Zipf(0.8)，20,000 请求，2,000 预热，LRU",
+        "use": "把容量→hit→TTFT/tokens/s 的因果拉开，便于教学与可重复对比。",
+        "caution": "不是生产 trace：热度分布、长度、到达与缓存策略都简化；只用于量级判断。"
+      }
+    ],
+    "synthetic": {
+      "lead": "本章合成 trace 的工作集是 500 × 0.844 GB = 422.2 GB；host memory 0–500 GB 对应如下容量与命中率。容量占比与命中率是两件事：H=400 GB 能放 473/500 个 prompt（容量占比 94.6%），但 LRU 稳态命中率是 98.0%；H=500 GB 放满 500 个（100%），仍有少量冷 prompt 错过，命中率 99.6%。",
+      "params": [
+        "prompt=8,590 tokens（KV 96 KiB/token → 0.844 GB/请求）",
+        "500 个不同 prompt；Zipf s=0.8 的请求热度；20,000 请求，前 2,000 预热",
+        "LRU；cache 容量 = floor(H GB × 1e9 / (8,590 × 98,304)) 个 prompt；seed=42",
+        "prompt 级命中（等长，约等于 token 级命中）；未计冷启动/TTL/租户隔离与多实例路由"
+      ],
+      "note": "命中率对 popularity 与工作集极度敏感：换一个 s 或 N，曲线会变。不要把这条曲线当任何真实业务的预测。"
+    },
+    "controls": [
+      "模型、tokenizer、量化、上下文长度、输出长度；prefill/decode 的 batch 与 max_num_seqs",
+      "引擎与 LMCache/Mooncake 版本、连接器/传输配置、GPU 数/拓扑/PCIe 代际；NIC 数量与 RoCE 参数",
+      "trace 或请求生成器；prompt 长度分布、前缀复用率、QPS/到达过程（开环 vs 闭环）、并发上限",
+      "冷/热缓存、预热请求数、TTL、淘汰策略、副本/配额；是否跨实例共享",
+      "SLO（TTFT/TBT）与 goodput 定义；测量时长、P50/P95/P99、重复次数",
+      "其他同时在跑的业务（NCCL、训练、存储、其他租户）与峰值流量；ECN/PFC 配置"
+    ],
+    "note": "报告命中率时同时给工作集、容量、预热方式与策略；只报 hit 的评估无法复现。"
+  },
+  "capacity": {
+    "title": "容量：host memory → KV token → 命中率 → 省 prefill",
+    "lead": "host memory 的直接作用是扩大可缓存的 KV token 数；它通过命中率省掉未命中 prefill，再经 PCIe/NVLink 的加载路径把节省兑现成 TTFT。容量不是越大越好：命中率会饱和，DRAM 与机会成本持续累积。",
+    "math": [
+      "KV/token = 2（K+V）× layers × kv_heads × head_dim × bytes；锚点 Qwen3-Coder-30B-A3B = 96 KiB/token；8,590 token 的 prompt KV = 0.844 GB。",
+      "可放 prompt 数 = min(floor(host GB × 1e9 / (prompt_tokens × KV/token)), 工作集 prompt 数)。本章：H=400 GB → 473/500（容量占比 94.6%），H=500 GB → 500/500（100%）。",
+      "命中率 ≠ 容量占比：同样 500 个 prompt，H=400 的 LRU 稳态命中率 98.0%，H=500 是 99.6%；热度分布、预热与 TTL 都会改变它。",
+      "省下的 prefill 时间 ≈ h × prompt_tokens / prefill_rate；但兑现它需要把命中 KV 以有效带宽加载回 GPU——见 §5。"
+    ],
+    "findings": [
+      "边际收益递减：H 从 32→64 GB，命中率 29.3%→43.6%（+14.3pp）；400→500 GB 只从 98.0%→99.6%（+1.6pp），成本却多 100 GB DRAM。",
+      "容量是 TTFT 的杠杆，对 tokens/s 的杠杆取决于瓶颈：H=0→400 GB，LMCache 同置（共享 GPU）TTFT 1,073.8→55.0 ms、tokens/s 1,267→14,890；Mooncake 自动 P:D（模型上界）1,083.5→64.7 ms、1,186→12,000。Mooncake 在 H≥400 转为 decode-bound，tokens/s 封顶 12,000；LMCache 同置因仍有少量 miss prefill，H=400→500 仍从 14,890 升到 18,130，命中率接近 100% 后才逼近 decode 上限。",
+      "容量买到的是「机会」：命中率 98% 时若加载路径慢或网络瓶颈，TTFT/tokens/s 仍会受限；容量与链路必须一起看。",
+      "容量不是免费：host DRAM 会挤占引擎/其他服务的内存与内存带宽；400 GB L1 的成本可能高于它省下的 GPU 时间；多租户需要配额/隔离（LMCache IsolatedLRU/cache_salt、Mooncake 副本/lease/pin）。"
+    ],
+    "note": "LMCache 的 L1 是主机 DRAM（或 GDS NVMe slab），L2 是本地盘/远端；Mooncake Store 是跨节点的 DRAM/SSD 池。两者都叫「host memory」，但容量范围、共享边界与成本归属不同；组合 LMCache + Mooncake Store 时不要把同一块 DRAM 重复计两份。"
+  },
+  "bandwidth": {
+    "title": "带宽与路径：DRAM、PCIe 5/6、200G/400G 网络",
+    "lead": "host memory 容量再大，KV 也要经过 PCIe/NVLink（host→GPU）或 NIC/RDMA（跨节点）才能用。选 200G 还是 400G、PCIe 5 还是 6，取决于端到端路径上每秒要过多少字节、目标 TTFT 是多少，以及哪一段先饱和。host DRAM 的 400 GB/s 只是内存通道带宽，不是加载路径。",
+    "links": [
+      {
+        "link": "host DRAM（8 通道服务器）",
+        "bw": "~400 GB/s",
+        "role": "容量/带宽上限；不是 L1→GPU 的有效路径"
+      },
+      {
+        "link": "PCIe 4.0 x16",
+        "bw": "~25 GB/s 有效（raw ~31）",
+        "role": "L1→GPU（CUDA IPC）的常见路径；也是 200G 单口的近似上限"
+      },
+      {
+        "link": "PCIe 5.0 x16",
+        "bw": "~50 GB/s 有效（raw ~63）",
+        "role": "与 400G 单口（50 GB/s）基本匹配；新平台常见"
+      },
+      {
+        "link": "PCIe 6.0 x16",
+        "bw": "~100 GB/s 有效（raw ~121）",
+        "role": "若平台/NIC/retimer 支持；为多 400G/高并发/长上下文留余量"
+      },
+      {
+        "link": "1×200GbE",
+        "bw": "25 GB/s 线速",
+        "role": "≈ 1 个 PCIe 4.0 x16 有效带宽"
+      },
+      {
+        "link": "1×400GbE",
+        "bw": "50 GB/s 线速",
+        "role": "≈ 1 个 PCIe 5.0 x16 有效带宽"
+      },
+      {
+        "link": "4×200GbE RoCE（TE 实测）",
+        "bw": "87 GB/s（名义 100）",
+        "role": "官方 README：40 GB 传输，约线速 87%"
+      },
+      {
+        "link": "8×400GbE RoCE（TE 实测）",
+        "bw": "190 GB/s（名义 400）",
+        "role": "官方 README：约线速 48%（约 TCP 的 4.6×）"
+      },
+      {
+        "link": "本地 NVMe（L2）",
+        "bw": "~7 GB/s",
+        "role": "LMCache 本地盘 / Mooncake SSD 级；60K prefill 时接近回本线"
+      },
+      {
+        "link": "慢速远端 / 对象存储",
+        "bw": "~1 GB/s",
+        "role": "可能低于回本带宽；只适合容量/备份，不适合延迟路径"
+      },
+      {
+        "link": "NVLink（H100 级，GPU↔GPU）",
+        "bw": "900 GB/s",
+        "role": "不是 host↔GPU；用于 GPU 间/P2P 传输"
+      },
+      {
+        "link": "HBM3（H100）",
+        "bw": "3.35 TB/s",
+        "role": "GPU 内；decode/attention 的主带宽"
+      }
+    ],
+    "paths": [
+      {
+        "name": "LMCache 本地命中",
+        "path": "L1（host DRAM / GDS NVMe slab）→ GPU，走 CUDA IPC（PCIe/NVLink）",
+        "note": "有效带宽取决于 PCIe 代际、NVLink、NUMA 与并发加载；不是 DRAM 通道 400 GB/s。"
+      },
+      {
+        "name": "LMCache 远端 L2 / PD",
+        "path": "L2（本地盘 / Redis / Mooncake Store / S3 等）→ L1 → GPU；跨机/PD 走 NIXL（RDMA/NVLink/TCP）",
+        "note": "网络预算与 Mooncake 共用；若用 Mooncake Store 作为 L2，两章的数字不能重复计资源。"
+      },
+      {
+        "name": "Mooncake",
+        "path": "Store（host DRAM/SSD）→ GPU；P→D 交接走 Transfer Engine（多 NIC 聚合 / RDMA / NVLink / TCP）",
+        "note": "PD 时每个请求的整段 prompt KV 都要过网络；TE 有效带宽取决于 NIC 数量、拓扑、PCIe 与拥塞控制。"
+      }
+    ],
+    "loadTitle": "prompt 越长，KV 字节与加载时间越大：加载 vs 重算（ms）",
+    "loadRows": [
+      {
+        "prompt": "8K (8,192)",
+        "kv": "0.81 GB",
+        "load25": "32.2",
+        "load50": "16.1",
+        "load100": "8.1",
+        "prefill8": "1024.0",
+        "prefill30": "273.1",
+        "prefill60": "136.5"
+      },
+      {
+        "prompt": "32K (32,768)",
+        "kv": "3.22 GB",
+        "load25": "128.8",
+        "load50": "64.4",
+        "load100": "32.2",
+        "prefill8": "4096.0",
+        "prefill30": "1092.3",
+        "prefill60": "546.1"
+      },
+      {
+        "prompt": "128K (131,072)",
+        "kv": "12.88 GB",
+        "load25": "515.4",
+        "load50": "257.7",
+        "load100": "128.8",
+        "prefill8": "16384.0",
+        "prefill30": "4369.1",
+        "prefill60": "2184.5"
+      }
+    ],
+    "loadNote": "load@X = 从链路以 X GB/s 加载整段 prompt KV；prefill@Y = 以 Y tok/s/GPU 重算。即使 128K 在 60K prefill 下，加载（512ms@25GB/s）也远快于重算（2.18s）；但高并发时「每秒需要加载多少 GB」可能超过链路。 表中 8K=8,192 tokens（主模型锚点为 8,590）；KV 按 96 KiB/token 计。",
+    "breakevenTitle": "单请求回本带宽 = KV/token × prefill 速度",
+    "breakevenRows": [
+      {
+        "prefill": "8,000 tok/s",
+        "bw": "≈0.79 GB/s"
+      },
+      {
+        "prefill": "30,000 tok/s",
+        "bw": "≈2.95 GB/s"
+      },
+      {
+        "prefill": "60,000 tok/s",
+        "bw": "≈5.90 GB/s"
+      }
+    ],
+    "breakevenNote": "有效带宽高于回本带宽，单次命中才比重算快。LMCache 章按 59.7K tok/s 得到 5.87 GB/s；本章按 8K/30K/60K 圆整为 0.79/2.95/5.90 GB/s，是同一公式的取整差异。回本带宽只是必要条件，见 §7。",
+    "budgetTitle": "网络带宽预算：B_need = QPS × prompt KV 字节（25/50 为线速，87/190 为 TE 实测；未计冗余/其他流量）",
+    "budgetRows": [
+      {
+        "prompt": "8K",
+        "qps": "10",
+        "need": "8.1 GB/s",
+        "link": "1×200G"
+      },
+      {
+        "prompt": "8K",
+        "qps": "50",
+        "need": "40.3 GB/s",
+        "link": "1×400G"
+      },
+      {
+        "prompt": "8K",
+        "qps": "100",
+        "need": "80.5 GB/s",
+        "link": "4×200G TE"
+      },
+      {
+        "prompt": "32K",
+        "qps": "10",
+        "need": "32.2 GB/s",
+        "link": "1×400G"
+      },
+      {
+        "prompt": "32K",
+        "qps": "50",
+        "need": "161.1 GB/s",
+        "link": "8×400G TE"
+      },
+      {
+        "prompt": "32K",
+        "qps": "100",
+        "need": "322.1 GB/s",
+        "link": ">8×400G（更多 NIC/节点）"
+      }
+    ],
+    "budgetNote": "先算 B_need；表中『1×200G/1×400G』是 25/50 GB/s 线速下限，『4×200G TE/8×400G TE』是官方实测 87/190 GB/s（分别约线速 87%/48%）。再按目标链路留 1.5–2× 余量，覆盖拥塞、重传、ECN/PFC 调参后的有效吞吐、NCCL/EP 等其他流量与峰值。200G（25 GB/s）适合低/中 QPS 与短 prompt；400G（50 GB/s）或多 NIC 用于高 QPS/长上下文。 表内 8K=8,192、32K=32,768 tokens 的圆整值；主模型锚点是 8,590-token（约 8K），两者差 <5%，不改变量级结论。",
+    "decisions": [
+      "200G vs 400G：用 B_need 定档。8K prompt 的 50 QPS ≈ 40 GB/s → 1×400G 或 4×200G；100 QPS ≈ 80 GB/s → 4×200G/8×400G；32K prompt 的 50 QPS ≈ 161 GB/s → 8×400G 级别；低 QPS/短 prompt 用 200G 足够。",
+      "PCIe 5/6：400G 单口 50 GB/s 基本等于 PCIe 5.0 x16 有效上限；要跑 400G 或多 NIC 聚合，至少 PCIe 5.0 x16，并注意 NUMA/NIC-GPU 亲和。PCIe 6.0 x16 ≈100 GB/s 可给多 400G/高并发留余量，但平台/NIC/retimer 支持与成本因厂商而异；先用链路预算证明 PCIe 是瓶颈再升级。",
+      "PCIe 5/6 的收益主要在哪：H=400 GB 时 LMCache TTFT 55.0（PCIe 4.0）→38.5（5.0）→30.2ms（6.0）；但 H=400 时 LMCache 同置 tokens/s 仍为 14,890（共享 GPU 下 host-load 未成为瓶颈）；Mooncake 因最优 P:D 从 3:5 变为 2:6，tokens/s 从 12,000 升到 14,400。PCIe 6 主要买的是 TTFT/余量，以及让 Mooncake 能放更多 decode GPU。",
+      "Mooncake 的 TE 带宽：H=400 GB 时 TE 25/50/87/190 GB/s → req/s 29.6/59.2/65.9/65.9、tokens/s 5,388/10,776/12,000/12,000、TTFT 88.8/71.9/64.7/59.5ms（自动 P:D 3:5）；TE 从 87 降到 25 时 P→D 直接成为吞吐瓶颈。",
+      "LMCache 的远端/PD 与 Mooncake 共用网络预算；本地 L1 命中只看 PCIe。组合 LMCache + Mooncake Store 时，同一块 host DRAM/PCIe/NIC 不能重复计两份容量/带宽。",
+      "端到端取最慢段：NIC 400G 但只有 PCIe 4.0 → 可能被 PCIe 卡住；多 NIC 但 NUMA/PCIe 拓扑不匹配 → 实测达不到标称；ECN/PFC/重传/其他流量（NCCL/EP）要留余量（见 ECN 章）。",
+      "不要只按峰值选型：先在目标 trace 上量 B_need、PCIe/NIC 利用率与 TTFT 分解；200G/PCIe 4–5 往往已够，400G/PCIe 6 要用数据证明。"
+    ],
+    "note": "带宽数字是标称/有效量级；PCIe 6.0 的平台支持因厂商而异；TE 87/190 GB/s 来自官方 README 的 40 GB 传输测试（4×200G/8×400G RoCE，约 TCP 的 2.4×/4.6×），实际随拓扑/负载变化。 PCIe 6.0 的加速器/平台支持仍在铺开（截至 2026-12，很多加速器仍是 PCIe 5.0 x16）；选型前先用 nvidia-smi 确认实际链路代际与宽度（x8 链路带宽减半）。PCIe 5.0 x16 实测 host↔device 约 55 GB/s（约 spec 的 88%），本章取 ~50 的保守值。 注意：8×400GbE 名义线速 400 GB/s，TE 实测 190 GB/s 约 48%（4×200GbE 的 87/100 = 87%）；『190』不是线速的 95%。"
+  },
+  "tokens": {
+    "title": "tokens/s：瓶颈会从 prefill 移到 decode 或搬运",
+    "lead": "输出 tokens/s 不是一个孤立的优化目标：它由 prefill、decode、host→GPU 加载与 P→D 网络四个上限共同决定。host memory 提高命中率，会抬高 prefill 上限、但也会增加需要加载/搬运的字节；瓶颈可能从 prefill 移到 decode，甚至移到网络。把四个上限写出来，比争论「谁更快」有用。 口径提醒：LMCache 同置 archetype 的 prefill 与 decode 共享同一批 GPU（按时间相加），Mooncake 的自动 P:D 是模型上界；两者都不是实测。",
+    "caps": [
+      {
+        "name": "prefill 上限",
+        "formula": "N_p × prefill_rate / (L × (1−h))",
+        "meaning": "未命中部分的重算能力；h↑ → 需要重算的 token 少 → 上限↑。L 是 prompt tokens，N_p 是 prefill GPU 数。"
+      },
+      {
+        "name": "decode 上限",
+        "formula": "N_d × decode_rate / O",
+        "meaning": "解码池的请求产出速度；与 P 池独立；O 是输出 token 数，N_d 是 decode GPU 数。"
+      },
+      {
+        "name": "host→GPU 上限",
+        "formula": "N_load × PCIe_eff / (h × L × KV)",
+        "meaning": "命中后加载的字节/秒；h↑ → 每请求加载字节↑ → 上限↓；N_load 是执行加载的 GPU 数；可能与其他 PCIe 流量争用。"
+      },
+      {
+        "name": "P→D 网络上限",
+        "formula": "TE_eff / (L × KV)",
+        "meaning": "Mooncake PD 必须把整段 prompt KV 从 P 送到 D；与命中无关，是纯额外传输。LMCache 同置 archetype 无此项。"
+      }
+    ],
+    "sweepRows": [
+      {
+        "host": "0",
+        "hit": "0.0%",
+        "lm_ttft": "1073.8",
+        "lm_tok": "1267",
+        "lm_bn": "prefill",
+        "mc_ttft": "1083.5",
+        "mc_tok": "1186",
+        "mc_pd": "7:1",
+        "mc_bn": "prefill"
+      },
+      {
+        "host": "32",
+        "hit": "29.3%",
+        "lm_ttft": "768.8",
+        "lm_tok": "1744",
+        "lm_bn": "prefill",
+        "mc_ttft": "778.5",
+        "mc_tok": "1679",
+        "mc_pd": "7:1",
+        "mc_bn": "prefill"
+      },
+      {
+        "host": "64",
+        "hit": "43.6%",
+        "lm_ttft": "620.8",
+        "lm_tok": "2135",
+        "lm_bn": "prefill",
+        "mc_ttft": "630.5",
+        "mc_tok": "2102",
+        "mc_pd": "7:1",
+        "mc_bn": "prefill"
+      },
+      {
+        "host": "128",
+        "hit": "60.5%",
+        "lm_ttft": "444.9",
+        "lm_tok": "2910",
+        "lm_bn": "prefill",
+        "mc_ttft": "454.6",
+        "mc_tok": "2573",
+        "mc_pd": "6:2",
+        "mc_bn": "prefill"
+      },
+      {
+        "host": "200",
+        "hit": "73.4%",
+        "lm_ttft": "310.0",
+        "lm_tok": "4033",
+        "lm_bn": "prefill",
+        "mc_ttft": "319.7",
+        "mc_tok": "3829",
+        "mc_pd": "6:2",
+        "mc_bn": "prefill"
+      },
+      {
+        "host": "300",
+        "hit": "87.3%",
+        "lm_ttft": "165.6",
+        "lm_tok": "6869",
+        "lm_bn": "prefill",
+        "mc_ttft": "175.3",
+        "mc_tok": "6685",
+        "mc_pd": "5:3",
+        "mc_bn": "prefill"
+      },
+      {
+        "host": "400",
+        "hit": "98.0%",
+        "lm_ttft": "55.0",
+        "lm_tok": "14890",
+        "lm_bn": "decode",
+        "mc_ttft": "64.7",
+        "mc_tok": "12000",
+        "mc_pd": "3:5",
+        "mc_bn": "decode"
+      },
+      {
+        "host": "500",
+        "hit": "99.6%",
+        "lm_ttft": "38.1",
+        "lm_tok": "18130",
+        "lm_bn": "decode",
+        "mc_ttft": "47.8",
+        "mc_tok": "12000",
+        "mc_pd": "3:5",
+        "mc_bn": "decode"
+      }
+    ],
+    "findings": [
+      "H=0→400 GB：LMCache 同置（共享 GPU）TTFT 1,073.8→55.0ms、tokens/s 1,267→14,890；Mooncake 自动 P:D（模型上界）1,083.5→64.7ms、1,186→12,000，P:D 7:1→3:5。",
+      "H=400→500 GB：TTFT 继续降到 38.1/47.8ms；Mooncake 的 tokens/s 停在 12,000（decode-bound），而 LMCache 同置因仍有少量 miss prefill、共享 GPU 下从 14,890 升到 18,130；一旦命中率接近 100% 也会逼近 decode 上限。更多容量主要买 TTFT/余量。",
+      "prefill 8K→60K @H=200：LMCache tokens/s 4,033→12,788；Mooncake 3,829→12,000；瓶颈从 prefill 移开。若链路慢或 prompt 很长，瓶颈会移到 host-load 或 P→D transfer。",
+      "固定 4P+4D vs 模型自动重配 P:D（上界）：H=200 时 14.03 vs 21.04 req/s（2,553 vs 3,829 tokens/s）；H=400 时 52.75 vs 65.93 req/s（9,600 vs 12,000 tokens/s）。真实调度器通常固定/粗粒度 P:D，所以差距是『可重配带来的上界』，不是现状。",
+      "tokens/s 是输出 token 的无排队上限；高 QPS 时排队、ECN、PCIe 争用会让 goodput 低于模型值、TTFT 高于模型值。",
+      "本模型 H=400 时 LMCache 同置 8 卡（14,890 tokens/s）> Mooncake 8 卡 3:5（12,000，自动 P:D 上界）；这不是『LMCache 更快』的结论：PD 的价值在隔离/独立扩缩容，8 卡只分 5 张给 decode，且 Mooncake 的 P:D 在现实中不会按命中率瞬时重配。必须实测并同 SLO 比较。"
+    ],
+    "note": "本章 tokens/s 指输出 token 的聚合上限；若把输入也算进去（总 token/s），数字会不同。评估必须说明是哪种口径，并同时看 TTFT 与 SLO goodput。 本模型把 LMCache 同置的 prefill+decode 时间相加（共享 GPU，保守）；Mooncake 的 prefill/host-load 取独立上限则偏乐观（假设 PCIe 加载与 GPU 计算可重叠）；真实值以实测为准。",
+    "capsNote": "口径说明：① LMCache 同置 8 卡里 prefill 与 decode 共享同一批 GPU，模型取 req/s = min(8 / (prefill_s + decode_s), host-load 上限)——这是共享 GPU 的保守口径，不会高估吞吐。② Mooncake 是 P/D 独立池，模型取 min(prefill, decode, host-load, P→D transfer)；其中的『自动 P:D』是上界：假设 8 卡可按当前命中率瞬时重分、无迁移/预热/排队成本。真实调度器通常是部署期固定 P:D 或粗粒度切换，实际 req/s、tokens/s 会低于模型值；固定 4:4 与自动 6:2/3:5 的差距是『重配收益的上界』。③ LMCache 也能 PD、Mooncake 也能同置；两行是 archetype，不是产品定论。"
+  },
+  "breakeven": {
+    "title": "什么时候不值得：回本带宽、命中率、decode 瓶颈与 TCO",
+    "lead": "「能不能缓存」和「值不值得缓存」是两件事。单请求看回本带宽；系统层面看 hit_rate × QPS × 省下的 GPU 时间能否覆盖 host DRAM、网络/PCIe、功耗、PD 冗余与运维/安全成本。下面这些情况里，启用 LMCache/Mooncake 或继续加硬件可能不再有净收益。",
+    "rule": "单请求门槛：有效加载带宽 > KV/token × prefill 速度。系统门槛：QPS × hit_rate × (prefill_time − load_time) × GPU 秒成本 > 缓存/网络/功耗/运维/冗余成本 + 风险成本；任一项拿不到就先用 baseline。",
+    "rows": [
+      {
+        "prefill": "8K tok/s/GPU",
+        "bw": "≈0.79 GB/s",
+        "meaning": "PCIe 4/5、200G/400G、NVMe 7 GB/s 都高于它；1 GB/s 慢远端在 8K 仍略高于回本线，但余量很小。"
+      },
+      {
+        "prefill": "30K tok/s/GPU",
+        "bw": "≈2.95 GB/s",
+        "meaning": "NVMe 7 GB/s 仍高于；1 GB/s 远端已低于。"
+      },
+      {
+        "prefill": "60K tok/s/GPU",
+        "bw": "≈5.90 GB/s",
+        "meaning": "NVMe 7 GB/s 仅略高；1 GB/s 远端不划算；PCIe/200G 仍充裕。"
+      }
+    ],
+    "conditions": [
+      {
+        "name": "命中率太低 / 缓存太冷",
+        "detail": "工作集远大于容量、TTL 很短、冷启动、或 RAG 文档不在前缀且没有 CacheBlend；h→0 时收益≈0，host memory/NIC 成本照付。H=0 就是最极端情况。"
+      },
+      {
+        "name": "prefill 已经很便宜",
+        "detail": "小模型/短 prompt/prefill 很快/batch 大；或者有效加载带宽低于回本带宽（如慢速远端/NVMe 在 60K prefill 下只剩一点余量）。省下的时间可能被查表、传输、CPU/PCIe 开销吃掉；小请求尤其容易被固定开销支配。"
+      },
+      {
+        "name": "负载接近 / 已经 decode-bound（边际收益递减）",
+        "detail": "Mooncake 在 H≥400 转为 decode-bound，H=400→500 的 tokens/s 停在 12,000；LMCache 同置共享 GPU 因仍有少量 miss prefill，同一区间从 14,890 升到 18,130，但 +100 GB 只换 +1.6pp 命中率。若 SLO 只关心吞吐或 TTFT 已宽裕，再加容量的边际收益很小，先算成本与网卡/DRAM 单价。"
+      },
+      {
+        "name": "容量边际收益递减 / 成本超过节省",
+        "detail": "H=400→500 只多 1.6pp 命中率却多 100GB DRAM；DRAM 成本、DIMM 槽/功耗、host memory 与 engine 的争用、机会成本都要算。容量超过工作集后命中率不再涨。"
+      },
+      {
+        "name": "链路成为瓶颈或选型过度",
+        "detail": "网络/PCIe 太慢：加载/transfer > prefill，或 P→D 成为吞吐瓶颈（TE 25 GB/s 时约 8,590-token prompt 的 tokens/s 降到 5,388）；太快则是浪费：B_need 只有 8 GB/s 却上 400G/PCIe 6。NIC 400G + PCIe 4.0、NUMA/拓扑不匹配也会让钱白花。"
+      },
+      {
+        "name": "PD / Mooncake 过度设计",
+        "detail": "没有跨实例复用、没有 prefill/decode 干扰或独立扩缩容需求、单实例、低 QPS、短 prompt：Store/TE/Conductor 的复杂度与 P→D 传输的额外延迟没有对价。固定 P:D 不重配会浪费（fixed 4:4 比自动 6:2/3:5 少 33%/20% 吞吐）；P 池与 D 池也不能互相借用。"
+      },
+      {
+        "name": "LMCache 接入方式不匹配",
+        "detail": "没有多实例共享、没有远端 L2 或 PD 时，MP server/远端 L2 的收益小；引擎自带 prefix cache（vLLM APC）可能已够。L2 慢于回本带宽、CacheGen 在 MP 尚不可用、CacheBlend 要重算/有质量代价、host DRAM 被 engine 争用、请求太小被固定开销支配，都会让收益消失。"
+      },
+      {
+        "name": "多租户 / 安全 / 正确性成本",
+        "detail": "跨租户必须隔离（cache_salt、LoRA/adapter、配额）；模型/量化/tokenizer 更新要让旧 KV 失效；加密、审计、合规存储可能禁止把 KV 放主机/磁盘。做不到隔离时，错答/泄漏的代价远高于缓存收益。"
+      },
+      {
+        "name": "运维与版本复杂度",
+        "detail": "多一个服务/进程、连接器、Store/TE、监控、升级兼容、故障处理、缓存预热与 SLO 归因都要人。小团队/低收益场景下，运维复杂度可能超过节省；需先有可观测性和回滚。"
+      }
+    ],
+    "tco": [
+      "单次命中收益 ≈ (prefill_time − load_time) × GPU 秒成本；为负时立刻重算更优。",
+      "总收益 ≈ QPS × hit_rate × 单次收益 − (host DRAM + NIC/交换/PCIe + 功耗 + 运维 + PD 冗余/模型副本 + 风险) ；按目标周期摊。",
+      "容量成本按『每次命中』摊：复用越少/冷 TTL 越短，每次命中越贵；H=400→500 的边际 hit 只有 1.6pp，要先证明它覆盖 +100GB 的成本。",
+      "PD 的额外成本：P→D 传输（网络/延迟/额外并发）、P/D 资源池不能互相借用、模型副本/显存、调度器与 Store 复杂度；只有隔离/扩缩容价值覆盖它时才上。"
+    ],
+    "checklist": [
+      "用目标 trace 估 h，并同时报工作集/容量；确认不是 H=0 或冷缓存。",
+      "在目标 PCIe/NIC/host 内存上量有效加载带宽，与回本带宽比较；检查是否低于回本线。",
+      "算四个上限（prefill/decode/host-load/PD-transfer），确认 tokens/s 是否已接近 decode-bound；若已封顶或边际收益 < 成本，先别加容量/带宽。",
+      "算网络预算 B_need 与 1.5–2× 余量，核对 PCIe 代际、NIC 数量、NUMA/拓扑与 host DRAM 争用；验证 200G/400G、PCIe 5/6 是否真的需要。",
+      "算 TCO：host DRAM、NIC/交换、功耗、运维、PD 冗余/模型副本 vs 省下的 GPU 时间与 SLO 收益。",
+      "先小规模 A/B（baseline vs LMCache vs Mooncake vs 组合）；同时看 hit、TTFT P50/P99、tokens/s、goodput、成本；不满足就减配置/关功能，而不是继续加硬件。"
+    ],
+    "note": "回本带宽只是单请求门槛；系统收益由 hit × QPS × saved GPU time 与成本决定。LMCache 章的 5.87 GB/s 按 59.7K tok/s，本章按 60K 圆整为 5.90 GB/s。不要拿论文的 15×/75%/525% 或厂商的 87/190 GB/s 直接当自己的 ROI。"
+  },
+  "method": {
+    "title": "怎么测 + 两系统侧重点：A/B、工具、报告模板",
+    "lead": "真实评估必须能复现：固定栈与 trace，先跑 baseline（只用引擎自带 prefix cache），再逐步加 LMCache/Mooncake、host memory、网络档位与 P:D；每次只改一个变量，保存配置与原始数据。工具只是手段，关键是让 TTFT/tokens/s 的差异能归因到命中率、加载路径、decode 或网络。",
+    "steps": [
+      "固定基线：同模型、量化、tokenizer、引擎（vLLM/SGLang）与 LMCache/Mooncake 版本、GPU 数/拓扑、PCIe/NIC/RoCE 配置、max batch/上下文、输出长度；baseline = 引擎自带 prefix cache，不开 LMCache/Mooncake。",
+      "准备 trace 与缓存状态：真实 trace 或可控合成 trace；明确 QPS/到达过程与并发；warm-up 后再计时；cold vs warm 分开；每轮重置缓存/服务，重复 3 次随机顺序。",
+      "定义 SLO 与指标：TTFT/TBT/TPOT 的 P50/P95/P99、goodput、输出 tokens/s、req/s、命中率（附工作集/容量）、prefill/load/transfer 分解、host/PCIe/NIC 利用率。",
+      "变量矩阵：host memory 0/32/64/128/200/300/400/500 GB；PCIe 4/5/6；NIC 200G/400G/多 NIC（及 TE 87/190）；prefill 速度（换 GPU/模型/批大小）；P:D（固定/自动）；L1/L2/淘汰/TTL；CacheBlend on/off；QPS/并发；warm/cold。",
+      "观测资源：GPU（DCGM/nvidia-smi）、host DRAM/NUMA（numastat）、CPU/进程（pidstat/perf）、PCIe/NIC counters、引擎与 LMCache/Mooncake 指标；确认瓶颈与假设一致。",
+      "报告：配置（版本/硬件/拓扑）、h、工作集/容量、TTFT P50/P99、TPOT/TBT、输出 tokens/s、req/s、SLO 达标率、瓶颈、host/PCIe/NIC 用量、成本/百万 token；保存 run 与配置以便复现。"
+    ],
+    "tools": [
+      {
+        "name": "vLLM",
+        "what": "vllm bench serve 做在线负载：--request-rate、--max-concurrency、--num-prompts、--dataset-name（如 prefix_repetition/random）、--metric-percentiles、--goodput；也支持 benchmark suites/sweep。",
+        "note": "flag 以当前 docs.vllm.ai 为准；先对齐 TTFT 的计时边界与 warmup。 --goodput 的 KEY 是 ttft/tpot/e2el；TBT 是 Mooncake 论文口径，不要写 --goodput tbt:…"
+      },
+      {
+        "name": "SGLang",
+        "what": "当前文档推荐 python3 -m sglang.benchmark.server_traffic（旧名 bench_serving 已属历史）；支持 --request-rate、--max-concurrency、--num-prompts、--random-input-len/--random-output-len、--dataset-name 等。",
+        "note": "文档建议 --num-prompts ≥ 5×--max-concurrency 取稳态；--request-rate inf 测离线最大吞吐。 源码另支持 --dataset-name mooncake（--mooncake-workload conversation/mooncake/synthetic/toolagent，仅 sglang 后端；docs 的 dataset 列表暂未列），可用来回放 Mooncake trace。"
+      },
+      {
+        "name": "LMCache",
+        "what": "lmcache server --l1-size-gb 66 --eviction-policy LRU（请求端口 5555 gRPC、HTTP 8080）；lmcache bench engine --lmcache-url http://localhost:8080 跑 long-doc-qa 等工作负载；--config 回放同一配置到 baseline 与 LMCache。",
+        "note": "对比 vLLM alone 与 vLLM + LMCache；记录 hit、TTFT、decode speed、throughput；benchmark 文档还给了配置导出/回放流程。"
+      },
+      {
+        "name": "Mooncake",
+        "what": "用 vLLM/SGLang 的 Mooncake connector 接入 PD/Store，配合引擎 benchmark；用 Mooncake 公开 trace 与性能文档、Store/TE 指标；记录 4×200G/8×400G 等实际拓扑与带宽。",
+        "note": "没有一条通用的 Mooncake 基准命令；以引擎 benchmark + trace + Store/TE 指标为准，不要把 FAST'25 论文数字当自己的结果。"
+      },
+      {
+        "name": "主机/网络观测",
+        "what": "DCGM/nvidia-smi、numastat/pidstat/perf、PCIe/NIC counters、Prometheus/引擎 metrics；查 host DRAM 是否被 engine/其他进程争用、NUMA/PCIe 拓扑与 NIC 亲和。",
+        "note": "用 numactl 绑核/绑内存做对照；记录 PCIe 链路宽度/代际与 NIC 数量。"
+      }
+    ],
+    "matrix": [
+      {
+        "variable": "host memory",
+        "values": "0 / 32 / 64 / 128 / 200 / 300 / 400 / 500 GB",
+        "why": "看 hit 曲线与 TTFT/tokens/s 的拐点；同时测 host DRAM 争用。"
+      },
+      {
+        "variable": "PCIe / host path",
+        "values": "PCIe 4.0 / 5.0 / 6.0 x16；NVLink（若支持）",
+        "why": "看加载时间与 TTFT；确认是否真被 PCIe 卡住。"
+      },
+      {
+        "variable": "网络",
+        "values": "1×200G / 1×400G / 4×200G / 8×400G（TE 87/190）；RoCE/ECN 配置",
+        "why": "看 P→D/远端加载的带宽、TTFT 与吞吐上限；确认是否被网络卡住。"
+      },
+      {
+        "variable": "prefill 速度",
+        "values": "不同 GPU/模型/批大小；本章 8K/30K/60K tok/s/GPU",
+        "why": "改变回本带宽与瓶颈位置；确认收益是否只是特定 GPU 的结果。"
+      },
+      {
+        "variable": "P:D 与调度",
+        "values": "固定 4:4 / 7:1 / 自动按命中率重配（模型上界）；cache-aware routing on/off",
+        "why": "PD 的收益/浪费；固定配比在高命中下浪费 decode 池；自动重配是模型上界，真实调度器通常部署期固定或粗粒度切换。"
+      },
+      {
+        "variable": "缓存策略",
+        "values": "L1/L2 大小、LRU/TTL/配额、CacheBlend on/off、Store 副本/淘汰/lease/pin",
+        "why": "命中率与质量/成本；不同策略的 hit 可能差很多。"
+      },
+      {
+        "variable": "负载",
+        "values": "QPS/并发、prompt/output 长度、复用率、warm/cold、合成 vs 真实 trace",
+        "why": "决定 h、B_need 与 SLO；单一合成 trace 不够。"
+      }
+    ],
+    "report": [
+      "配置（模型/引擎版本/GPU/PCIe/NIC/拓扑）",
+      "host memory、命中率、工作集/容量",
+      "TTFT P50/P95/P99、TPOT/TBT",
+      "输出 tokens/s、req/s、SLO goodput",
+      "prefill/load/transfer 分解与瓶颈",
+      "host DRAM/PCIe/NIC 利用率",
+      "成本/百万 token 与 TCO 假设",
+      "重复次数/原始 run 路径"
+    ],
+    "systems": [
+      {
+        "system": "LMCache",
+        "role": "KV cache 管理层（L1/L2、复用、PD 数据面）",
+        "memory": "本地/共享主机 DRAM（MP server）；L2 本地盘/远端",
+        "network": "L1→GPU 走 CUDA IPC（PCIe/NVLink）；L2/PD 走 NIXL（RDMA/NVLink/TCP）",
+        "vary": "L1/L2 大小、L2 后端、淘汰/TTL、实例数、PD/共享、CacheBlend",
+        "watch": "hit、load time、PCIe、L2/网络带宽、host 内存占用/争用",
+        "risk": "把 L1 收益归给远端；多实例共享边界；CacheGen 在 MP 尚不可用；组合 Store 时重复计资源"
+      },
+      {
+        "system": "Mooncake",
+        "role": "KVCache-centric 基础设施（Transfer Engine、Store、PD、cache-aware routing）",
+        "memory": "跨节点 Store 的 DRAM/SSD 池",
+        "network": "TE 多 NIC 聚合；P→D 必须过网络；Store 远端访问",
+        "vary": "Store DRAM/SSD 容量、副本/淘汰/lease/pin、TE 带宽/拓扑、P:D、Conductor/cache-aware routing",
+        "watch": "全局 hit、P→D 传输、P/D 瓶颈、Store 容量、网络利用率",
+        "risk": "P:D 失配；把带宽峰值当有效；无跨实例复用/无 PD 时收益低；论文数字不可直接迁移"
+      }
+    ],
+    "pitfalls": [
+      "不固定 trace/QPS/并发，只改 host memory 就下结论；命中率与 TTFT 一起漂移。",
+      "只报命中请求或只报均值；忘冷启动、warmup 与 P95/P99 尾延迟。",
+      "把命中率当结果，不报工作集/容量/策略/预热；合成 trace 的 hit 当生产预测。",
+      "把 NVMe/DRAM 通道带宽当加载路径；不测有效 PCIe/NIC 带宽与并发下的争用。",
+      "忽略 host memory 与 engine/其他服务的争用、NUMA/PCIe 拓扑、NIC-GPU 亲和。",
+      "200G/400G、PCIe 5/6 只看标称；不测端到端、ECN/PFC、重传与其他流量，不留余量。",
+      "P:D 比例与调度不同却直接比 LMCache vs Mooncake；只调一个系统；PD 与同置混在一起比较。",
+      "拿论文/厂商数字（15×/75%/525%/87/190 GB/s）当自己的结果；没有 SLO 与成本口径。",
+      "组合 LMCache + Mooncake Store 时重复计算 host memory/网络/缓存容量；同一台机器共享 DRAM/PCIe/NIC 要测总量。",
+      "缓存 key/版本/多租户隔离没做：结果不可复现，或有读到别人 KV/旧 KV 的风险。"
+    ],
+    "note": "对比 LMCache 与 Mooncake 前先明确接入方式：同置 8 卡 + L1 与 8 卡 P/D + 集中池只是本章两种教学 archetype；真实系统可同置、可 PD、可组合（LMCache 用 Mooncake Store 作 L2）。固定同一 trace、硬件、SLO 后再比；不宣布『谁更快』。 另外：Mooncake 的『自动 P:D』是模型上界；真实 PD 部署通常是部署期固定 P:D 或粗粒度切换，且 P/D 池不能互相借用。固定配比与自动配比的差距是『重配收益的上界』，不是现状。"
+  },
+  "calc": {
+    "title": "互动：host memory × PCIe × 网络 → TTFT 与 tokens/s",
+    "lead": "拖 host memory、换 PCIe 代际、prefill 速度与 Mooncake TE 带宽，看 LMCache（同置 8 卡）与 Mooncake（8 卡自动 P:D）的 TTFT、输出 tokens/s、瓶颈与 P:D 怎么变。默认 H=200 GB / PCIe 4.0 / prefill 8,000 / TE 87 GB/s；与 example/kveval_sim.py 同一套公式。 LMCache 同置按共享 GPU（prefill+decode 时间相加）；Mooncake 的自动 P:D 是模型上界。",
+    "defaults": {
+      "hostGb": 200,
+      "pcieGbps": 25,
+      "prefillTokS": 8000,
+      "teGbps": 87
+    },
+    "pcieOptions": [
+      {
+        "gbps": 25,
+        "label": "PCIe 4.0 x16（~25 GB/s）"
+      },
+      {
+        "gbps": 50,
+        "label": "PCIe 5.0 x16（~50 GB/s）"
+      },
+      {
+        "gbps": 100,
+        "label": "PCIe 6.0 x16（~100 GB/s）"
+      }
+    ],
+    "prefillOptions": [
+      {
+        "value": 8000,
+        "label": "8,000 tok/s/GPU（保守）"
+      },
+      {
+        "value": 30000,
+        "label": "30,000 tok/s/GPU（中档）"
+      },
+      {
+        "value": 60000,
+        "label": "60,000 tok/s/GPU（H100 级、高利用率）"
+      }
+    ],
+    "teOptions": [
+      {
+        "gbps": 25,
+        "label": "1×200GbE 线速（25 GB/s）"
+      },
+      {
+        "gbps": 50,
+        "label": "1×400GbE 线速（50 GB/s）"
+      },
+      {
+        "gbps": 87,
+        "label": "4×200GbE RoCE 实测（87 GB/s）"
+      },
+      {
+        "gbps": 190,
+        "label": "8×400GbE RoCE 实测（190 GB/s）"
+      }
+    ],
+    "presets": [
+      {
+        "gb": 0,
+        "label": "无缓存 0 GB"
+      },
+      {
+        "gb": 200,
+        "label": "部分命中 200 GB"
+      },
+      {
+        "gb": 400,
+        "label": "接近全命中 400 GB"
+      }
+    ],
+    "note": "这是合成 trace + 8 GPU 的教学模型：TTFT 未计排队/查表/重叠，tokens/s 是输出 token 的无排队上限；hitCurve 由 example/kveval_sim.py 的 500-prompt Zipf/LRU trace 得到；真实结果请用目标 trace 与硬件实测。LMCache 同置 archetype 不用网络；Mooncake 的 TE 选择只影响 P→D。 口径：LMCache 同置 8 卡共享 GPU（req/s = min(8/(prefill_s+decode_s), host-load)）；Mooncake 的『自动 P:D』是模型上界——真实调度器通常部署期固定 P:D 或粗粒度切换，不能按命中率瞬时重配，实际 req/s/tokens/s 会更低。 非采样容量按『可放 prompt 数（cap）』在 hitCurve 点间线性插值，而不是按 GB 线性外推；cap≥工作集（500）时取全命中端点（99.58%）。"
+  },
+  "codeSection": {
+    "title": "仿真代码：把 host memory、PCIe/网络与回本的账跑一遍",
+    "lead": "纯 Python、无依赖、确定性；把合成 trace 命中曲线、host memory 扫表、prefill/PCIe/TE 敏感性、固定 vs 自动 P:D、回本带宽、网络带宽预算与断言一次跑完。网页里的 stdout 由 build.py 真实运行注入。",
+    "file": "example/kveval_sim.py",
+    "run": "python3 example/kveval_sim.py",
+    "notes": [
+      "合成 trace：500 个 8,590-token prompt、Zipf 0.8、20,000 请求（2,000 预热）、LRU、seed 42；工作集 422.2 GB。",
+      "host memory 0→400 GB：命中率 0→98.0%；LMCache 同置（共享 GPU）TTFT 1,073.8→55.0ms、tokens/s 1,267→14,890；Mooncake 自动 P:D（模型上界）1,083.5→64.7ms、1,186→12,000、P:D 7:1→3:5。",
+      "PCIe 25/50/100 GB/s：H=400 时 LMCache TTFT 55.0/38.5/30.2ms，tokens/s 仍 14,890（host-load 未成为瓶颈）；Mooncake TTFT 64.7/48.2/39.9ms。",
+      "TE 25/50/87/190 GB/s：H=400 时 Mooncake req/s 29.6/59.2/65.9/65.9；TE 25 时 P→D 是吞吐瓶颈（tokens/s 5,388）。",
+      "回本带宽：8K/30K/60K prefill → 0.79/2.95/5.90 GB/s；网络预算：8K@50QPS≈40.3 GB/s、32K@50QPS≈161.1 GB/s（线速下限，未计余量）。",
+      "断言覆盖 hit 单调、TTFT 随 h 降、tokens/s 不降、P:D 向 D 移动、固定 4:4 不如自动、TE 25 时 transfer-bound 等；所有数字是量级，不是 benchmark。"
+    ],
+    "note": "改模型（KV/token、prefill/decode 速率、PCIe/TE 默认、trace 参数、GPU 数）时，必须同步 JSON 的 model/hitCurve 与 kveval.js 的计算器，否则页面数字会漂移；build 会检查 stdout 含 GB 且不含 GiB。"
+  },
+  "check": {
+    "title": "自查与来源",
+    "lead": "能回答下面这些，说明你会用同一套口径评估 LMCache/Mooncake，也能判断 host memory/网络是否值得加。",
+    "checklist": [
+      "能写出 TTFT ≈ 排队 + lookup + (1−h)·prefill + h·load + [PD] transfer 的分解，并说清 h 是什么。",
+      "能算 96 KiB/token 的容量账：8,590-token prompt = 0.844 GB；500 个 prompt 的工作集 422.2 GB；H=400 能放 473 个（容量占比 94.6%，命中率 98.0%）。",
+      "能解释为什么 TTFT 继续降但 tokens/s 不一定涨（decode-bound，如本模型 Mooncake H=400→500；LMCache 同置共享 GPU 时还会因少量 miss prefill 略有增长）。",
+      "能算回本带宽 = KV/token × prefill 速度（8K/30K/60K → 0.79/2.95/5.90 GB/s），并判断 PCIe/NVMe/远端/NIC 是否够快。",
+      "能估网络 B_need = QPS × prompt KV 字节；知道 200G=25 GB/s、400G=50 GB/s、4×200G=87、8×400G=190（TE 实测），并给出 1.5–2× 余量。",
+      "能说清 PCIe 4/5/6 x16 ≈ 25/50/100 GB/s 有效（raw ~31/63/121；x8 减半），以及 400G 单口与 PCIe 5.0 的匹配关系；PCIe 6 对 LMCache 同置只改善 TTFT，对 Mooncake 还可能通过更偏 decode 的 P:D 小幅提高 tokens/s。",
+      "能列出至少 5 种『不再有成本收益』的情况（低 hit/冷缓存、prefill 便宜、接近 decode-bound 且边际收益 < 成本、链路瓶颈/过度选型、PD 过度设计、TCO/安全/运维），并说出对应的验证方法。"
+    ],
+    "questions": [
+      {
+        "q": "为什么加了 host memory 后 tokens/s 可能不再涨？",
+        "a": "因为命中率只释放 prefill 能力；当输出 tokens/s 已由 decode 或搬运上限决定时，再加容量/带宽对吞吐的边际收益变小：本模型 Mooncake 在 H≥400 后停在 12,000（decode-bound）；LMCache 同置因仍有少量 miss prefill，H=400→500 仍从 14,890 升到 18,130，但命中率接近 100% 后也逼近 decode 上限。要看四个上限里谁最小和边际收益，而不是只看命中率。"
+      },
+      {
+        "q": "200G 和 400G 怎么选？",
+        "a": "先算 B_need = QPS × prompt KV 字节（+其他流量），再留 1.5–2× 余量。8K prompt 50 QPS≈40 GB/s → 1×400G 或 4×200G；32K 50 QPS≈161 GB/s → 8×400G 级；低 QPS/短 prompt 200G 足够。还要看 PCIe 代际、NIC/GPU 数量与拓扑。"
+      },
+      {
+        "q": "PCIe 5.0/6.0 值不值得上？",
+        "a": "看它是否在关键路径上成为瓶颈：H=400 时 PCIe 4→5→6 把 LMCache TTFT 从 55.0→38.5→30.2ms，LMCache 同置的 tokens/s 仍为 14,890；Mooncake 则因最优 P:D 从 3:5 变为 2:6，tokens/s 从 12,000 升到 14,400。如果 SLO 对 TTFT 敏感、prompt 长或并发高，PCIe 5/6 值得；否则先把钱花在 host memory 容量/命中率或减少排队上。"
+      },
+      {
+        "q": "什么时候该关掉 LMCache 或 Mooncake？",
+        "a": "命中率低/冷缓存、prefill 便宜、已接近 decode-bound 且边际收益 < 成本、有效加载带宽低于回本带宽、网络/PCIe 过载、P:D 长期失衡、Store/TE/Conductor 复杂度覆盖不了收益、TCO（DRAM/NIC/功耗/运维）回不了本，或无法保证多租户隔离与版本失效时。先用 baseline + A/B 证明净收益。"
+      },
+      {
+        "q": "模型 vs 实测怎么区分？",
+        "a": "本章的 8 GPU、8,000/2,400 tok/s、96 KiB/token、Zipf 0.8 合成 trace 都是假设；只能用来看因果和量级。真实评估要用目标 trace、目标硬件、目标 SLO，通过 vLLM/SGLang bench、LMCache bench、Mooncake Store/TE 指标实测，并记录配置与原始数据。"
+      }
+    ],
+    "refs": [
+      {
+        "label": "LMCache Benchmarking（lmcache bench engine / lmcache server）",
+        "url": "https://docs.lmcache.ai/getting_started/benchmarking.html",
+        "note": "long-doc-qa、--l1-size-gb/--eviction-policy、baseline vs LMCache 的配置回放。"
+      },
+      {
+        "label": "LMCache Docs · MP Architecture",
+        "url": "https://docs.lmcache.ai/mp/architecture.html",
+        "note": "L1/L2、CUDA IPC、连接器与请求流；host memory 路径。"
+      },
+      {
+        "label": "vLLM · vllm bench serve",
+        "url": "https://docs.vllm.ai/en/latest/cli/bench/serve/",
+        "note": "--request-rate、--max-concurrency、--num-prompts、--metric-percentiles、--goodput、--dataset-name 等。"
+      },
+      {
+        "label": "vLLM Benchmarking",
+        "url": "https://docs.vllm.ai/en/latest/benchmarking/",
+        "note": "Benchmark CLI、suites 与 sweep。"
+      },
+      {
+        "label": "SGLang · Benchmark and Profiling",
+        "url": "https://docs.sglang.ai/developer_guide/benchmark_and_profiling.html",
+        "note": "当前推荐 python3 -m sglang.benchmark.server_traffic；server_batch/model_batch 的区别。"
+      },
+      {
+        "label": "Mooncake FAST'25 traces",
+        "url": "https://github.com/kvcache-ai/Mooncake/tree/main/FAST25-release/traces",
+        "note": "真实负载 trace 形状；本章使用其均值/分布作锚点。"
+      },
+      {
+        "label": "Mooncake Performance",
+        "url": "https://kvcache-ai.github.io/Mooncake/performance/mooncake/index.html",
+        "note": "官方性能与配置文档；与本章 TE 87/190 GB/s 的实测口径相关。"
+      },
+      {
+        "label": "Mooncake GitHub README",
+        "url": "https://github.com/kvcache-ai/Mooncake",
+        "note": "Transfer Engine 87/190 GB/s（4×200G/8×400G）、Store/EP/PG、2026 现状。"
+      },
+      {
+        "label": "LMCache GitHub README",
+        "url": "https://github.com/LMCache/LMCache",
+        "note": "定位、MP-only、v0.5.8、与 Mooncake Store 等后端集成。"
+      },
+      {
+        "label": "ml-engineering · PCIe / interconnect 带宽参考（第三方实测汇总）",
+        "url": "https://github.com/stas00/ml-engineering/tree/master/network",
+        "note": "PCIe 4/5/6 x16 spec ≈31/63/121 GB/s；PCIe 5 x16 实测 host↔device ≈55 GB/s；PCIe 6 加速器支持截至 2026 年仍在铺开。用于校准本章 ~25/50/100 的有效值。"
+      }
+    ],
+    "refsNote": "访问于 2026-12-19。工具/flag 以官方当前文档为准；本章模型与合成 trace 不是 benchmark。LMCache/Mooncake 的具体数字口径见各自章节与 check.refs。"
+  },
+  "lesson": {
+    "think": [
+      {
+        "q": "host memory 从 0 加到 400 GB，TTFT 大降，但输出 tokens/s 不一定同比例涨，最直接的原因是什么？",
+        "options": [
+          "输出 tokens/s 受 decode 等上限约束，host memory 只释放 prefill 能力",
+          "host memory 越多，prefill 越慢",
+          "TTFT 与 tokens/s 由同一个数决定"
+        ],
+        "answer": 0,
+        "why": "命中率↑ → 未命中 prefill↓ → TTFT↓；但输出 tokens/s = req/s × O，当 decode 上限（或 host-load/网络上限）成为最小值时，再加容量不会提高吞吐。Mooncake H=400→500 就是例子：TTFT 继续降，tokens/s 不变；LMCache 同置因仍有少量 miss prefill、共享 GPU 下 tokens/s 还会从 14,890 升到 18,130。",
+        "step": 5
+      },
+      {
+        "q": "8K prompt、prefill 60K tok/s/GPU 时，加载 KV 的回本带宽最接近？",
+        "options": [
+          "0.79 GB/s",
+          "5.90 GB/s",
+          "25 GB/s"
+        ],
+        "answer": 1,
+        "why": "回本带宽 = KV/token × prefill = 96 KiB × 60,000 / 1e9 ≈ 5.90 GB/s（LMCache 章按 59.7K 得 5.87）。0.79 GB/s 是 8K prefill 的数值；25 GB/s 是 200GbE/PCIe 4.0 的带宽。",
+        "step": 4
+      },
+      {
+        "q": "给 Mooncake 选 200G 还是 400G（以及 PCIe 5/6），第一步最合理的是？",
+        "options": [
+          "先算 QPS × KV 字节/请求与余量，再看 PCIe/NIC/拓扑的瓶颈",
+          "直接选 400G/PCIe 6，因为峰值更高",
+          "host DRAM 足够大，网络/PCIe 无所谓"
+        ],
+        "answer": 0,
+        "why": "网络/PCIe 要看端到端带宽预算与瓶颈；400G/PCIe 6 只有在高 QPS、长上下文或 PCIe/NIC 成为瓶颈时才回本；host memory 容量不能替代网络/PCIe 带宽。",
+        "step": 4
+      }
+    ],
+    "reflect": [
+      {
+        "id": "ke-r1",
+        "q": "你会怎样用一条真实 trace 决定 host memory 预算？",
+        "ref": "先重放 trace 得到 capacity→hit 曲线：固定缓存容量/策略，统计稳态命中率与命中长度；把 hit 代入 TTFT/tokens/s 模型，找出边际 hit 高、成本可接受的拐点（如 H=400 后 hit 饱和），再用目标链路验证。"
+      },
+      {
+        "id": "ke-r2",
+        "q": "你们的 workload 更像 8K 多轮/RAG，还是 32K+ 长上下文？这会怎样改变网络/PCIe 选型？",
+        "ref": "多轮/8K 的单请求 KV 约 0.84 GB：50 QPS 的 P→D 流量约 40 GB/s，1×400G 或 4×200G 可覆盖，PCIe 5.0 够用。32K 单请求 3.22 GB：50 QPS 约 161 GB/s，需要 8×400G 级别；128K 更大。长上下文优先 PCIe/网络余量与容量，短多轮优先命中率/成本。"
+      },
+      {
+        "id": "ke-r3",
+        "q": "什么时候你会建议关闭 LMCache/Mooncake，而不是继续调？",
+        "ref": "当 A/B 证明 hit 太低/缓存长期冷、prefill 已很便宜、系统已接近 decode-bound 且边际收益 < 成本、有效加载带宽低于回本带宽、或 TCO（DRAM/NIC/功耗/运维/PD 冗余）覆盖不了收益，且无法通过降配/调 P:D/缩小范围改善时，关闭或退回 baseline 比继续加硬件更合理。"
+      },
+      {
+        "id": "ke-r4",
+        "q": "如果要向老板解释 400G/PCIe 6 的 ROI，你会给哪三张图/哪几个数？",
+        "ref": "① trace 的命中率/工作集与容量拐点；② TTFT 分解（prefill vs load vs P→D transfer）与 B_need/余量，对比 200G/400G、PCIe 4/5/6；③ 输出 tokens/s 与 SLO goodput 的瓶颈图，以及 TCO（省下的 GPU 时间 vs 硬件/运维）。先证明瓶颈在链路，再谈升级。"
+      }
+    ],
+    "attribution": [
+      {
+        "id": "ke-a1",
+        "label": "模型与 KV 形状（96 KiB/token、8,590/182 tokens）决定容量与字节预算",
+        "bucket": "model",
+        "why": "KV/token 与 prompt/output 长度由模型和负载决定，直接决定工作集、单请求加载字节与网络 B_need；换模型/量化/上下文长度，所有账都要重算。"
+      },
+      {
+        "id": "ke-a2",
+        "label": "HBM/PCIe/NIC 的有效带宽与 GPU prefill/decode 速率决定 TTFT/tokens/s 上限",
+        "bucket": "gpu",
+        "why": "host DRAM 容量只是机会；KV 要经 PCIe/NVLink 或 RDMA 搬回 GPU，decode 与 prefill 能力由 GPU/网络硬件决定。PCIe 5/6、200G/400G/TE 87/190 都是这些约束的体现。"
+      },
+      {
+        "id": "ke-a3",
+        "label": "缓存策略、L1/L2、P:D 调度与路由决定命中率与有效吞吐",
+        "bucket": "engine",
+        "why": "同样的容量/链路，LRU/TTL/租户配额、L1/L2 分层、P:D 重配、cache-aware routing 会改变 hit 与瓶颈；fixed 4:4 比自动 3:5 少约 20% 吞吐，说明调度是引擎侧杠杆。"
+      }
+    ],
+    "summary": {
+      "brief": "评估 LMCache/Mooncake 要把 host memory 拆成容量（→命中率→省 prefill）、PCIe/NVLink 加载路径（→TTFT）与 NIC/TE 网络（→P→D/远端）三层，再与 decode 上限一起看 tokens/s；回本带宽 = KV/token × prefill（约 0.79/5.90 GB/s），200G=25、400G=50、PCIe 4/5/6≈25/50/100 GB/s；低命中、prefill 便宜、已接近 decode-bound 且边际收益 < 成本、链路/B_need 失配、PD 过度设计或 TCO/安全/运维不划算时，不应继续加缓存或升级网络。",
+      "detail": "本章用 8 GPU 教学模型：Qwen3-Coder-30B-A3B KV=96 KiB/token，prompt 8,590/output 182；合成 trace 500 prompt、Zipf 0.8、20k 请求、LRU，工作集 422.2 GB；H=400 GB 能放 473 个 prompt（容量占比 94.6%），命中率 98.0%。LMCache 同置 8 卡 vs Mooncake 8 卡自动 P:D：H=0→400 GB，LMCache 同置（共享 GPU）TTFT 1,073.8→55.0ms、tokens/s 1,267→14,890；Mooncake 1,083.5→64.7ms、1,186→12,000、P:D 7:1→3:5；H=400→500 时 Mooncake 的 tokens/s 封顶在 12,000（decode-bound），LMCache 同置仍有少量 miss prefill、tokens/s 从 14,890 升到 18,130。回本带宽=KV/token×prefill：8K/30K/60K → 0.79/2.95/5.90 GB/s；8K prompt 加载 32.2/16.1/8.1ms @25/50/100 GB/s，而 prefill@8K 为 1024ms。网络预算 B_need=QPS×prompt KV：8K@50QPS≈40GB/s（1×400G 或 4×200G）、32K@50QPS≈161GB/s（8×400G 级）；TE 4×200G=87、8×400G=190 GB/s；TE 降到 25GB/s 时 H=400 的 Mooncake tokens/s 5,388、req/s 29.6，P→D 成瓶颈。PCIe 4→5→6 把 LMCache TTFT 55.0→38.5→30.2ms，tokens/s 仍为 14,890——PCIe 6 买 TTFT/余量。失败/不划算条件：低 hit/冷缓存、prefill 便宜、接近 decode-bound 且边际收益 < 成本、容量饱和（+100GB 仅 +1.6pp hit）、B_need 失配/选型过度、固定 P:D、PD 过度设计、TCO 覆盖不了、隔离/版本/运维做不到。真实评估用 vLLM bench serve（--request-rate/--max-concurrency/--num-prompts/--metric-percentiles/--goodput）、SGLang server_traffic、LMCache bench engine + lmcache server --l1-size-gb/--eviction-policy、Mooncake trace/Store/TE 指标，固定 trace/硬件/SLO，报 P50/P99、hit、TTFT 分解、tokens/s、goodput 与成本；模型数字不是 benchmark。 口径：LMCache 同置 archetype 的 prefill+decode 共享 GPU（时间相加，保守）；Mooncake 的自动 P:D 是模型上界（真实调度器固定/粗粒度 P:D），且 P→D 交接、排队、查表、重叠均未计入；P:D 固定 4:4 与自动的差距是重配收益上界。"
+    },
+    "quiz": [
+      {
+        "q": "host memory 命中后，TTFT 中 KV 加载部分主要取决于？",
+        "options": [
+          "host DRAM 的 400 GB/s 通道带宽",
+          "命中 token 数 × KV/token ÷ 有效加载路径带宽（PCIe/NVLink/网络）",
+          "只取决于 GPU 的 HBM 带宽",
+          "只取决于 prefill 速度"
+        ],
+        "answer": 1,
+        "why": "加载路径是 PCIe/NVLink 或 RDMA；DRAM 通道带宽不是有效路径。LMCache L1→GPU 走 CUDA IPC，32K 的 3.22 GB 在 PCIe 4.0 x16 约 128.8ms，不是按 400 GB/s 算的 8.1ms。",
+        "section": "口径：TTFT、TPOT/TBT、tokens/s 与命中率要一起报"
+      },
+      {
+        "q": "H=400 GB、约 8,590-token prompt（8K 级）、8 GPU 下，把 Mooncake 的 TE 从 4×200G（87 GB/s）换成 1×200G（25 GB/s），本模型最直接的变化是？",
+        "options": [
+          "TTFT 降到 0",
+          "tokens/s 翻倍",
+          "P→D 传输成为吞吐瓶颈，req/s 约 29.6、tokens/s 约 5,388",
+          "decode GPU 成为瓶颈"
+        ],
+        "answer": 2,
+        "why": "P→D 必须搬整段 prompt KV；TE 25 GB/s 时网络上限 = 25e9/0.844 GB ≈ 29.6 req/s × 182 ≈ 5,388 tokens/s（其余约束更宽）；TE 87 GB/s 时该上限约 103 req/s，不再是瓶颈。",
+        "section": "带宽与路径：DRAM、PCIe 5/6、200G/400G 网络"
+      },
+      {
+        "q": "下面哪种情况最不可能从启用 LMCache/Mooncake 获得净收益？",
+        "options": [
+          "工作集远大于容量、几乎无复用且 TTL 很短",
+          "多轮对话的热前缀 + 高 QPS",
+          "长上下文共享前缀 + 需要隔离 prefill/decode 抖动",
+          "跨实例共享 system prompt + prefill 很贵"
+        ],
+        "answer": 0,
+        "why": "低命中/冷缓存意味着省下的 prefill 很少，但 host DRAM、NIC/Store 与运维成本照付；其余选项都有明确的复用与 SLO 价值。仍要用目标 trace 与 A/B 验证，不要直接照搬论文数字。",
+        "section": "什么时候不值得：回本带宽、命中率、decode 瓶颈与 TCO"
+      }
+    ],
+    "open": "用你手头一条真实 trace，写出你会报给老板的 5 个数（含口径与单位），并说明哪一个数最可能推翻「继续加 host memory」的结论。"
+  }
+}

@@ -1,0 +1,684 @@
+{
+  "kicker": "学习章节 · 认识 KVCache",
+  "title": "Mooncake：把 KVCache 当成一等公民",
+  "lead": "Kimi 的长上下文、共享前缀负载，把「怎么存 KV、怎么搬 KV、什么时候复用」变成了和算力同样重要的问题。Mooncake 的答案是 KVCache-centric：把 KV 当成可存储、可搬运、可调度的资源。本章先分清 FAST'25 论文、arXiv 2407.00079 v5 技术报告与 2026 年作为 vLLM/SGLang 基础设施的 Mooncake，再用一本账算清 P/D 配比、命中率、TTFT 与 Store 容量。读完你应能：解释三个版本/口径的差别；算命中率对 prefill 与吞吐的影响；说清 Transfer Engine 与 Mooncake Store 的分工。",
+  "why": {
+    "title": "为什么 Mooncake 把 KVCache 当一等公民",
+    "lead": "Mooncake 是 Moonshot AI 为 Kimi 打造的推理服务平台。它没有把优化重点只放在 attention kernel 或单请求延迟上，而是先看负载本身：输入很长、输出很短、前缀大量共享（arXiv 2407.00079 v5 §4.2 的 trace：平均输入 8,590 tokens、输出 182 tokens）。于是 KV cache 不再只是显存里的一块临时数据，而是需要被存储、搬运、复用和淘汰的一等资源。",
+    "signals": [
+      {
+        "value": "8,590 / 182",
+        "label": "真实 trace 的平均输入 / 输出 tokens（arXiv v5 §4.2）",
+        "detail": "arXiv 2407.00079 v5 的统计：平均输入 8,590 tokens、平均输出 182 tokens，输入约为输出的 47 倍。FAST'25 camera-ready 的 Table 2 按 workload 分列是 12,035/343、8,596/182、15,325/149；不同版本/切片的数字不同，本章算账统一用 arXiv v5 的 8,590/182。"
+      },
+      {
+        "value": "96 KiB/token",
+        "label": "锚点模型 Qwen3-Coder-30B-A3B 的 KV 账",
+        "detail": "48 层 × 4 KV heads × 128 × 2 B × K/V = 98,304 B。8,590-token 的输入对应约 0.844 GB 的 KV——KV 已经是每个请求几百 MB 到 GB 级的对象。"
+      },
+      {
+        "value": "34% → 55%",
+        "label": "单全局池从 1,000 块扩到 50,000 块的前缀命中率（arXiv v5 Table 1）",
+        "detail": "LRU、512 tokens/块（trace 的 hash 块）；100,000 块仍是 55%——50,000 块之后基本持平。FAST'25 的实验则给出全局缓存相对本地缓存命中率最高 2.36×（§5.3），口径不同。"
+      },
+      {
+        "value": "> 50%",
+        "label": "trace 中从未被复用的缓存块占比",
+        "detail": "arXiv v5 Figure 6：大量块一次都没被复用，少数热块被访问上万次。复制热块、换出冷块是调度的一部分，不能一刀切。"
+      }
+    ],
+    "thesis": [
+      "KVCache-centric：把 KV 当成有生命周期（生成、复用、搬运、淘汰）、有容量（DRAM/SSD）、有带宽（RDMA）、有调度目标（TTFT/TBT SLO）的资源。",
+      "PD 分离：prefill 是算力受限（大矩阵乘），decode 是显存带宽受限（逐 token 读权重与 KV）。拆成两个池可以独立扩缩容，代价是 KV 要跨池搬运、两池要按流量配比。",
+      "KV 池：GPU 集群里的 CPU DRAM、SSD 和 RDMA 网卡，在纯计算视角下常有富余；Mooncake 把它们组织成 near-GPU 的分布式 KV 缓存。",
+      "store more to compute less：多存一份 KV、多搬一次字节，换掉一次更贵的重算；但存储、传输、排队和调度都有代价，划不划算要算账。"
+    ],
+    "terms": [
+      {
+        "term": "KVCache-centric",
+        "meaning": "以 KV 的生命周期、复用和搬运为中心来组织调度、存储与传输，而不只优化单卡计算。"
+      },
+      {
+        "term": "PD 分离",
+        "meaning": "把 prefill（算力受限）和 decode（显存带宽受限）放在不同资源池，独立扩缩容；KV 需要从 P 传到 D。"
+      },
+      {
+        "term": "prefix 命中",
+        "meaning": "请求前缀的 KV 已经在池里，可以直接加载而不必重算。"
+      },
+      {
+        "term": "重算",
+        "meaning": "没有命中时，重新跑 prefill 生成 KV。"
+      },
+      {
+        "term": "TTFT / TBT",
+        "meaning": "首个 token 的时间、相邻 token 的时间；arXiv v5 §8.1.3 用 30 s 和 0.1 s/token 作为 SLO 例子。"
+      },
+      {
+        "term": "SLO",
+        "meaning": "Service Level Objective，服务目标（如延迟上限或达标率）。"
+      }
+    ],
+    "relation": [
+      "KV 章：为什么缓存比重算便宜；这里的 96 KiB/token 与全站锚点一致。",
+      "Prefix / Paged 章：块池、哈希链引用计数、LRU、block table；Mooncake Store 和 Conductor 的前缀复用建立在同样的块/哈希思想上。",
+      "LMCache 章：KV cache 管理层的另一种形态（L1/L2、跨实例复用、CacheGen/CacheBlend）；两者都常作为 vLLM/SGLang 的 KV 后端，但 Mooncake 更强调数据面与共享存储集群。",
+      "推理网络章：PD 分离、KV 传输与 TTFT；Transfer Engine 是把这些账落到 RDMA/NVLink 上的数据面。"
+    ],
+    "note": "本章事实截至 2026-12-19：FAST'25 camera-ready（2025-02）、arXiv 2407.00079 v5（2026-10-08）、Mooncake 官方 README 与设计文档。注意版本差异：8,590/182、34%→55%、75%/525%、预测式 early rejection 是 arXiv v5 的口径；FAST'25 的数字是 59%–498% effective request capacity 与 115%/107% more requests。所有数字都标了来源/量级，不把论文 benchmark 当今天的产品指标。"
+  },
+  "arch": {
+    "title": "从 FAST'25 论文到 2026 的基础设施",
+    "lead": "Mooncake 的材料有三个时间点：FAST'25 的 camera-ready 论文（2025-02）、arXiv 2407.00079 技术报告（2024 首发，v5 更新于 2026-10-08）、以及 2026 年的 README/设计文档。它们共享 KVCache-centric 的思想，但数字口径和组件职责都在变。读之前先记住：8,590/182、34%→55% 的命中率、75%/525%、预测式 early rejection 都是 arXiv v5 的口径；FAST'25 的数字是 59%–498% effective request capacity 与 115%/107% more requests。不要把两套混在一起，也不要把论文里的 Conductor 当成今天的调度器。",
+    "paperTitle": "FAST'25 论文（2025-02）：Trading More Storage for Less Computation",
+    "paper": [
+      "论文题目是 Mooncake: Trading More Storage for Less Computation — A KVCache-centric Architecture for Serving LLM Chatbot；核心是「用更多存储换更少计算」：把 CPU/DRAM/SSD/NIC 组成分布式 KV 池，分离 prefill/decode，Conductor 作为全局调度器。",
+      "Conductor 负责选 prefill/decode 实例、cache-aware 全局调度、热点块复制与冷块换出；SLO 不可达时直接返回 HTTP 429（§4.1）。这一版的 early rejection 是基于对 prefill/排队时间的预测做准入，不是后来的预测式 early rejection 章节。",
+      "实验用 dummy LLaMA3-70B 模型 + 真实 trace（Table 2：Conversation 12,035/343、Tool&Agent 8,596/182、Synthetic 15,325/149；Cache Ratio 40%/59%/66%）；Store 的 KVCache block size 设为 256。",
+      "结果：真实 trace 上有效请求容量提升 59%–498%（满足 SLO）；生产中 Kimi 在 A800/H800 上分别多处理 115%/107% 请求（对比之前的 vLLM 方案）；全局缓存比本地缓存命中率最高 2.36×、prefill 计算时间最多省 48%。",
+      "传输组件在 FAST'25 里就叫 Transfer Engine；没有 Messenger 这个名字，也没有 §7.3/§7.4 的预测式 early rejection 章节。"
+    ],
+    "arxivTitle": "arXiv 2407.00079（2024 首发，v5 2026-10-08）：KVCache-centric Disaggregated Architecture",
+    "arxiv": [
+      "这一版标题是 Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving。§4.2 的 trace 统计是平均输入 8,590 tokens、输出 182 tokens（约 47×）；Table 1 的单全局池 LRU 命中率在 1,000/10,000/50,000/100,000 块时是 34%/46%/55%/55%（50,000 块后基本持平，Inf 也是 55%）。",
+      "§8.1.3 用 10P+10D 对 20 个 vLLM 实例重放真实 trace，TTFT SLO 30 s、TBT SLO 0.1 s/token；Mooncake 约 100% 满足 TBT、vLLM 约 57%，在满足 SLO 下多处理约 75% 请求。端到端真实负载的统计是 7,955/194（§8 Table 2），和 §4.2 的 trace 统计略有不同。",
+      "§8.1.2 的长上下文模拟（16k/32k/64k/128k prompt、平均输出 512、约 50% 缓存命中）相对基线的吞吐提升 50%–525%；§7 研究 overload 下的预测式 early rejection（§7.3 load fluctuation、§7.4 基于预测的拒绝），论文自称还是初步研究。",
+      "这一版把 RDMA 传输组件叫 Messenger；还包含 3P+1D/2P+2D 的 public dataset 实验（§8.1.1）等更细的 overload 讨论。这些是 arXiv v5 的内容，不是 FAST'25 camera-ready 的内容。"
+    ],
+    "nowTitle": "2026：引擎之下的基础设施",
+    "now": [
+      "官方架构文档：Mooncake 是 vLLM/SGLang 等上层引擎之下的基础设施；它不替代引擎的模型执行与调度，而是提供跨节点数据搬运、分布式 KV 管理和资源池化。",
+      "组件全家桶：Transfer Engine（数据面：RDMA/TCP/NVLink/NVMe-oF/EFA 等）、Mooncake Store（分布式 KV 与权重存储）、Mooncake PG/EP（弹性分布式执行与容错 MoE）、Conductor（cache-aware router 的 KV-cache indexer）、Reshard（并行放置规划）。",
+      "Conductor 今天做什么：订阅推理引擎与存储后端的 KV 事件流，归一化不同引擎的哈希，维护跨实例、介质和 DP rank 的全局前缀表，回答「这个前缀在哪个实例、哪一层有最长可复用前缀？」。它不再做论文里的全局请求调度。",
+      "生态：vLLM 的 MooncakeConnector / MooncakeStoreConnector、SGLang 的 PD / HiCache / Elastic EP、LMCache 的 Store L2 adapter、TensorRT-LLM、LMDeploy、NIXL、PyTorch 生态等（2026 README 的集成列表）。",
+      "规模例子：官方 README 记录，2025-07 Kimi K2 在 128 张 H200 上以 PD 分离 + 大规模 EP 部署，prefill 约 224k tokens/s、decode 约 288k tokens/s（官方口径，具体配置见原文）。"
+    ],
+    "evolution": [
+      {
+        "dim": "定位",
+        "fast": "Kimi 的 KVCache-centric 推理服务平台（Trading More Storage for Less Computation）",
+        "arxiv": "同一架构的技术报告更新版（新增 overload / 预测式 early rejection 研究）",
+        "now": "vLLM/SGLang 等引擎之下的通信与存储基础设施"
+      },
+      {
+        "dim": "调度",
+        "fast": "Conductor 全局调度器：选 P/D、cache-aware 选址、热点复制、HTTP 429 准入",
+        "arxiv": "Conductor + 预测式 early rejection（§7）+ 负载波动研究",
+        "now": "调度留在引擎/router；Conductor 成为给 cache-aware router 的 KV-cache indexer"
+      },
+      {
+        "dim": "KV 存储",
+        "fast": "CPU DRAM/SSD + RDMA 的分布式 KV 池；Store block=256；全局缓存最高 2.36× 命中率",
+        "arxiv": "同一 KV 池；Table 1 的块数-命中率曲线（34%→55%）",
+        "now": "Mooncake Store：Master 控制面 + 客户端直传，多级、副本、lease、pin、HA"
+      },
+      {
+        "dim": "传输",
+        "fast": "Transfer Engine",
+        "arxiv": "Messenger（GPUDirect RDMA 组件）",
+        "now": "Transfer Engine：多传输、多 NIC 聚合、拓扑感知、failover"
+      },
+      {
+        "dim": "结果口径",
+        "fast": "真实 trace 有效请求容量 +59%–498%；生产多处理 115%/107% 请求",
+        "arxiv": "真实负载重放多处理约 75% 请求；长上下文模拟最高 525%",
+        "now": "官方 README 的 87/190 GB/s、Kimi K2 128×H200 等工程数字"
+      }
+    ],
+    "note": "读 Mooncake 材料时先看版本：FAST'25 camera-ready、arXiv v5、2026 README/设计文档是三个不同的口径。它们共享 KVCache-centric 思想，但实验数字、组件命名（Transfer Engine vs Messenger）、调度职责（Conductor 全局调度器 vs 今天的 KV-cache indexer）都变过。"
+  },
+  "store": {
+    "title": "Mooncake Store：Master 管目录，客户端直传数据",
+    "lead": "Mooncake Store 把一群客户端贡献的 DRAM/SSD 组织成分布式对象池。它把控制面和数据面分开：Master 只负责目录、分配、副本、淘汰、租约等元数据，真正的 KV 字节由客户端通过 Transfer Engine 直接搬。",
+    "roles": [
+      {
+        "name": "Master Service（控制面）",
+        "tag": "只管目录和策略",
+        "detail": "维护对象目录、空间分配、淘汰策略、副本状态、租约、租户配额和 segment 成员；PutStart 时选位置并返回副本描述符。它不转发对象字节。默认单 Master；HA 模式用 etcd 选主 + 备节点追赶/快照恢复。"
+      },
+      {
+        "name": "Client（数据面）",
+        "tag": "直接搬字节",
+        "detail": "上层应用通过 Client 发起 Put/Get；Client 也可以贡献一块注册内存作为 Store 的 segment。数据从客户端直接传到客户端，绕过 Master。Client 可以嵌在推理进程里（dummy/real 模式），也可以作为独立 Store 服务运行。"
+      }
+    ],
+    "flow": [
+      "写：PutStart（Master 分配 offset、选副本、返回描述符）→ 客户端用 Transfer Engine 直接写各副本 → PutEnd（成功）或 PutRevoke（失败）。",
+      "读：向 Master 查询可读副本描述符 → 客户端直接读；读取会延长 lease（默认 10 s），Get 超出 lease 会收到 LEASE_EXPIRED。",
+      "对象不可变：Put 成功后内容不再改变（除非删除/淘汰）；Get 返回完整、正确的数据。前缀哈希链把「同一段前缀的块」映射到同一 key，因此不同实例可以复用同一对象。",
+      "对象可以带可选 group：把一个逻辑缓存项拆成多个对象（如 K/V 张量、并行分片）时，共享同一个租约与生命周期提示；注意它是 best-effort 的，不是跨对象事务。"
+    ],
+    "tiers": [
+      {
+        "name": "DRAM",
+        "tag": "内存副本",
+        "detail": "默认的 memory 副本池；延迟最低、单位容量最贵。客户端可以贡献 DRAM（或加速器内存）segment。"
+      },
+      {
+        "name": "NoF / LOCAL_DISK",
+        "tag": "SSD offload",
+        "detail": "客户端拥有的 SSD 副本（NoF）与本地盘 offload（LOCAL_DISK，异步 SSD offload 协议）；把冷 KV 从 DRAM 换到 NVMe，扩大容量。对象存储 offload（oss/s3 等）也走 LOCAL_DISK 模型。"
+      },
+      {
+        "name": "DFS / DISK",
+        "tag": "共享文件系统 / 对象存储",
+        "detail": "共享分布式文件系统的 DFS 副本（分片文件或不可变 bucket 文件；部分仍是进行中/实验特性）与传统共享文件系统 DISK 副本；适合容量大、延迟要求较低的场景。"
+      },
+      {
+        "name": "多级策略",
+        "tag": "容量 vs 延迟",
+        "detail": "热 KV 放 DRAM、冷 KV 下沉 SSD/远端层；论文里也指出，等低层存储的 KV 可能违反 TTFT SLO——分层不是免费扩容。"
+      }
+    ],
+    "policies": [
+      {
+        "name": "副本",
+        "what": "同一对象可以放多份完整副本（多个 memory 副本，或 memory + NoF/DFS 的组合），用来分散读流量、提高可用性；PutStart 的请求副本数与可用性规则决定能接受几份。"
+      },
+      {
+        "name": "淘汰",
+        "what": "空间不足或达到高水位（默认 90%）时触发淘汰（默认淘汰 5%）；按 lease deadline 分桶、优先访问过期对象，活跃 lease 与 hard pin 受保护。"
+      },
+      {
+        "name": "lease",
+        "what": "读命中会延长 read lease（默认 10 s），保护进行中的读取；淘汰和普通 Remove 都会检查 lease。"
+      },
+      {
+        "name": "soft pin",
+        "what": "给重要对象的「软」优先级（如 system prompt）：淘汰时优先淘汰非 soft-pin 对象，非 soft-pin 不够时才淘汰它；默认 30 分钟，读不会续期，是运行时状态，不持久化到快照/HA。"
+      },
+      {
+        "name": "hard pin",
+        "what": "硬保护：容量驱动的淘汰直接跳过 hard-pin 对象，没有过期时间；显式 Remove 仍按正常规则（检查 lease/副本）。"
+      },
+      {
+        "name": "HA / 租户",
+        "what": "HA 模式用 etcd 选主、standby 追赶与快照/OpLog 恢复；多租户配额是可选的，按注册容量计算。"
+      }
+    ],
+    "capacity": {
+      "lead": "把容量换成 token：按锚点 96 KiB/token 和十进制 TB 计算。",
+      "rows": [
+        {
+          "pool": "1 TB",
+          "tokens": "10.17M tokens",
+          "contexts": "约 79 个 128k 上下文"
+        },
+        {
+          "pool": "10 TB",
+          "tokens": "101.7M tokens",
+          "contexts": "约 794 个 128k 上下文"
+        },
+        {
+          "pool": "100 TB",
+          "tokens": "1.02B tokens",
+          "contexts": "约 7,947 个 128k 上下文"
+        }
+      ],
+      "note": "一个 128k 上下文 ≈ 12.58 GB；1 TB KV 若全部本来要重算 ≈ 1,272 GPU 秒（prefill 8,000 tok/s，量级）。这是容量直觉，不是建议的部署规模。"
+    },
+    "storeMore": {
+      "title": "store more to compute less：存得更多，是为了算得更少",
+      "text": "Mooncake 的容量逻辑是：把本来会重复 prefill 的前缀、以及 GPU 集群里闲置的 CPU DRAM/SSD 利用起来。1 TB 的 KV 池 ≈ 10.17M tokens ≈ 1,272 GPU 秒的重算（按 8,000 tok/s/GPU）。如果这些 token 本来都要重算，多存 1 TB 相当于省下约 21 GPU 分钟——这是「全部命中」的上界；真实收益还要乘以命中率、扣掉传输、淘汰和排队。论文口径要注意版本：FAST'25 §5.3 的实验说明，本地缓存约 3M tokens 时多数负载达不到理论命中率的一半，约 50M tokens（至少 20 个节点 DRAM 聚合）才接近理论最大；全局缓存相对本地缓存命中率最高 2.36×、prefill 计算最多省 48%。arXiv v5 Table 1 的单池轨迹则是 1,000 块 34%、50,000 块 55%，100,000 块仍是 55%——容量买到的是递减的命中率。"
+    },
+    "note": "Store 是给 KV/权重/隐藏状态用的分布式对象缓存，不是通用数据库。Master 不搬数据，所以网络瓶颈不会因为加 Master 而消失；HA 选主期间也可能有请求失败。"
+  },
+  "transfer": {
+    "title": "Transfer Engine：多 NIC 聚合与拓扑感知",
+    "lead": "Transfer Engine（TE）是 Mooncake 的数据面：Segment 描述可被远程读写的地址空间，BatchTransfer 把一批读/写请求异步发出去。它按内存位置和拓扑选择传输路径，支持 TCP、RDMA、NVLink、NVMe-oF、EFA 等，并把多张 NIC 的带宽聚合起来。",
+    "abstractions": [
+      {
+        "name": "Segment",
+        "detail": "一段可被远程读写的地址空间：RAM Segment（DRAM/VRAM，buffer 注册后才能被 RDMA/NVLink 访问）或 NVMe-oF Segment（持久存储）。进程用 openSegment 引用远端 segment。"
+      },
+      {
+        "name": "BatchTransfer",
+        "detail": "一批异步 read/write，在多个不连续 buffer 之间搬数据；比一次一个 memcpy 更灵活，也更适合批量 KV 块。"
+      }
+    ],
+    "transports": "传输后端包括 TCP、RDMA（RoCE/IB）、AWS EFA、NVMe-oF、NVLink / 同机 NVLink、HIP（AMD）、同机共享内存等。元数据（segment/buffer/endpoint 的位置）可以走 etcd/Redis/HTTP，也可以用 P2PHANDSHAKE 点对点交换；元数据只负责「找到对方」，不承载大块数据。",
+    "topology": [
+      "为什么要拓扑：GPU/DRAM 到 NIC 的路径经过 PCIe switch 与 NUMA；选错 NIC 会绕远路，实际带宽被 PCIe/UPI 卡住。",
+      "拓扑感知：按内存与 NIC 的本地性选路径（正常走本地 NIC，故障时换备选；README 的 topology-aware path selection / automatic failover）；多 NIC 条带化把带宽聚合起来。",
+      "多 NIC 聚合 + 端点池 + 批量传输：一个 BatchTransfer 可以分摊到多张 NIC；它同时是 Store 和 PG 的数据面：PD 的 KV 迁移、Store 的副本搬运、权重分发都走 TE。",
+      "命名要看清版本：FAST'25 论文里的传输组件叫 Transfer Engine，arXiv v5 里叫 Messenger（GPUDirect RDMA）；2026 的开源实现是 Transfer Engine。它们对应同一条数据面职责，不是三个独立产品。"
+    ],
+    "bandwidth": {
+      "rows": [
+        {
+          "config": "4×200 Gbps RoCE",
+          "nominal": "100 GB/s",
+          "measured": "87 GB/s",
+          "efficiency": "约 87%",
+          "vsTcp": "TCP 的 2.4×"
+        },
+        {
+          "config": "8×400 Gbps RoCE",
+          "nominal": "400 GB/s",
+          "measured": "190 GB/s",
+          "efficiency": "约 48%",
+          "vsTcp": "TCP 的 4.6×"
+        }
+      ],
+      "workload": "测量口径：40 GB 数据（README 说约等于 LLaMA3-70B 在 128k tokens 下的 KV），RoCE 网络。换算：40 GB 在 87 GB/s 下约 0.46 s，在 190 GB/s 下约 0.21 s。",
+      "note": "名义线速按 1 Gbps = 0.125 GB/s 换算；87/190 GB/s 是官方 benchmark 的特定硬件/大块传输结果，不等于每个部署的 SLA。8×400 Gbps 只跑到名义的约 48%，说明 PCIe/NUMA/协议/消息大小/多 NIC 条带化都会吃掉带宽——要测自己的拓扑。"
+    },
+    "carries": [
+      "PD 分离的 KV 迁移与 Store 的读写副本（下一节会算 0.844 GB/请求的账）。",
+      "模型权重分发/同步：P2P Store、checkpoint-engine、RL trainer↔rollout 权重同步（2026 README 的集成列表）。",
+      "多模态 embedding、hidden states、MoE 的 EP dispatch/combine（PG/EP 也以 TE 为数据面）。",
+      "被 vLLM、SGLang、TensorRT-LLM、vLLM-Ascend、NIXL、LMCache 等集成（README 的生态列表）。"
+    ],
+    "note": "TCP 的正确性/通用性 + RDMA 的带宽/延迟是两种取舍；TE 不是「装了就有 87 GB/s」，还需要 NIC、拓扑、内存注册和消息大小都合适。"
+  },
+  "schedule": {
+    "title": "调度：PD 配比、cache-aware 路由与 early rejection",
+    "lead": "PD 分离把 prefill 和 decode 拆成两个资源池：prefill 是算力受限，decode 是显存带宽/容量受限，拆开可以独立扩缩容，也让长 prompt 不阻塞 decode 的 TBT。代价是 KV 要跨池搬、两池要按流量配比，而且过载时调度会变得很不一样。",
+    "pd": [
+      "prefill：把 prompt 的每个 token 算一遍，生成 KV；算力受限，长上下文时 attention 的平方项更重。",
+      "decode：逐 token 自回归，每步读权重与 KV；显存带宽/容量受限，batch 越大越能摊薄权重，但 TBT 和 KV 容量是上限。",
+      "拆开的好处：P/D 各自扩缩容；prefill 的抖动不直接打断 decode；论文用 CPP 把长上下文 prefill 切到多节点、用 layer-wise prefill 把 KV 传输与计算重叠。",
+      "拆开的代价：每次请求的整段 KV 要从 P 搬到 D（锚点模型 8,590 tokens ≈ 0.844 GB，87 GB/s 下约 9.7 ms）；两池配比失衡会以另一种延迟表现出来。"
+    ],
+    "paper": {
+      "title": "论文时代：Conductor 是全局调度器",
+      "points": [
+        "Conductor 选 P/D 实例对：cache-aware 全局调度同时看可复用前缀长度、实例负载和 TTFT SLO——复用最多不一定最快，排队也要算进去（FAST'25 §4.1）。",
+        "管 KV 的复制与换出：FAST'25 用启发式热点迁移把热块复制到多个节点，避免取数拥塞；冷块换出以降低占用（§4.2）。",
+        "过载时：FAST'25 在预测 prefill/排队时间后发现 SLO 不可达，就直接返回 HTTP 429；arXiv v5 §7 进一步研究预测式 early rejection（见下）。",
+        "P:D 配比：FAST'25 §5.5 在 16 节点（5P11D…11P5D）上发现 P/D≈1:1 时有效请求容量最高；加 P 降 TTFT 但升 TBT，反之亦然。arXiv v5 §8.1.1 则用 3P+1D / 2P+2D 做 public dataset 实验：3P+1D 相对 vLLM-[4M] 在 ArXiv/L-Eval 上吞吐提升 20%/40%，2P+2D 的 TBT 更低但 TTFT 更差——配比失衡会把一种延迟换成另一种。"
+      ],
+      "earlyTitle": "预测式 early rejection：arXiv v5 的补充研究",
+      "early": [
+        "为什么提前拒绝：prefill 与 decode 的调度有时间差。如果等 prefill 跑完才发现 decode 槽位不够，已经花掉的 prefill 就白算了；FAST'25 的 HTTP 429 在调度前评估 SLO，arXiv v5 进一步研究「prefill 完成之后 decode 会不会过载」。",
+        "朴素 early rejection 按当前 decode 负载拒绝，会让两池负载反相振荡（arXiv v5 §7.3 的 load fluctuation）。预测式版本改为预测 prefill 之后的 decode 负载再决定是否接收（§7.4）；论文实现的是 system-level 预测，假设每个请求 decode 时长均匀 t_d，request-level 的逐请求生成长度预测留作未来工作。",
+        "边界：这是 arXiv v5 的内容，论文自称 preliminary study；它不是 FAST'25 的章节，也不是今天某个产品里的开关名。"
+      ],
+      "results": [
+        {
+          "value": "115% / 107%",
+          "label": "更多请求（FAST'25 生产口径）",
+          "note": "Kimi 在 A800 / H800 集群上，对比此前基于 vLLM 的系统（FAST'25 摘要/§1；生产数据，不是 trace 重放）。"
+        },
+        {
+          "value": "59%–498%",
+          "label": "有效请求容量提升（FAST'25 真实 trace）",
+          "note": "满足 SLO 的真实 trace 实验；FAST'25 摘要/§5 的区间，具体随 workload 与阈值变化。"
+        },
+        {
+          "value": "75%",
+          "label": "更多请求（arXiv v5 真实负载重放）",
+          "note": "10P+10D 对 20 个 vLLM 实例，TTFT 30 s、TBT 0.1 s/token；Mooncake 约 100% 满足 TBT、vLLM 约 57%（arXiv v5 §8.1.3）。"
+        },
+        {
+          "value": "525%",
+          "label": "最高吞吐提升（arXiv v5 长上下文模拟）",
+          "note": "16k–128k prompt、平均输出 512、约 50% 缓存命中；相对基线的提升区间 50%–525%（arXiv v5 §8.1.2）。"
+        }
+      ],
+      "caveat": "两套数字来自不同版本，不能混用：FAST'25 的 115%/107% 是生产对比、59%–498% 是真实 trace 实验；arXiv v5 的 75%/525% 是后续技术报告的实验口径。它们都依赖具体负载、SLO、硬件与配置（FAST'25 用 LLaMA3-70B dummy，arXiv v5 用 LLaMA2-70B dummy，trace 统计也不同），不能当成 2026 年任意模型/集群的现成指标。"
+    },
+    "now": {
+      "title": "2026：Conductor 是给 cache-aware router 的 KV-cache indexer",
+      "points": [
+        "Conductor 订阅推理引擎与存储后端的 KV 事件流，归一化不同引擎的哈希，维护跨实例、介质和 DP rank 的全局前缀表；查询返回「最长可复用前缀 + 在哪一层」。",
+        "Router 用这个答案做 cache-aware 路由；引擎仍然自己调度 batch 和 prefill/decode。Conductor 不再选 P/D 实例对，也不做 early rejection。",
+        "它也不决定一个请求是否被接收，或 KV 块是否被淘汰：路由在 router，调度在引擎，存储生命周期在 Store。",
+        "从「全局调度器」到「前缀索引器」，Conductor 的角色变窄了，但「以 KV 为中心做决策」这条思路没有变。"
+      ],
+      "note": "一句话：论文的 Conductor 是全局调度器 + KV 生命周期管理者；2026 的 Conductor 是全局前缀索引器。两者共享「以 KV 为中心」的思想，但不是同一个职责。"
+    },
+    "ratio": [
+      "单位请求的 prefill GPU 秒 = (1 − h) × prompt / prefill_rate；decode GPU 秒 = output / decode_rate；两者之比就是同请求率下需要的 P:D 配比。",
+      "锚点 8,590 / 182、8,000 / 2,400 tok/s/GPU：h=0 时 14.16:1，h=30% 时 9.91:1，h=50% 时 7.08:1，h=90% 时 1.42:1，h=95% 时 0.71:1。",
+      "10P+10D 的利用在 h≈92.9% 时持平：低于它 prefill-bound，高于它 decode-bound。也就是说，PD 配比不是固定的 1:1，命中率、输入/输出长度、模型和 GPU 都会挪动它。",
+      "单卡速率的影响同样大：把 prefill 从 8,000 提到 20,000 tok/s/GPU（其余不变），h=50% 的平衡比会从 7.08:1 降到约 2.83:1；FAST'25 §5.5 在它的 workload 上测得 P/D≈1:1 最优。别照搬任何一组的比例，先按你的流量算。",
+      "TTFT ≈ 排队 + 缓存 KV 加载 + 未命中 prefill + P→D 传输（可被重叠）。命中率高能减 prefill，但缓存加载、传输和排队也可能成为新的瓶颈；论文特别提醒等低层 KV 可能违反 TTFT SLO。"
+    ],
+    "note": "论文里的 P:D 配比是预设的：FAST'25 §5.5 发现线上流量一段时间内较稳，因此固定 P/D、只在显著波动时切角色；arXiv v5 也用了 3P+1D/2P+2D/10P+10D 的预设。真实部署要按 SLO 和流量分布算，命中和传输都会改变答案。"
+  },
+  "reuse": {
+    "title": "复用的账：命中率、KV 字节与 store more to compute less",
+    "lead": "把前面的组件放到一本账里：一个 96 KiB/token 的 KV、一次 8,590-token 的输入、一个 10 TB 的 KV 池，分别值多少 GPU 秒、多少命中率、多少传输时间？下面的数字与 example/mooncake_sim.py 的 stdout 一致。",
+    "ledger": [
+      {
+        "label": "KV/token",
+        "value": "96 KiB",
+        "note": "Qwen3-Coder-30B-A3B：48 层 × 4 KV heads × 128 × 2 B × K/V = 98,304 B。"
+      },
+      {
+        "label": "单请求 prompt KV",
+        "value": "0.844 GB",
+        "note": "8,590 tokens；输出 182 tokens 的 KV ≈ 17.9 MB。"
+      },
+      {
+        "label": "整段 P→D 传输",
+        "value": "9.71 ms",
+        "note": "0.844 GB @ 87 GB/s（4×200 Gbps RoCE 官方 benchmark）；190 GB/s 时约 4.44 ms。"
+      },
+      {
+        "label": "重算整段 prompt",
+        "value": "1.074 s",
+        "note": "命中率 0%，8,000 tok/s/GPU；命中 50% 时未命中部分 0.537 s。"
+      },
+      {
+        "label": "回本带宽",
+        "value": "0.786 GB/s",
+        "note": "搬 1 token KV 的时间 = 重算 1 token 的时间；高于它，搬比算快（不含排队/控制开销）。"
+      },
+      {
+        "label": "1 TB KV",
+        "value": "10.17M tokens",
+        "note": "约 79 个 128k 上下文，或 1,272 GPU 秒的重算（prefill 8,000 tok/s）。"
+      },
+      {
+        "label": "trace 50,000 块（arXiv v5 Table 1）",
+        "value": "2.52 TB",
+        "note": "50,000 × 512 tokens × 96 KiB；对应 LRU 命中率 55%（1,000 块 34%，100,000 块仍 55%）。"
+      }
+    ],
+    "hitColumns": [
+      "命中率",
+      "未命中 tokens",
+      "prefill GPU 秒",
+      "缓存加载",
+      "TTFT 估算",
+      "P:D 平衡比",
+      "10P+10D 上限"
+    ],
+    "hitRows": [
+      [
+        "0%",
+        "8,590",
+        "1.074 s",
+        "0.00 ms",
+        "1083 ms",
+        "14.16 : 1",
+        "9.3 req/s（prefill）"
+      ],
+      [
+        "30%",
+        "6,013",
+        "0.752 s",
+        "2.91 ms",
+        "764 ms",
+        "9.91 : 1",
+        "13.3 req/s（prefill）"
+      ],
+      [
+        "50%",
+        "4,295",
+        "0.537 s",
+        "4.85 ms",
+        "551 ms",
+        "7.08 : 1",
+        "18.6 req/s（prefill）"
+      ],
+      [
+        "70%",
+        "2,577",
+        "0.322 s",
+        "6.79 ms",
+        "339 ms",
+        "4.25 : 1",
+        "31.0 req/s（prefill）"
+      ],
+      [
+        "90%",
+        "859",
+        "0.107 s",
+        "8.74 ms",
+        "126 ms",
+        "1.42 : 1",
+        "93.1 req/s（prefill）"
+      ],
+      [
+        "95%",
+        "430",
+        "0.054 s",
+        "9.22 ms",
+        "73 ms",
+        "0.71 : 1",
+        "131.9 req/s（decode）"
+      ]
+    ],
+    "takeaways": [
+      "命中率是 prefill GPU 秒的第一杠杆：50% 命中把 1.074 s 降到 0.537 s、10P+10D 上限从 9.3 提到 18.6 req/s；继续升到 95%，上限到 131.9 req/s，此时瓶颈翻到 decode。",
+      "传输很便宜但并非免费：50% 命中时缓存加载 + P→D 传输约 14.6 ms，占 TTFT 551 ms 的约 2.6%；命中率升到 95% 时，9.22 + 9.71 = 18.9 ms 变成 TTFT 73 ms 的约 26%。",
+      "store more to compute less 的上界好算（1 TB KV ≈ 1,272 GPU 秒），真实收益 = 命中率 × 省下的重算 − 存储/传输/淘汰/排队成本；arXiv v5 Table 1 的块命中率在 50,000 块后趋于平台（55%），FAST'25 §5.3 的全局缓存相对本地缓存命中率最高 2.36×、prefill 最多省 48%。",
+      "Mooncake 一直要在两个吞吐手段之间权衡：尽量复用 KV、尽量扩大 batch，都可能伤 TTFT/TBT；所以 P:D 配比、命中率和 batch 要一起看，而不是各自最大化。"
+    ],
+    "note": "数字与 example/mooncake_sim.py 一致；prefill/decode 速率与链路带宽是量级假设，8,590/182 与命中率来自 arXiv 2407.00079 v5（§4.2 / Table 1）；块数→TB 用的是 trace 的 512-token hash 块口径（FAST'25 实验里的 Store block size 是 256）；FAST'25 与 arXiv v5 的实验数字不同，正文已分开。"
+  },
+  "calc": {
+    "title": "互动：P/D 配比 × 命中率，算 TTFT 与吞吐",
+    "lead": "调 prompt（默认 8,590 tokens）/ output（182 tokens）长度、命中率、P/D 卡数、单卡速率、KV 大小和链路带宽，看一个请求的 prefill GPU 秒、缓存加载、P→D 传输、TTFT 估算、吞吐上限与 P:D 平衡比怎么变。默认值与 example/mooncake_sim.py 相同。",
+    "defaults": {
+      "prompt": 8590,
+      "output": 182,
+      "kvKiB": 96,
+      "prefillTokS": 8000,
+      "decodeTokS": 2400,
+      "linkGBps": 87,
+      "pGpus": 10,
+      "dGpus": 10,
+      "hit": 0.5
+    },
+    "linkOptions": [
+      {
+        "value": 10,
+        "label": "10 GB/s · 保守/拥塞"
+      },
+      {
+        "value": 25,
+        "label": "25 GB/s · 单 200G NIC 级"
+      },
+      {
+        "value": 87,
+        "label": "87 GB/s · 4×200G RoCE"
+      },
+      {
+        "value": 190,
+        "label": "190 GB/s · 8×400G RoCE"
+      }
+    ],
+    "note": "简化：TTFT 串行 = 未命中 prefill + 缓存 KV 加载 + 整段 prompt KV 传 D；忽略排队、批处理、控制面和 layer-wise 重叠。默认 8,590/182 来自 arXiv v5，96 KiB/token 来自锚点模型；单卡速率与带宽是量级假设，不是 benchmark。改动即算，不自动播放。"
+  },
+  "codeSection": {
+    "title": "仿真代码：把 Mooncake 账本跑一遍",
+    "lead": "example/mooncake_sim.py 用纯标准库、确定性、带断言，把本章的账跑一遍：KV/token、命中率→prefill GPU 秒与 TTFT、P:D 平衡比、KV 传输 vs 重算、Store 容量与 trace 前缀命中率。网页里的示例输出就是它的真实 stdout。",
+    "file": "example/mooncake_sim.py",
+    "run": "python3 example/mooncake_sim.py",
+    "notes": [
+      "KV 账：由 48 层 × 4 KV heads × 128 × 2 B × K/V 推出 96 KiB/token；8,590-token prompt 的 KV 为 0.844 GB。",
+      "命中率表：0/30/50/70/90/95% 下的未命中 token、prefill GPU 秒、缓存加载与串行 TTFT；断言命中率越高，prefill GPU 秒越少。",
+      "P:D 平衡：prefill 8,000 tok/s/GPU、decode 2,400 tok/s/GPU、10P+10D；输出 P:D 比、吞吐上限与瓶颈；断言低命中 prefill-bound、95% 命中 decode-bound、交叉点约 92.9%。",
+      "传输 vs 重算：0.844 GB 在 87/190/10 GB/s 下与 1.074 s 重算对比；回本带宽 0.786 GB/s；并给出 40 GB 数据在 87/190 GB/s 下的官方口径换算。",
+      "Store 容量：1 TB → 10.17M tokens → 79 个 128k 上下文；10 TB → 794 个；arXiv v5 Table 1 的块数 × 512 tokens → 50.3 GB / 503 GB / 2.52 TB / 5.03 TB 与 LRU 命中率 34/46/55/55%（50,000 块后持平）。"
+    ],
+    "note": "脚本不依赖 GPU/torch，不需要联网；输出使用十进制 GB/TB 与 KiB，容量标注不会混用二进制单位。数据口径：8,590/182 与命中率来自 arXiv 2407.00079 v5（§4.2 / Table 1）；速率与带宽是量级假设。"
+  },
+  "check": {
+    "title": "自查清单与自问",
+    "lead": "能不看资料回答下面几条，并把「FAST'25 / arXiv v5 / 2026 现状」「控制面 / 数据面」「命中率 / P:D 配比 / TTFT」说清楚，说明你已经会从账本理解 Mooncake，而不是只会背组件名。",
+    "checklist": [
+      "能说出 Mooncake 为什么是 KVCache-centric：KV 的生命周期/容量/带宽/调度与 prefill 重算的关系。",
+      "能一句话区分 FAST'25 论文、arXiv 2407.00079 v5 技术报告与 2026 的 Mooncake：各自的时间、数字口径与 Conductor 职责。",
+      "能画出 Store 的控制面/数据面：Master 管什么、客户端直传什么；DRAM/SSD 多级如何扩容。",
+      "能解释 lease、soft pin、hard pin、淘汰水位与副本的作用，以及它们如何保护热点前缀。",
+      "能解释 TE 的 Segment/BatchTransfer、多 NIC 聚合、拓扑感知，以及 87/190 GB/s 的测试口径。",
+      "能算 96 KiB/token 下 8,590-token prompt 的 KV（0.844 GB），以及 1 TB Store 能装多少 token。",
+      "能推导 P:D 平衡比与命中率的关系，并解释为什么 10P+10D 低命中时是 prefill-bound、95% 时是 decode-bound。",
+      "能说明 early rejection 为什么需要预测，以及 75%/525%（arXiv v5）与 115%/107%、59%–498%（FAST'25）的限定条件。"
+    ],
+    "questions": [
+      {
+        "q": "搬 KV 比重算便宜，为什么 Mooncake 还要认真设计 Store 的容量、淘汰和 pin？",
+        "a": "因为搬得便宜只是单位字节的成本。真实收益取决于命中率：只有被复用的前缀才省下 prefill；容量、淘汰与 pin 决定哪些前缀能活到下一次请求。低层/远端 KV 的等待、网络拥塞和排队可能让 TTFT 变差（论文也提醒这一点）。此外副本和 lease 影响可用性、读取并发与热点拥塞。Store 决定「能不能命中、命中后多快拿到」，不只是「能不能搬」。"
+      },
+      {
+        "q": "FAST'25 的早期拒绝、arXiv v5 的预测式 early rejection、2026 的 Conductor，三者是什么关系？",
+        "a": "FAST'25 里 Conductor 是全局调度器；它预测 prefill/排队时间，SLO 不可达时直接返回 HTTP 429——这是调度前的准入，不是后来的预测式 early rejection 章节。arXiv v5 在同一架构上进一步研究（§7）：朴素 early rejection 按当前 decode 负载拒绝会引起 load fluctuation，预测式版本改为预测 prefill 完成后的 decode 负载，论文自称初步研究。2026 的 Conductor 是给 cache-aware router 用的 KV-cache indexer，不负责请求准入；调度与准入在引擎/router。三者共享「以 KV 和缓存状态做决策」的思想，但版本和职责不同。"
+      },
+      {
+        "q": "10P+10D、50% 命中率下 prefill-bound，应该加 P 还是加 D？",
+        "a": "按默认参数，prefill 容量 18.6 req/s、decode 容量 131.9 req/s，先加 P 能直接提高上限；大约加到 71P+10D（P:D ≈ 7.08:1）才和 decode 配平，或者把多余的 D 换成 P。但要不要配平取决于目标吞吐/SLO：如果流量只需要 15 req/s，10P+10D 并不「浪费」，也无需加卡。更高命中率会降低所需 P（h=90% 时 1.42:1），而把 prefill 调到 20,000 tok/s/GPU 会让 h=50% 的平衡比降到约 2.83:1。所以先看流量、命中率与单卡速率，再定配比；FAST'25 §5.5 在它的 workload 上测到 P/D≈1:1 最优。"
+      },
+      {
+        "q": "Store 的 HA 模式能保证什么、不能保证什么？",
+        "a": "能保证：Master 元数据用 etcd 选主、standby 追赶 + 快照/OpLog 恢复，避免单点；读还要有可访问的副本。不能保证：选主/恢复/客户端重连期间请求可能失败；恢复依赖 coordination backend 和完整历史；快照不保存所有运行时状态（如 soft pin 是 runtime-only）；Master 只是控制面，数据副本不可达时仍读不到。"
+      },
+      {
+        "q": "为什么说 87 GB/s 不是「有 4×200 Gbps 就一定跑得到」？",
+        "a": "87 GB/s 是官方在特定硬件、40 GB 大块、RoCE 网络下的 benchmark。你的实际带宽取决于 GPU/DRAM 到 NIC 的拓扑（NUMA/PCIe）、NIC 数与条带化、传输协议、消息大小、内存注册、并发等；8×400 Gbps 的 190 GB/s 也只有名义 400 GB/s 的约 48%。要测自己的集群，不要拿 benchmark 当 SLA。"
+      }
+    ],
+    "refs": [
+      {
+        "label": "FAST'25 论文（2025-02）：Mooncake: Trading More Storage for Less Computation — A KVCache-centric Architecture for Serving LLM Chatbot",
+        "url": "https://www.usenix.org/system/files/fast25-qin.pdf",
+        "note": "FAST'25 camera-ready 口径：Conductor 全局调度器、HTTP 429 准入、Transfer Engine、LLaMA3-70B dummy、Table 2 workload；115%/107% more requests、59%–498% effective request capacity、全局缓存 2.36× 命中率/48% prefill 节省、P/D≈1:1（§5.5）。"
+      },
+      {
+        "label": "arXiv 2407.00079（v5, 2026-10-08）：Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving",
+        "url": "https://arxiv.org/abs/2407.00079",
+        "note": "arXiv v5 口径：§4.2 trace 8,590/182、Table 1 LRU 34%/46%/55%/55%、75% more requests（10P+10D vs 20 vLLM）、50%–525% 长上下文模拟、§7 预测式 early rejection、Messenger、3P+1D/2P+2D。"
+      },
+      {
+        "label": "Mooncake GitHub README（2026-12）",
+        "url": "https://github.com/kvcache-ai/Mooncake",
+        "note": "2026 现状：基础设施定位、TE 87/190 GB/s、Store/EP/PG 亮点、生态集成与更新；40 GB = LLaMA3-70B 128k KV 的口径。"
+      },
+      {
+        "label": "Mooncake Architecture（设计文档）",
+        "url": "https://kvcache-ai.github.io/Mooncake/design/architecture.html",
+        "note": "TE / Store / PG / EP / Conductor / Reshard 的职责与设计原则；Conductor 是 cache-aware routing 的全局前缀索引（事件流、归一化哈希、按实例/介质/DP rank 查询）；2026 基础设施定位。Conductor 专页：https://kvcache-ai.github.io/Mooncake/design/conductor/index.html"
+      },
+      {
+        "label": "Mooncake Store 设计文档",
+        "url": "https://kvcache-ai.github.io/Mooncake/design/store/mooncake-store.html",
+        "note": "Master/Client 分工、PutStart/Get、副本、淘汰（90%/5%）、lease 10 s、soft/hard pin、多级存储与 HA 前提。"
+      }
+    ],
+    "refsNote": "以上链接访问于 2026-12-19；FAST'25、arXiv v5 与 2026 文档口径不同，正文已区分。"
+  },
+  "lesson": {
+    "think": [
+      {
+        "q": "真实 trace 的平均输入 8,590 tokens、输出 182 tokens（arXiv v5 §4.2）。如果前缀能命中缓存，最先被省掉的主要是什么？",
+        "options": [
+          "重复输入 token 的 prefill 计算",
+          "decode 每步读取权重的带宽",
+          "P→D 的 KV 传输本身"
+        ],
+        "answer": 0,
+        "why": "前缀命中的是已经算好的 KV：请求可以直接加载它，不用重跑这些输入 token 的 prefill。decode 的权重读取和 KV 传输仍会发生（整段 prompt KV 仍要传到 decode），所以省掉的主要是重复 prefill 的算力。",
+        "step": 5
+      },
+      {
+        "q": "4×200 Gbps 的 RDMA 网络单向名义带宽约 100 GB/s。Transfer Engine 测得 87 GB/s，最合理的解释是？",
+        "options": [
+          "单张 200 Gbps 网卡的上限就是 87 GB/s",
+          "TCP 也能达到 87 GB/s，RDMA 没带来提升",
+          "多 NIC 聚合后接近线速，但协议/拓扑/PCIe 等仍有损耗"
+        ],
+        "answer": 2,
+        "why": "4×200 Gbps = 100 GB/s 名义带宽；87 GB/s 约 87%，说明多 NIC 聚合有效且接近线速。README 同时说它约为 TCP 的 2.4×，所以 TCP 远低于 87 GB/s。单张 200 Gbps 网卡名义只有 25 GB/s。",
+        "step": 3
+      },
+      {
+        "q": "把前缀命中率从 34% 提到 55%，在 P:D 分离下最直接的影响是？",
+        "options": [
+          "decode 的显存占用按比例下降",
+          "prefill 要重算的 token 变少，P 池需求下降，P:D 平衡更偏向 D",
+          "P→D 的 KV 传输字节数按比例下降"
+        ],
+        "answer": 1,
+        "why": "命中的前缀直接从池里加载，未命中 token 变少，prefill GPU 秒下降，同请求率下需要的 P 卡减少，所以 P:D 比向 decode 倾斜。decode 的 KV 容量和 P→D 整段 KV 传输不会因为前缀命中而按比例减少——输出的 KV 仍要生成，整段 prompt KV 仍要传给 decode。",
+        "step": 5
+      }
+    ],
+    "reflect": [
+      {
+        "q": "为什么说 Mooncake 的 Conductor 在 FAST'25、arXiv v5 与 2026 文档里不是同一个角色？读一个系统时，怎样避免把历史架构当成现状？",
+        "ref": "FAST'25 里 Conductor 是全局调度器，选 prefill/decode 实例、做 cache-aware 全局调度与热点复制，SLO 不可达时返回 429；arXiv v5 在同一架构上加入预测式 early rejection 研究（§7）；2026 文档里它是给 cache-aware router 的 KV-cache indexer，只维护全局前缀表并回答查询。读系统时先看材料日期与版本，再找「定位/组件职责/调度归属」的变化：这是论文原型、生产系统，还是引擎下的基础设施；调度在 Conductor 还是在 vLLM/SGLang/router。",
+        "id": "mooncake-r1"
+      },
+      {
+        "q": "Store 把 DRAM 与 SSD 做成多级 KV 池。什么时候「存得更多」不会带来「算得更少」，反而让 TTFT 更差？",
+        "ref": "当命中率没有提高（冷数据/长尾块不被复用）时，扩容只是占用资源；当命中但 KV 在 SSD/远端层，取数等待和网络拥塞进入 TTFT——论文明确说等低层 KV 可能违反 TTFT SLO；当热点块没有副本、所有请求都去同一节点取数，也会排队；淘汰/pin/lease 配置不当会让本该命中的前缀提前被淘汰。FAST'25 §5.3 也从另一面说明容量的价值：本地缓存约 3M tokens 时多数负载达不到理论命中率的一半，约 50M tokens（至少 20 个节点 DRAM 聚合）才接近理论最大；全局缓存相对本地缓存命中率最高 2.36×、prefill 最多省 48%。",
+        "id": "mooncake-r2"
+      },
+      {
+        "q": "如果流量从「短输入短输出」变成「长输入短输出」，P:D 配比应该怎么变？命中率会怎样影响这个决定？",
+        "ref": "P 的需求 ≈ (1−h)·prompt/prefill_rate，D 的需求 ≈ output/decode_rate。输入变长、输出变短会显著提高 P:D 平衡比（需要更多 P）；命中率提高会降低 P 的需求，使配比向 D 倾斜。以 8,590/182 的锚点负载、8,000/2,400 tok/s/GPU 为例，h=50% 时约 7.08:1，h=90% 时约 1.42:1；把 prefill 提到 20,000 tok/s/GPU 则 h=50% 降到约 2.83:1。FAST'25 §5.5 在 16 节点、synthetic workload 上测得 P/D≈1:1 最优——那是在它的 workload 与硬件假设下。所以先算负载与命中率，再定 P:D；不要默认 1:1，也不要照搬本章算例的 7:1。",
+        "id": "mooncake-r3"
+      },
+      {
+        "q": "FAST'25 的 115%/107% 与 arXiv v5 的 75%/525% 分别是什么口径？把其中一组复述成「Mooncake 现在能提升 5 倍」会丢掉哪些限定？",
+        "ref": "FAST'25：115%/107% 是生产集群（A800/H800）对比此前 vLLM 方案的 more requests；59%–498% 是真实 trace 上、满足 SLO 的 effective request capacity 区间。arXiv v5：75% 是 10P+10D 对 20 个 vLLM 实例重放真实负载、TTFT 30 s/TBT 0.1 s/token 下的结果；525% 是 16k–128k prompt、平均输出 512、约 50% 缓存命中、长上下文模拟中的最高吞吐提升（区间 50%–525%）。两组都来自 trace 重放/特定集群与 dummy 模型（FAST'25 用 LLaMA3-70B dummy；arXiv v5 用 LLaMA2-70B dummy），不是 2026 年任意模型/集群/产品开关的现成指标；脱离负载、SLO、硬件与配置谈倍数会误导。",
+        "id": "mooncake-r4"
+      }
+    ],
+    "attribution": [
+      {
+        "id": "mc-m1",
+        "label": "长上下文/共享前缀的负载形态与 96 KiB/token 的 KV 结构（模型与 token 分布）",
+        "bucket": "model",
+        "why": "模型层决定 KV per token（层数、KV heads、head_dim、精度）和负载的输入/输出长度、前缀共享度；这决定 Mooncake 有没有得缓存、能省多少。"
+      },
+      {
+        "id": "mc-g1",
+        "label": "prefill/decode 的计算特性、HBM 容量与多 NIC/PCIe 拓扑",
+        "bucket": "gpu",
+        "why": "prefill 算力与 decode 显存带宽决定单位请求的 GPU 秒和 P:D 需求；HBM 容量限制 decode batch 与 KV 驻留；87/190 GB/s 能否兑现取决于 NIC/PCIe/NUMA 拓扑。"
+      },
+      {
+        "id": "mc-e1",
+        "label": "Store 的 Master/淘汰/pin/lease、cache-aware 路由与 P:D 资源池配比",
+        "bucket": "engine",
+        "why": "Store 的分配/副本/淘汰/lease/pin 决定 KV 能不能命中、能留多久；Conductor/router 决定请求去哪个实例；P:D 配比、PD 调度与 TTFT/TBT SLO 是引擎与基础设施层的策略。"
+      }
+    ],
+    "summary": {
+      "brief": "Mooncake 的 KVCache-centric 思想是：用 PD 分离、分布式 KV 池与高速数据面，把「重算」换成「复用」；FAST'25 论文（115%/107%、59%–498%）、arXiv v5（8,590/182、34%→55%、75%/525%、预测式 early rejection）与 2026 的基础设施（Transfer Engine 87/190 GB/s、Store、Conductor 变成 cache-aware router 的 KV-cache indexer）是三个口径。命中率是 P:D 配比与 TTFT 的主杠杆。",
+      "detail": "FAST'25 论文（2025-02，Trading More Storage for Less Computation）把 Mooncake 讲成 Kimi 的 KVCache-centric 分离式架构：prefill/decode 分池，CPU/DRAM/SSD/NIC 组成分布式 KV 池，Conductor 作为全局调度器选 P/D 实例、做 cache-aware 全局调度与热点复制/换出，SLO 不可达时返回 HTTP 429；实验用 dummy LLaMA3-70B 与三组 trace（Conversation 12,035/343、Tool&Agent 8,596/182、Synthetic 15,325/149），真实 trace 上有效请求容量提升 59%–498%，生产中 Kimi 在 A800/H800 上分别多处理 115%/107% 请求，全局缓存相对本地缓存命中率最高 2.36×、prefill 最多省 48%；P/D≈1:1 时有效请求容量最高（§5.5），传输组件叫 Transfer Engine。arXiv 2407.00079 v5（2026-10-08，KVCache-centric Disaggregated Architecture）给出另一组口径：trace 平均输入 8,590/输出 182，Table 1 的单全局池 LRU 命中率在 1,000/10,000/50,000/100,000 块时是 34%/46%/55%/55%；§8.1.3 用 10P+10D 对 20 个 vLLM 实例重放真实负载、TTFT 30 s/TBT 0.1 s/token，Mooncake 约 100% 满足 TBT、vLLM 约 57%，多处理约 75% 请求；§8.1.2 的长上下文模拟（16k–128k prompt、输出 512、50% 缓存）吞吐提升 50%–525%；§7 研究 overload 下的预测式 early rejection（朴素版本会引起 load fluctuation，预测式版本预测 prefill 之后的 decode 负载，system-level 预测假设 decode 时长均匀 t_d），论文自称初步研究；这一版把传输组件叫 Messenger。2026 的 Mooncake 是 vLLM/SGLang 等引擎之下的基础设施：Transfer Engine 提供多传输（TCP/RDMA/NVLink/NVMe-oF/EFA 等）、多 NIC 带宽聚合、拓扑感知与 failover，4×200 Gbps RoCE 实测 87 GB/s、8×400 Gbps RoCE 实测 190 GB/s（40 GB 数据，约 TCP 的 2.4×/4.6×）；Mooncake Store 用 Master 控制面（目录/分配/副本/淘汰/lease/tenant quota，不转发数据）+ 客户端直传组织 DRAM/NoF/LOCAL_DISK/DFS 多级 KV 池，支持副本、lease（默认 10 s）、soft pin（运行时淘汰优先级，默认 30 分钟，不持久化）、hard pin（容量淘汰跳过）、可选 group 与 HA；Conductor 现在是给 cache-aware router 的 KV-cache indexer，订阅引擎/存储后端的 KV 事件、归一化哈希、维护跨实例/介质/DP rank 的全局前缀表；另有 PG/EP 做弹性 MoE 执行、Reshard 做并行放置。账本：锚点 Qwen3-Coder-30B-A3B 的 KV = 96 KiB/token（48 层 × 4 KV heads × 128 × 2 B × K/V）；8,590-token prompt KV ≈ 0.844 GB；87 GB/s 下整段 P→D 传输约 9.71 ms、190 GB/s 约 4.44 ms，而重算整段约 1.074 s（8,000 tok/s/GPU 假设），回本带宽约 0.786 GB/s。命中率 0/30/50/70/90/95% 对应 prefill GPU 秒 1.074/0.752/0.537/0.322/0.107/0.054 s、10P+10D 上限 9.3/13.3/18.6/31.0/93.1/131.9 req/s，P:D 平衡比 14.16/9.91/7.08/4.25/1.42/0.71 : 1；10P+10D 在 h≈92.9% 从 prefill-bound 翻为 decode-bound（decode 2,400 tok/s/GPU 假设；若 prefill 为 20,000 tok/s/GPU，h=50% 的平衡比约 2.83:1）。Store 容量：1 TB ≈ 10.17M tokens ≈ 79 个 128k 上下文 ≈ 1,272 GPU 秒重算，10 TB ≈ 101.7M tokens ≈ 794 个；trace 的 1,000/10,000/50,000/100,000 个 512-token 块（按 96 KiB/token 换算 50.3 GB/503 GB/2.52 TB/5.03 TB）对应 LRU 命中率 34/46/55/55%（50,000 块后持平）。所有数字是量级/示例，三套来源已分开标注。"
+    },
+    "quiz": [
+      {
+        "q": "关于 Mooncake 的 Conductor，哪句最准确？",
+        "options": [
+          "它一直是 Mooncake 内部的全局请求调度器",
+          "FAST'25 论文里它是全局调度器；2026 文档里它是给 cache-aware router 用的 KV-cache indexer",
+          "它现在只负责 Mooncake Store 的 SSD 淘汰"
+        ],
+        "answer": 1,
+        "why": "论文的 Conductor 为请求选择 prefill/decode 实例，并做缓存复制/换出和 early rejection；2026 的 Conductor 订阅引擎/存储后端的 KV 事件、维护全局前缀表，供 router 查询可复用前缀。调度与准入已回到引擎/router。",
+        "section": "从 FAST'25 论文到 2026 的基础设施"
+      },
+      {
+        "q": "Mooncake Store 里，Master 的角色是？",
+        "options": [
+          "既管对象目录，也转发 KV 字节",
+          "只把 KV 存进 GPU HBM",
+          "管对象目录、分配、副本、淘汰与 lease，客户端通过 Transfer Engine 直接传数据"
+        ],
+        "answer": 2,
+        "why": "Master 是控制面：返回副本描述符、做分配/淘汰/租约；它不承载对象字节。数据由客户端直接读写（绕过 Master），这也是 Store 能利用多 NIC 聚合带宽的原因。",
+        "section": "Mooncake Store：Master 管目录，客户端直传数据"
+      },
+      {
+        "q": "Transfer Engine 在 4×200 Gbps RoCE 上达到 87 GB/s，最关键的机制是？",
+        "options": [
+          "多 NIC 带宽聚合 + 拓扑感知地选路径，尽量走本地 NUMA/PCIe",
+          "把所有 KV 字节先经 Master 转发再落盘",
+          "用单条 TCP 连接串行传输"
+        ],
+        "answer": 0,
+        "why": "87 GB/s 来自多 NIC 聚合与拓扑感知的网络路径；Master/元数据只负责定位，不承载大块数据。所有字节经 Master 转发会增加延迟和瓶颈，与 TE 的设计相反。",
+        "section": "Transfer Engine：多 NIC 聚合与拓扑感知"
+      }
+    ],
+    "open": "如果明天要把 Mooncake 接进你们的生产，你会先验证哪三个指标？什么情况下会决定暂不上 Mooncake？"
+  }
+}

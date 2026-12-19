@@ -410,6 +410,18 @@ def build_eval() -> dict:
     return build_doc_sim("eval")
 
 
+def build_lmcache() -> dict:
+    return build_doc_sim("lmcache")
+
+
+def build_mooncake() -> dict:
+    return build_doc_sim("mooncake")
+
+
+def build_kveval() -> dict:
+    return build_doc_sim("kveval")
+
+
 def build_glossary() -> dict:
     """Chapter-grouped proper nouns / abbreviations for the #glossary tool page."""
     here = Path(__file__).resolve().parent
@@ -632,7 +644,7 @@ def check_question_numbers(data: dict) -> None:
 
 def check_sim_units(data: dict) -> None:
     """The generated sim stdout must use decimal GB, not mislabeled GiB."""
-    for ch in ("gpu", "train", "transformer", "engine", "eval"):
+    for ch in ("gpu", "train", "transformer", "engine", "eval", "lmcache", "mooncake", "kveval"):
         out = data[ch].get("simOutput", "")
         assert "GB" in out, f"{ch}: simOutput should use GB"
         assert "GiB" not in out, f"{ch}: simOutput still contains GiB"
@@ -646,7 +658,8 @@ def check_sim_units(data: dict) -> None:
 # the page a reference for what is taught, not an invented mini-dictionary.
 GLOSSARY_CHAPTERS = [
     "gpu", "npu", "cuda", "transformer", "anatomy", "train",
-    "engine", "kv", "prefix", "paged", "net", "nccl", "ecn", "opt", "eval",
+    "engine", "kv", "prefix", "paged", "lmcache", "mooncake", "kveval",
+    "net", "nccl", "ecn", "opt", "eval",
 ]
 GLOSSARY_MARKDOWN = {
     "kv": ("KV_CACHE_READING.md", "kv_cache.py", "steps.json"),
@@ -726,9 +739,12 @@ def main() -> None:
         "opt": build_opt(),
         "engine": build_engine(),
         "eval": build_eval(),
+        "lmcache": build_lmcache(),
+        "mooncake": build_mooncake(),
+        "kveval": build_kveval(),
         "glossary": build_glossary(),
     }
-    for ch in ("anatomy", "net", "train", "nccl", "cuda", "ecn", "gpu", "npu", "transformer", "opt", "engine", "eval"):
+    for ch in ("anatomy", "net", "train", "nccl", "cuda", "ecn", "gpu", "npu", "transformer", "opt", "engine", "eval", "lmcache", "mooncake", "kveval"):
         data["lessons"][ch] = data[ch]["lesson"]
     check_question_bank(data)
     check_question_numbers(data)
@@ -754,7 +770,8 @@ def main() -> None:
            for ch, build in (("anatomy", data["anatomy"]), ("nccl", data["nccl"]), ("cuda", data["cuda"]),
                              ("ecn", data["ecn"]), ("gpu", data["gpu"]),
                              ("npu", data["npu"]), ("transformer", data["transformer"]), ("opt", data["opt"]),
-                             ("engine", data["engine"]), ("eval", data["eval"]))]
+                             ("engine", data["engine"]), ("eval", data["eval"]),
+                             ("lmcache", data["lmcache"]), ("mooncake", data["mooncake"]), ("kveval", data["kveval"]))]
     print("doc chapters:", " · ".join(doc))
     print("built:", ", ".join(s["id"] for s in kv["steps"]))
 

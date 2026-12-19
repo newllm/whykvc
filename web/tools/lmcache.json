@@ -1,0 +1,670 @@
+{
+  "kicker": "学习章节 · 认识 KVCache",
+  "title": "LMCache：给 KV cache 加一层「管理层」",
+  "lead": "LMCache 不是另一个推理引擎，而是推理引擎之外的 KV cache 管理层：把 KV 从 GPU 卸到主机内存、本地盘和远端，让多个 vLLM/SGLang 实例跨请求、跨实例复用同一份缓存。本章按「问题 → 架构 → 与 vLLM prefix cache 的区别 → 分层存储 → PD 传输 → 压缩与非前缀复用 → 回本账」展开，所有数字标「量级」。 【本章重点】说清 LMCache 的定位与 2026 v0.5.x 的 MP 架构；区分论文期与现状；会用回本带宽判断一层存储值不值得读。",
+  "why": {
+    "title": "1 · 先把问题摆出来：KV 为什么需要一层外置缓存",
+    "lead": "KV cache 是推理里少数会随上下文线性变大的状态：Qwen3-Coder-30B-A3B 每 token 96 KiB，32K 上下文就是 3.22 GB。它本来只活在 GPU 显存里、跟请求一起生灭；可当同一段前缀在多轮对话、RAG、Agent 里反复出现时，重算它就是反复烧 GPU 时间。LMCache 的出发点很朴素：把 KV 从「请求的临时状态」变成「可存储、可复用、可共享的资产」。",
+    "facts": [
+      {
+        "name": "先看 KV 的大小",
+        "value": "96 KiB / token",
+        "detail": "Qwen3-Coder-30B-A3B 的 KV 账：32K = 3.22 GB、128K = 12.88 GB（十进制 GB，量级）。GPU 显存放得下权重，未必放得下长上下文的 KV。"
+      },
+      {
+        "name": "再看重复从哪来",
+        "value": "前缀反复出现",
+        "detail": "多轮对话的 history 是天然前缀；RAG 的同一篇文档被不同问题反复引用；Agent 的 system prompt、工具说明几乎每条请求都带。每一次重复 prefill 都是纯浪费。"
+      },
+      {
+        "name": "GPU 里的缓存留不住",
+        "value": "随引擎生灭",
+        "detail": "vLLM prefix cache 和 GPU 显存绑在一起：容量受显存限制、按 LRU 淘汰、引擎重启就清空、多个实例之间不共享。KV 的生命周期比单个请求长，但比这个缓存层的能力长。"
+      },
+      {
+        "name": "论文里的现实观察",
+        "value": "存量远超 GPU",
+        "detail": "LMCache 论文（2025-10）报告：用户存下来的 KV cache 总量随时间快速增长，已远超 GPU 显存；上下文截断这种常见做法会让 prefix 命中率减半。这是论文期的观察，不是 2026 的统计。"
+      }
+    ],
+    "kvTitle": "96 KiB/token 在长上下文里是什么量级",
+    "kvRows": [
+      {
+        "tokens": "4K",
+        "kv": "0.40 GB"
+      },
+      {
+        "tokens": "16K",
+        "kv": "1.61 GB"
+      },
+      {
+        "tokens": "32K",
+        "kv": "3.22 GB"
+      },
+      {
+        "tokens": "64K",
+        "kv": "6.44 GB"
+      },
+      {
+        "tokens": "128K",
+        "kv": "12.88 GB"
+      }
+    ],
+    "kvNote": "按 96 KiB/token 计算，GB 为十进制。400 GB 主机内存 ≈ 4.07M token ≈ 124 个 32K 上下文；1 TB NVMe ≈ 10.17M token ≈ 310 个 32K 上下文。",
+    "relation": [
+      "KV 章：单请求内「重算 vs 缓存」的账；LMCache 把它推广到跨请求、跨实例、跨层级的复用。",
+      "Prefix 章：块池、哈希链、引用计数、LRU 是 prefix cache 的机制；LMCache 把类似的查找与淘汰搬到了主机内存和远端存储。",
+      "推理网络 / PD 分离：prefill 和 decode 拆到不同 GPU 后，KV 必须跨机传输；LMCache 既做复用，也接 PD 的 KV 搬运（见第 5 节）。",
+      "LLM 优化：缓存复用省的是 prefill；它不会让 attention 变快，也不减少 decode 的 KV 读取。"
+    ],
+    "note": "本章数字都是量级/示例：锚点模型 Qwen3-Coder-30B-A3B（96 KiB/token、3.35B 激活参数），H100 级 400 TFLOP/s 有效 prefill；8 通道服务器 DRAM 读上限约 400 GB/s 只是内存通道上限，不是 L1→GPU 的加载路径。真实收益取决于 workload 的命中率、上下文长度、带宽和成本。"
+  },
+  "arch": {
+    "title": "2 · LMCache 是什么：KV cache 管理层，不是推理引擎",
+    "lead": "一句话：LMCache 是夹在推理引擎和存储之间的 KV cache 中间层。它不跑 attention、不做 scheduler、不生成 token；它负责把 KV 从 GPU 里「拿出来、存下去、找回来、送回去」，并让多个引擎实例共享同一份缓存。2026 年的 v0.5.x 已经把它做成独立的多进程（MP）服务：vLLM/SGLang 通过 connector 连过来。",
+    "callout": {
+      "label": "官方定位：A KV Cache Management Layer for Scalable LLM Inference",
+      "text": "vendor-neutral：同一套 LMCache 可接 vLLM、SGLang 等引擎，也可接多种存储与硬件。对工程师来说，它更像「KV 的页面缓存 + 迁移层」，而不是另一个推理引擎。"
+    },
+    "notEngine": [
+      "不改变 LLM 的 forward：attention kernel、KV 计算、decode 循环都在 vLLM / SGLang 里。",
+      "不替代引擎的调度器：continuous batching、PagedAttention 仍在引擎内；LMCache 只回答「这段 KV 有没有、从哪来」。",
+      "不直接减少 decode 的 KV 读取：它省的是重复 prefill；要减少字节得靠量化、压缩或结构优化（见 LLM 优化章）。",
+      "不是免费的：查表、序列化、搬运、锁、淘汰都有成本；命中率和带宽决定它是收益还是负担。"
+    ],
+    "pipelineTitle": "2026 年 v0.5.x 的 MP 主链路（自顶向下）",
+    "pipeline": [
+      {
+        "name": "vLLM / SGLang worker",
+        "file": "connector",
+        "what": "通过 connector 发 LOOKUP / STORE / RETRIEVE 等请求。vLLM 用 LMCacheMPConnector（v0.5.8+）；SGLang 只支持 MP 模式，当前通过 LMCacheUnifiedRadixCache + 独立 MP server 接入，配置 mp_host / mp_port。"
+      },
+      {
+        "name": "RequestServer（默认 gRPC；旧称 MessageQueueServer）",
+        "file": "transport/server_factory.py（旧 mq.py）",
+        "what": "请求入口：--transport 默认 grpc（裸 host:port 即 gRPC），也支持 ZMQ 传输；按 operation name 分发给 MPCacheServer 的 EngineModule handler。2026-04 MP 引入时的架构图用 MessageQueueServer（mq.py）+ ZMQ，现在是旧路径/示例；quickstart 仍留有 ZMQ 字样，部署时以 --transport、版本和 request_transport 文档为准。"
+      },
+      {
+        "name": "MPCacheServer",
+        "file": "server.py",
+        "what": "薄调度层：由 EngineModule 组合出 LOOKUP、STORE、RETRIEVE、REGISTER_KV_CACHE、CacheBlend 等能力。推荐入口 lmcache server（请求服务 + FastAPI HTTP 前端）；legacy 入口 python3 -m lmcache.v1.multiprocess.server 没有 HTTP 端点。"
+      },
+      {
+        "name": "StorageManager",
+        "file": "distributed/storage_manager.py",
+        "what": "统一管理 L1/L2：两阶段写 reserve_write / finish_write；LOOKUP 触发预取；串起 Store / Prefetch / Eviction 三个控制器。"
+      },
+      {
+        "name": "L1Manager",
+        "file": "distributed/l1_manager.py",
+        "what": "主机内存里的对象状态机：None → write_locked → ready → read_locked。每个对象带 read/write TTLLock 与超时，避免崩溃客户端把对象永久锁死。"
+      },
+      {
+        "name": "L2 Adapters",
+        "file": "distributed/l2_adapters/",
+        "what": "异步存储后端：本地盘/文件系统、Redis/Valkey、Mooncake、S3、Bigtable、InfiniStore、DAX、NIXL 等。StoreController 异步 L1→L2 push，PrefetchController 异步 L2→L1 load，EvictionController 按水位淘汰。"
+      }
+    ],
+    "erasTitle": "架构演进：论文期、MP 引入、2026 现状",
+    "eras": [
+      {
+        "era": "论文期（2025-10）",
+        "when": "LMCache 论文 arXiv:2510.09665",
+        "what": "in-process 模式：以 vLLM connector（LMCacheConnectorV1）+ 进程内 CacheEngine 为主，KV 从 GPU 卸载到 CPU/远端，按层搬运。",
+        "note": "论文里的 15× 吞吐等数字来自这一代架构和特定 workload，不要直接当成 2026 MP 部署的承诺。"
+      },
+      {
+        "era": "MP 引入（2026-04）",
+        "when": "v0.4.3-dev；MP 架构博客",
+        "what": "MP（multi-process）模式：独立的 LMCache server 统一管理主机内存里的 KV，多个 vLLM 进程/实例共享；当时的架构图入口是 MessageQueueServer（mq.py）+ ZMQ。in-process 卸载成为旧路。",
+        "note": "博客在 8×H100、Qwen3-235B-A22B、vLLM 0.18.1 上报告 multi-round 场景 TTFT 均值 3.98 s → 0.29 s（约 13×）。这是厂商 benchmark，量级参考。"
+      },
+      {
+        "era": "2026 现状（v0.5.x）",
+        "when": "v0.5.8，2026-11-22 发布",
+        "what": "MP-only：in-process 实现移到独立包 LMCache_inprocess；vLLM 用 LMCacheMPConnector；SGLang 通过 LMCacheUnifiedRadixCache + 独立 MP server 接入；请求传输默认 gRPC（ZMQ 仍可选）；新增请求传输 API key、LoRA cache key 隔离与安全修复。",
+        "note": "本章按 MP 架构讲。vLLM 的 LMCacheConnectorV1、CacheEngine 属于 in-process 历史；SGLang 的 LMCacheUnifiedRadixCache 是当前 MP 集成组件，不是历史术语。"
+      }
+    ],
+    "mpWhy": "MP 解决的是「多进程/多实例的缓存碎片」：在 DP + EP 部署里，每个 DP rank 各自维护 KV 缓冲，即使有 CPU offload 也互相看不到；MP 把 KV 放到共享的主机内存层，命中率因此上升。缓存不再跟某一个引擎进程同生共死，这也是 README 说的「engine-independent deployment / no fate-sharing with engines」。",
+    "benchTitle": "MP 为什么值得：多进程共享一份主机内存",
+    "benchSetup": "2026-04 博客（blog.lmcache.ai，2026-04-03）：8×H100 80GB、Qwen3-235B-A22B-Instruct-2507-FP8、vLLM 0.18.1、LMCache 0.4.3-dev，multi-round chat；对比 in-process 卸载（每个 DP rank 50 GB、聚合 400 GB 但进程私有）与 MP（共享 400 GB L1）。",
+    "benchRows": [
+      {
+        "metric": "TTFT 均值",
+        "inproc": "3.98 s",
+        "mp": "0.29 s"
+      },
+      {
+        "metric": "TTFT P99",
+        "inproc": "13.55 s",
+        "mp": "1.30 s"
+      },
+      {
+        "metric": "decode 速度",
+        "inproc": "9.81 tok/s",
+        "mp": "37.47 tok/s"
+      }
+    ],
+    "benchNote": "厂商 benchmark，量级参考；生产收益取决于 workload 的重复度和配置。",
+    "flowNote": "默认 chunk 大小 256 token（生产默认；quickstart 用 16 方便演示）。缓存 key 由 token 序列、model、cache_salt 等决定，v0.5.8 起还把 LoRA adapter 加入 cache identity（tag: lmcache.tag.lora）——v0.4.5 到 v0.5.7.post1 曾出现不同 adapter 互相读到 KV 的问题，v0.5.8 修复。多租户、多 adapter 混用时，key 隔离是正确性问题，不只是性能问题。",
+    "integrations": [
+      "vLLM：LMCacheMPConnector（v0.5.8+）；早期 in-process 用 LMCacheConnectorV1。",
+      "SGLang：当前通过 LMCacheUnifiedRadixCache + 独立 MP server 集成（只支持 MP）；legacy in-process / layerwise / pre-unified connectors 不支持；配置 mp_host / mp_port。",
+      "生态：NVIDIA Dynamo（2025-09）、llm-d 等有集成；以各自文档的版本说明为准。"
+    ],
+    "note": "把 LMCache 当「缓存中间件」来理解，比当「推理框架」更准确：它接入的是引擎的 KV connector，而不是替代引擎的模型执行。"
+  },
+  "reuse": {
+    "title": "3 · 与 vLLM prefix cache 的区别：显存里的一层，和它下面的存储层",
+    "lead": "vLLM 的自动 prefix caching（APC）和 LMCache 不是二选一。vLLM 的缓存就在 GPU 显存里、跟着引擎进程走；LMCache 是引擎外面的下一级。官方 MP 文档把 KV 来源顺序写得很直观：先看 GPU 本地缓存，再看 LMCache，最后才重算。",
+    "comparison": {
+      "head": [
+        "维度",
+        "vLLM prefix cache（APC）",
+        "LMCache（外置 KV cache 管理层）"
+      ],
+      "rows": [
+        {
+          "dim": "位置",
+          "apc": "推理引擎进程内，GPU KV block 池",
+          "lmc": "独立进程/服务；L1 主机内存 + L2 本地盘/远端"
+        },
+        {
+          "dim": "生命周期",
+          "apc": "随引擎进程；重启清空；被淘汰即丢失",
+          "lmc": "独立于引擎；可跨请求、跨实例、跨引擎重启；受 TTL / 淘汰策略约束"
+        },
+        {
+          "dim": "容量",
+          "apc": "受 GPU 显存限制",
+          "lmc": "几百 GB 主机内存到 TB 级 NVMe/远端（量级）"
+        },
+        {
+          "dim": "共享范围",
+          "apc": "单实例",
+          "lmc": "同一 LMCache server 下的多个 vLLM/SGLang 实例；再叠 P2P / coordinator 可扩展"
+        },
+        {
+          "dim": "命中条件",
+          "apc": "相同前缀的 block hash（精确前缀）",
+          "lmc": "相同前缀 chunk；CacheBlend 可复用非前缀 chunk（需选择性重算）"
+        },
+        {
+          "dim": "与引擎的关系",
+          "apc": "引擎自带，无需额外进程",
+          "lmc": "作为 KV connector 接入；不改变引擎的 forward / scheduler"
+        },
+        {
+          "dim": "代价",
+          "apc": "占用宝贵的 GPU 显存；跨实例不能共享",
+          "lmc": "查表 + 搬运 + 存储成本；L2 命中要过网络/磁盘，可能比重算慢"
+        }
+      ]
+    },
+    "sourceOrder": [
+      "GPU 本地缓存（vLLM APC / PagedAttention 块池）",
+      "LMCache L1（主机内存）",
+      "LMCache L2（本地 NVMe / 远端）",
+      "都没有命中 → 重算 prefill"
+    ],
+    "scenes": [
+      {
+        "name": "多轮对话",
+        "detail": "history 逐轮增长，前几轮内容构成稳定前缀，命中率随轮数上升；但上下文截断/滑动窗口会破坏前缀（论文观察：截断让 prefix 命中率约减半）。"
+      },
+      {
+        "name": "RAG / 文档问答",
+        "detail": "同一批文档被不同问题反复引用；文档常出现在 prompt 中间而非开头，纯前缀缓存无能为力 → 需要 CacheBlend（见第 6 节）。"
+      },
+      {
+        "name": "多实例 / 多租户",
+        "detail": "同一 system prompt、工具定义、few-shot 示例被多个实例/用户共享；但 cache key 必须隔离 cache_salt / model / LoRA adapter，否则可能读到别人的 KV（错答，不是慢一点）。"
+      },
+      {
+        "name": "长上下文 / Agent",
+        "detail": "128K 上下文单请求 KV 12.88 GB，GPU 很难同时驻留多份；把 KV 放 L1/L2、按需加载，能在显存不变的情况下服务更长的上下文或更多并发。"
+      }
+    ],
+    "caveats": [
+      "命中率不是 100%：只要 key 有一点不同（system prompt、截断、模型版本、adapter），前缀就断在那里。实际命中率常由「最短公共前缀」决定。",
+      "缓存是机会成本：存下的 KV 占主机内存/磁盘；400 GB 的 L1 会挤占机器上其它进程的内存。",
+      "LMCache 不保证更快：L2 带宽低于回本带宽时加载 KV 比重算还慢；高并发/批处理下重算的边际成本会被 batch 摊薄。",
+      "GPU 内命中仍然最快：LMCache 是在 GPU miss 之后多给一层机会，不是要取代 GPU 里的 prefix cache。"
+    ],
+    "note": "论文（2025-10，arXiv:2510.09665 摘要）报告搭配 vLLM 在 multi-round QA、文档分析等 workload 上最高 15× 吞吐提升；官方 Integration 文档（docs.lmcache.ai/developer_guide/integration.html）称 3×–10× TTFT 降低。这些是特定条件下的量级，不是任何场景的 SLO 承诺；请用自己的 trace 和 hit rate 做 A/B。"
+  },
+  "tiers": {
+    "title": "4 · 分层存储：L1 主机内存、L2 本地盘与远端",
+    "lead": "LMCache 的核心交易是「用更便宜、更大的存储换更慢的带宽」。L1 是主机内存（pinned DRAM，容量贵、有限）；但把 KV 从 L1 搬回 GPU 要走 CUDA IPC（PCIe/NVLink），加载带宽看的是这条路径，不是 DRAM 通道。L2 是本地/远端存储（更慢、更便宜、可扩展）。判断一层能不能用，不只看容量，还要看加载路径的有效带宽是否高于回本带宽（第 7 节会算，锚点约 5.9 GB/s）。",
+    "rows": [
+      {
+        "name": "L1 → GPU",
+        "medium": "PCIe 4.0 x16（CUDA IPC）",
+        "capacity": "400 GB（示例）",
+        "bw": "~25 GB/s",
+        "perToken": "3.9 µs",
+        "load32k": "128.8 ms",
+        "cost": "几美元/GB（DRAM）"
+      },
+      {
+        "name": "L1 → GPU",
+        "medium": "PCIe 5.0 x16（CUDA IPC）",
+        "capacity": "400 GB（示例）",
+        "bw": "~50 GB/s",
+        "perToken": "2.0 µs",
+        "load32k": "64.4 ms",
+        "cost": "几美元/GB（DRAM）"
+      },
+      {
+        "name": "L2 本地 NVMe",
+        "medium": "本地 SSD（经主机内存）",
+        "capacity": "1–8 TB",
+        "bw": "~7 GB/s",
+        "perToken": "14 µs",
+        "load32k": "460.2 ms",
+        "cost": "~0.05–0.1 美元/GB"
+      },
+      {
+        "name": "L2 远端 100GbE",
+        "medium": "RDMA / NIXL",
+        "capacity": "集群级",
+        "bw": "12.5 GB/s",
+        "perToken": "7.9 µs",
+        "load32k": "257.7 ms",
+        "cost": "网络 + 远端存储"
+      },
+      {
+        "name": "L2 远端 200GbE",
+        "medium": "RDMA / NIXL",
+        "capacity": "集群级",
+        "bw": "25 GB/s",
+        "perToken": "3.9 µs",
+        "load32k": "128.8 ms",
+        "cost": "网络 + 远端存储"
+      },
+      {
+        "name": "L2 远端 400GbE",
+        "medium": "RDMA / NIXL",
+        "capacity": "集群级",
+        "bw": "50 GB/s",
+        "perToken": "2.0 µs",
+        "load32k": "64.4 ms",
+        "cost": "网络 + 远端存储"
+      },
+      {
+        "name": "GPU 间 NVLink",
+        "medium": "H100 级（PD / P2P）",
+        "capacity": "—",
+        "bw": "~900 GB/s",
+        "perToken": "0.11 µs",
+        "load32k": "3.6 ms",
+        "cost": "硬件/拓扑"
+      }
+    ],
+    "l1Note": "L1 默认是 pinned CPU DRAM（L1MemoryManager，按 --l1-size-gb 懒增长）；也可以设 --gds-l1-path 用 NVMe slab 当 L1（GDSL1MemoryManager，经 cuFile DMA），此时没有 CPU tier。注意：8 通道服务器 DRAM 读上限约 400 GB/s 只是内存通道上限；RETRIEVE 从 L1 复制回 GPU 走 CUDA IPC（PCIe/NVLink），所以 L1→GPU 的 32K 加载按 PCIe 4.0 x16 ~25 GB/s 约 128.8 ms（PCIe 5.0 x16 ~50 GB/s 约 64.4 ms）计，而不是按 400 GB/s 算出的 8.1 ms。容量上 400 GB 主机内存仍是示例。",
+    "l2Title": "L2 后端、控制器与锁",
+    "l2": [
+      "本地盘 / 文件系统 / 3FS / GDS",
+      "Redis / Valkey（RESP）",
+      "Mooncake Store",
+      "S3 / Bigtable / Hugging Face Bucket / InfiniStore",
+      "NIXL（L2 传输）/ DAX（/dev/dax）",
+      "自定义插件（adapter / storage plugin）"
+    ],
+    "l2Note": "后端列表随版本变化，以 docs.lmcache.ai 当前页面为准；这里列的是 2026-12 文档里出现的类型。",
+    "controllers": [
+      {
+        "name": "StoreController",
+        "what": "L1 出现新对象就异步 push 到 L2；回调失败不影响当前请求（KV 仍可从 L1 读）。"
+      },
+      {
+        "name": "PrefetchController",
+        "what": "LOOKUP 时 L1 未命中，就查 L2 并异步 load 回 L1，再交给引擎。"
+      },
+      {
+        "name": "EvictionController",
+        "what": "按水位触发淘汰；策略有 LRU、IsolatedLRU（按 cache_salt / quota 隔离）、noop。"
+      },
+      {
+        "name": "TTLLock",
+        "what": "每个对象有 read/write 锁与超时；客户端崩溃不会让对象永远锁死。"
+      }
+    ],
+    "capacityTitle": "容量账：存得下不等于存得起",
+    "capacityNote": "1 万条 16K 上下文（不重复）≈ 16.1 TB KV：400 GB L1 只放得下 2.5%（约 248 条），1 TB NVMe 放 6.2%（约 621 条），8 TB NVMe 放 49.7%。这决定了上线前必须回答：哪些 KV 值得留、留多久、淘汰谁。",
+    "costNote": "成本量级（2026，示意）：主机 DRAM 几美元/GB，NVMe 约 0.05–0.1 美元/GB，对象存储约 0.02 美元/GB·月；HBM 最贵也最稀缺。真正的成本还包括占用主机内存导致其它服务缩容、以及运维复杂度。",
+    "note": "带宽数字都是标称/量级：L1→GPU 按 PCIe 4.0 x16 ~25 GB/s、PCIe 5.0 x16 ~50 GB/s（CUDA IPC；仓库 NCCL 章用单向 16/32 GB/s 的保守口径，anatomy 用 ~25 GB/s 标称）；200GbE 线速 25 GB/s，实际有效约 80–90%；8 通道服务器 DRAM 读上限 ~400 GB/s 不是加载路径，不要把桌面双通道 ~80 GB/s 当成服务器带宽。端到端加载取最慢的一段（例如 400GbE 配 PCIe 4.0 时瓶颈是 PCIe）。L2 命中并不自动等于更快——回本带宽才是判据。"
+  },
+  "transfer": {
+    "title": "5 · KV 传输与 PD 分离：把 prefill 的成果交给 decode",
+    "lead": "PD 分离（prefill/decode disaggregation）把「算 prompt」和「生成 token」放到不同 GPU：prefill 池更吃算力，decode 池更吃显存带宽和稳定延迟。代价是 KV 要从 prefill 机器搬到 decode 机器——而这正是 LMCache 擅长的部分。注意 2026 的文档把两件事分开了：本请求的交接走 NIXL，跨请求的复用走 LMCache。",
+    "steps": [
+      {
+        "title": "prefill 实例算 KV，并旁路存进本机 LMCache server",
+        "detail": "prefill vLLM 用 LMCacheMPConnector 把 KV 卸载到本机 LMCache server（供后续请求、或本请求在 decode 侧的同前缀复用）。"
+      },
+      {
+        "title": "本请求的 KV 从 prefill 交给 decode：NIXL",
+        "detail": "vLLM 用 MultiConnector 同时挂 NixlConnector（kv_producer / kv_consumer）和 LMCacheMPConnector。NIXL 走 NVLink / RDMA / TCP；文档给出 1P1D、XpYd 等拓扑，以及 router（vllm-router --vllm-pd-disaggregation）负责路由与握手。"
+      },
+      {
+        "title": "decode 实例收到 KV 后开始生成",
+        "detail": "decode 侧同样有自己的 LMCache server；它在后续请求中提供 decode 侧的缓存复用。两个 vLLM 实例各自一个 LMCache server，文档明确要求不要共用同一个。"
+      },
+      {
+        "title": "想跨 prefill / decode 两池共享复用",
+        "detail": "在两边的 LMCache server 上再叠 P2P KV cache sharing（给两边配 coordinator 与 --p2p-advertise-url）。P2P 让实例之间直接拉 KV，不必经过中心存储；2026-01 博客称多机 P2P CPU 内存共享已从实验走向生产。"
+      }
+    ],
+    "mathTitle": "传输 vs 重算：32K 的账",
+    "mathNote": "32K 上下文 KV = 3.22 GB。400GbE 线速 50 GB/s → 64 ms；200GbE 25 GB/s → 129 ms；NVLink 900 GB/s → 3.6 ms。同一台 H100 级 GPU 上，32K prefill 约 549 ms（400 TFLOP/s 有效、3.35B 激活参数）。所以跨机传 KV 通常比重算便宜——前提是链路和存储达到回本带宽（约 5.9 GB/s），并且别让 KV 搬运挤占 decode 的带宽。",
+    "nixl": "NIXL 是 NVIDIA 的推理传输库。LMCache 通过它做 NVLink/RDMA/TCP 上的 KV 搬运；v0.5.8 起原生 NIXL 连接器拆成单独的 lmcache-nixl 包（pip install 'lmcache[nixl]'）。",
+    "layerwise": "更细的做法是按层传输（layerwise）：K/V 按 layer 边传边算，让传输与计算重叠，而不是等整份 KV 到齐；旧 in-process 文档把 CacheBlend 描述为建立在 layerwise 数据通路上。MP 模式下的具体实现以当前源码/文档为准。",
+    "warning": "版本提示：2026 MP 文档要求 vLLM 包含 MultiConnector real-blocks 修复（vllm#46865），否则 LMCache offload 在 MultiConnector 下可能静默不触发；并建议 NixlConnector 设 kv_load_failure_policy: fail，让传输失败显式暴露而不是悄悄重算。部署前查 vLLM/LMCache 兼容表。",
+    "note": "不要把 PD 的 KV 传输和 LMCache 的跨请求复用混为一谈：前者是「本请求的 KV 从 prefill 交给 decode」（NIXL，每请求一次）；后者是「历史请求的 KV 再被新请求命中」（LMCache，跨请求）。两者可以叠在同一个 vLLM 实例上（MultiConnector）。"
+  },
+  "blend": {
+    "title": "6 · CacheGen 与 CacheBlend：压缩传输，和非前缀复用",
+    "lead": "前缀复用有个硬前提：复用的内容必须在 prompt 开头。RAG 里同一篇文档经常出现在中间、顺序还不固定；网络带宽又可能不够。LMCache 团队的两篇前身论文分别回答这两个问题：CacheGen 把 KV 压小再传，CacheBlend 让非前缀 chunk 也能复用（代价是选择性重算）。",
+    "items": [
+      {
+        "name": "CacheGen",
+        "tag": "KV 压缩 + 流式加载 · SIGCOMM'24",
+        "what": "把 KV cache 编码成更紧凑的 bitstream，按可用带宽自适应选择压缩级别，边传边解；目标是降低上下文加载延迟。",
+        "how": "自定义 tensor 编码器利用 KV 的分布特性；解码开销很小。在 LMCache 里作为压缩/serde 选项接入：in-process 时代用 remote_serde: cachegen。注意：截至 2026-12，MP 文档明确写 CacheGen 压缩「not implemented yet (coming soon)」，原实现只保留在 LMCache_inprocess。",
+        "numbers": "论文：KV 大小降到 1/3.5–1/4.3，取回 + 处理总延迟降到 1/3.2–1/3.7，响应质量几乎不受影响。",
+        "when": "适合网络/存储带宽受限的远端 KV 读取；如果压缩/解压计算比省下的传输更贵，或精度敏感，就不一定划算。2026 的 MP 部署里它还不可用，只能作为论文/设计参考，或继续用（已弃用的）in-process 包。"
+      },
+      {
+        "name": "CacheBlend",
+        "tag": "非前缀复用 · arXiv:2405.16444",
+        "what": "预计算每个文档 chunk 的 KV；推理时把它们拼进 prompt，不管在什么位置，都能复用。",
+        "how": "拼接后 chunk 之间的 cross-attention 会变化，原样搬用会掉质量；CacheBlend 挑一小部分 token 重算 KV（论文/实现里有重算比例，如 0.15）来修正，并把重算与 KV 取回流水重叠。",
+        "numbers": "论文：相比完整 KV 重算，TTFT 降低 2.2–3.3×，吞吐提升 2.8–5×，不损失生成质量（3 个 LLM、4 个数据集）。",
+        "when": "RAG / 多文档；文档重复出现在非前缀位置。代价是选择重算哪些 token、重算比例与额外逻辑；在 LMCache 2026 的 MP 模式中，用 --engine-type blend（paged-aware BlendV3）或 blend_legacy（原 BlendModule）启用。若重复就在开头，普通前缀缓存更简单。"
+      }
+    ],
+    "tradeoffs": [
+      "先问重复在哪：重复在开头 → prefix cache 够用；重复在中间/顺序变化 → 才需要 CacheBlend 的额外重算。",
+      "先问带宽够不够：传输时间 > 重算时间 → 压缩或干脆重算；CacheGen 的论文/in-process 方案能压 3.5–4.3×，但截至 2026-12 的 MP 模式尚未实现，而且压缩/解压也要花算力。",
+      "边际收益递减：压缩与选择性重算都在减少字节/减少重算，叠加时可能互相影响，不是倍数相乘。",
+      "质量是底线：KV 压缩、非前缀复用都有精度风险，要用自己的评测集验证，不要只看延迟。"
+    ],
+    "note": "CacheGen 和 CacheBlend 都来自 LMCache 团队，但论文数字来自论文里的模型与数据集（CacheGen: SIGCOMM'24；CacheBlend: arXiv:2405.16444）。旧文档把这些功能放在 in-process 章节并有弃用提示；MP 模式下 CacheBlend 用 --engine-type blend（paged-aware BlendV3）或 blend_legacy 启用；CacheGen 在 MP 文档里仍是 coming soon。不要把 3.5×、2.2× 当成线上保证。"
+  },
+  "calc": {
+    "title": "7 · 算一笔账：KV 复用什么时候回本",
+    "lead": "把「命中多少 token、重算多快、传输多快」摆到同一张账上，结论就很直接：只要加载路径的有效带宽高于回本带宽，加载 KV 就比重算快。回本带宽 = KV 字节/token × prefill 速度（token/s），与 prompt 长度和命中率无关；但省下的时间随它们线性增长。",
+    "calcTitle": "7.1 互动：KV 复用回本计算器",
+    "calcNote": "简化模型：KV = 96 KiB/token（Qwen3-Coder-30B-A3B 锚点）；TTFT = 未命中重算 + 命中传输（串行，不含查表/锁/调度开销与并行重叠）；带宽是加载路径的有效带宽（L1→GPU 走 PCIe，不是 DRAM 通道带宽）；prefill 速度是单请求有效 token/s。量级 LLM。",
+    "defaults": {
+      "prompt": 8192,
+      "hit": 0.7,
+      "prefill": 30000,
+      "tier": "rdma200"
+    },
+    "prefillOptions": [
+      {
+        "value": 15000,
+        "label": "15K tok/s（小卡 / 低利用率）"
+      },
+      {
+        "value": 30000,
+        "label": "30K tok/s（中档）"
+      },
+      {
+        "value": 60000,
+        "label": "60K tok/s（H100 级、400 TFLOP/s 有效）"
+      }
+    ],
+    "tierOptions": [
+      {
+        "id": "pcie4",
+        "label": "L1 → GPU · PCIe 4.0 x16（~25 GB/s）",
+        "gbps": 25
+      },
+      {
+        "id": "pcie5",
+        "label": "L1 → GPU · PCIe 5.0 x16（~50 GB/s）",
+        "gbps": 50
+      },
+      {
+        "id": "nvme",
+        "label": "L2 本地 NVMe · ~7 GB/s",
+        "gbps": 7
+      },
+      {
+        "id": "rdma100",
+        "label": "L2 远端 100GbE · 12.5 GB/s",
+        "gbps": 12.5
+      },
+      {
+        "id": "rdma200",
+        "label": "L2 远端 200GbE · 25 GB/s",
+        "gbps": 25
+      },
+      {
+        "id": "rdma400",
+        "label": "L2 远端 400GbE · 50 GB/s",
+        "gbps": 50
+      },
+      {
+        "id": "slow",
+        "label": "慢速远端 / 对象存储 · 1 GB/s",
+        "gbps": 1
+      }
+    ],
+    "notes": [
+      "L1 的 400 GB/s 是主机 DRAM 读上限，不是 L1→GPU 的加载路径；RETRIEVE 走 CUDA IPC（PCIe/NVLink），L1→GPU 实际约 PCIe 4.0 x16 ~25 GB/s → 32K 的 3.22 GB 约 128.8 ms（PCIe 5.0 x16 ~50 GB/s → 64.4 ms）。",
+      "回本带宽 = 98304 B × prefill 速度；30K tok/s 时约 2.95 GB/s，60K tok/s 时约 5.90 GB/s。它和 prompt 长度、命中率无关。",
+      "命中率 70% 时，8K prompt 复用 5734 token ≈ 0.56 GB；在 25 GB/s 上传输约 22.5 ms，重算约 191.1 ms（30K tok/s）。",
+      "如果路径带宽低于回本带宽，加载 KV 反而让 TTFT 变大；此时应该重算，或换更快的路径 / 压缩。",
+      "真实系统还会把 L2 加载与未命中部分的 prefill 重叠（async loading / layerwise），实际节省可能比串行模型更大；但高并发时重算的边际 GPU 成本会被 batch 摊薄。",
+      "缓存容量决定命中率上限：8K prompt 的 KV 是 0.81 GB（8192 × 96 KiB），400 GB L1 约能放 500 条；1 万条 16K 上下文要 16.1 TB，必须分层 + 淘汰。"
+    ],
+    "note": "这个计算器是教学账本，不包含 L2 查表延迟、锁竞争、压缩/解压、网络拥塞和淘汰；这些在真实系统里都要测。用它建立「回本带宽」的直觉，再用 benchmark 验证。"
+  },
+  "codeSection": {
+    "title": "8 · 仿真代码：把 LMCache 的账本跑一遍",
+    "lead": "example/lmcache_sim.py 用纯 Python 把上面的账算了一遍：96 KiB/token 的 KV 账、L1/L2 各层的加载时间、回本带宽、4K–128K 的复用收益、命中率 → TTFT、容量与成本。网页里的示例输出就是它的 stdout。",
+    "file": "example/lmcache_sim.py",
+    "run": "python3 example/lmcache_sim.py",
+    "notes": [
+      "KV 账本：4K 0.40 GB、16K 1.61 GB、32K 3.22 GB、128K 12.88 GB；400 GB L1 ≈ 4.07M token ≈ 124 个 32K 上下文。",
+      "加载路径：32K 的 3.22 GB 在 L1→GPU 的 PCIe 4.0 x16（~25 GB/s）上 128.8 ms、PCIe 5.0 x16（~50 GB/s）上 64.4 ms、25 GB/s RDMA 上 128.8 ms、7 GB/s NVMe 上 460.2 ms、900 GB/s NVLink 上 3.6 ms；重算约 548.9 ms。L1 主机 DRAM 读上限 ~400 GB/s 只是内存通道上限，不是加载路径。",
+      "回本带宽 ≈ 5.87 GB/s（= 96 KiB × 59.7K tok/s）；7B dense（56 KiB/token、14 GFLOP/token）约 1.64 GB/s。",
+      "复用收益（命中 70%、25 GB/s）：4K 净省 36.8 ms 到 128K 净省 1.18 s；命中率 0 → 100% 时 32K 的 TTFT 从 548.9 ms 降到 128.8 ms。",
+      "容量：1 万条 16K 上下文 = 16.1 TB；1 亿 token 的 KV = 9.83 TB，按 25 GB/s 搬运 393 s，重算要 1675 GPU·s（约 28 GPU·min）。"
+    ]
+  },
+  "check": {
+    "title": "9 · 自查清单与自问",
+    "lead": "能不看资料回答下面几条，并说清「什么时候有收益、什么时候是负担」，说明你已经理解 LMCache 的定位，而不是只记住了组件名。",
+    "checklist": [
+      "能用一句话说清 LMCache 是 KV cache 管理层而不是推理引擎：它不改 forward / scheduler，只负责存、找、搬、共享 KV。",
+      "能说出 2026 年 v0.5.x MP 架构的主链路：vLLM/SGLang → RequestServer（默认 gRPC；旧架构图是 MessageQueueServer/ZMQ）→ MPCacheServer → StorageManager → L1Manager / L2 adapters，以及 Store/Prefetch/Eviction 控制器。",
+      "能区分论文期（in-process，vLLM 的 LMCacheConnectorV1/CacheEngine）与 2026 现状（MP-only，LMCacheMPConnector；SGLang 用 LMCacheUnifiedRadixCache + 独立 MP server）；知道 SGLang 只支持 MP。",
+      "能对比 vLLM prefix cache 与 LMCache：位置、生命周期、容量、共享范围、非前缀复用和代价；知道 KV 来源顺序是 GPU → LMCache → 重算。",
+      "能算 96 KiB/token 的 KV 账（4K/32K/128K），说出 400 GB L1 能放多少 token，并知道 L1→GPU 走 PCIe（32K 约 128.8 ms，不是按 400 GB/s 算的 8.1 ms）。",
+      "能解释回本带宽 = KV 字节/token × prefill 速度，并按它判断一层存储 / 一条加载路径是否值得读。",
+      "能说出 PD 分离里 NIXL 与 LMCache 各自负责什么（本请求交接 vs 跨请求复用），以及 MultiConnector 怎么组合两者。",
+      "能解释 CacheGen（压缩/流式；MP 截至 2026-12 尚未实现，数字是论文/in-process 口径）和 CacheBlend（非前缀 + 选择性重算）各自解决什么、代价是什么。",
+      "能说出至少两个「用了反而更慢/更贵」的情形：加载路径带宽低于回本带宽、命中率低、缓存占用主机内存、KV 搬运挤占 decode 带宽。"
+    ],
+    "questions": [
+      {
+        "q": "LMCache 和 vLLM prefix cache 是替代关系吗？",
+        "a": "不是。vLLM APC 在 GPU 内，命中最快，但容量、生命周期、共享范围都受限；LMCache 是下一级（L1 主机内存 / L2 本地或远端），在 GPU miss 之后多给一次机会。官方 MP 文档的 KV 来源顺序是：GPU 本地缓存 → LMCache → 重算。两者可以同时开；LMCache 不会让 GPU 内命中变慢。"
+      },
+      {
+        "q": "为什么论文里的 15× 吞吐不能直接当线上预期？",
+        "a": "15× 是 2025-10 论文在 multi-round QA、文档分析等特定 workload 上的最高值，架构还是 in-process；2026 年 MP 架构博客在 8×H100、Qwen3-235B-A22B 的 multi-round 场景报告的是 TTFT 均值约 13× 降低，而不是通用吞吐承诺。收益高度依赖命中率、上下文重复度、L2 带宽、batch 和 SLO；要用自己的 trace 做 A/B。"
+      },
+      {
+        "q": "如果 L2 是 1 GB/s 的对象存储，还应该把 KV 放进去吗？",
+        "a": "对 96 KiB/token 的锚点模型，回本带宽约 5.9 GB/s（60K tok/s 时；30K tok/s 时约 2.9 GB/s）。1 GB/s 的链路加载 32K 的 3.22 GB 需要约 3.2 s，而重算约 0.55 s，单纯看 TTFT 不划算。除非它存的是超长/低频但极贵的 KV、能与计算重叠、或作为备份/降级路径，否则应优先更快的层或重算。"
+      },
+      {
+        "q": "为什么说缓存 key 是正确性问题，不只是命中率问题？",
+        "a": "KV 只对「算出它的那组上下文 + 模型 + adapter」有效。v0.5.8 修复的 LoRA 跨读问题说明：如果 cache key 没包含 LoRA adapter，不同 adapter / 基础模型可能读到别人的 KV，输出直接是错的。多租户场景还要用 cache_salt 做隔离。命中率再高，读错 KV 也是事故。"
+      },
+      {
+        "q": "LMCache 能减少 decode 的耗时吗？",
+        "a": "基本不能。它省的是重复 prefill（TTFT / GPU 秒）；decode 仍要读 KV 和权重，受 HBM 带宽限制。要降 decode 耗时得靠量化、注意力/结构优化、batch 调度等（见 LLM 优化章）。LMCache 的另一个作用是让长上下文/多轮请求的 KV 离开 GPU，腾出显存给权重和活跃 KV。"
+      },
+      {
+        "q": "CacheBlend 为什么不直接复用中间 chunk 的 KV？",
+        "a": "因为 attention 是上下文相关的：一个 chunk 的 KV 在拼接后要与其他 chunk 做 cross-attention，原样搬用会掉质量。CacheBlend 先复用，再挑一小部分 token 重算 KV 来修正跨 chunk 的注意力，并用流水线把重算与取回重叠。它用一点重算换来了非前缀复用；只有在命中能显著提高时才值得。"
+      }
+    ],
+    "refs": [
+      {
+        "label": "LMCache GitHub README（定位、MP 模式、v0.5.8 更新日志）",
+        "url": "https://github.com/LMCache/LMCache",
+        "note": "2026-12 查看；v0.5.8（2026-11-22）起 MP-only，in-process 移到 LMCache_inprocess。"
+      },
+      {
+        "label": "LMCache Docs · MP Architecture & Developer Guide",
+        "url": "https://docs.lmcache.ai/mp/architecture.html",
+        "note": "MessageQueueServer → MPCacheServer → StorageManager / L1Manager / L2 adapters 的组件与 LOOKUP/STORE/RETRIEVE 流程。"
+      },
+      {
+        "label": "LMCache 论文（arXiv:2510.09665，v2 2025-12）",
+        "url": "https://arxiv.org/abs/2510.09665",
+        "note": "论文期（in-process）架构；15× 吞吐、上下文截断使 prefix 命中率减半等结论。"
+      },
+      {
+        "label": "CacheGen（arXiv:2310.07240；SIGCOMM'24）",
+        "url": "https://arxiv.org/abs/2310.07240",
+        "note": "KV 压缩 3.5–4.3×、取回 + 处理延迟 3.2–3.7×；截至 2026-12 的 MP 文档尚未实现该压缩（原实现只在 LMCache_inprocess）。"
+      },
+      {
+        "label": "CacheBlend（arXiv:2405.16444）",
+        "url": "https://arxiv.org/abs/2405.16444",
+        "note": "非前缀复用 + 选择性重算；TTFT 2.2–3.3×、吞吐 2.8–5×。"
+      }
+    ],
+    "sourceNote": "事实核对时间 2026-12-19。版本与架构事实主要来自 LMCache README、v0.5.8 发布博客（blog.lmcache.ai，2026-12-01）、MP 文档（docs.lmcache.ai/mp/index.html、mp/architecture.html、mp/request_transport.html）、developer_guide/integration.html（SGLang 的 LMCacheUnifiedRadixCache）与 mp/cachegen.html（MP 尚未实现 CacheGen）、2026-04 MP 博客；论文数字来自各自 arXiv 摘要。LMCache 迭代很快，部署前请以 docs.lmcache.ai 与仓库 release notes 为准。"
+  },
+  "lesson": {
+    "think": [
+      {
+        "q": "如果你把一个 32K token 的 prompt 的 KV 从 H100 显存里挪到主机内存，最直接的变化是什么？",
+        "options": [
+          "attention 的计算量减少，GPU 更快",
+          "释放了 GPU 显存，但下次复用时要用带宽把 KV 搬回来",
+          "模型精度会下降"
+        ],
+        "answer": 1,
+        "why": "KV 离开 GPU 释放的是显存容量（32K 约 3.22 GB），不会减少 attention 的计算；下次复用时需要按层把 KV 搬回 GPU，带宽决定值不值。",
+        "step": 3
+      },
+      {
+        "q": "LMCache 与 vLLM prefix cache 最本质的差别是？",
+        "options": [
+          "LMCache 用更快的 attention kernel",
+          "LMCache 把缓存放到引擎进程之外，能跨请求/跨实例/跨层复用",
+          "LMCache 会把 KV 量化到 4 bit"
+        ],
+        "answer": 1,
+        "why": "vLLM APC 在引擎进程内、GPU 显存里；LMCache 是独立的 KV 管理层，能跨实例共享、在引擎重启后保留，并支持 L2 与 CacheBlend；它不换 attention kernel，也不默认量化。",
+        "step": 2
+      },
+      {
+        "q": "多轮对话里，第 10 轮请求最可能复用什么？",
+        "options": [
+          "前 9 轮累积的历史前缀",
+          "上一轮生成的最后一个 token",
+          "模型权重"
+        ],
+        "answer": 0,
+        "why": "多轮对话的 history 逐轮增长，前几轮内容构成稳定前缀，命中率高；LMCache/prefix cache 复用的就是这些 KV，省掉重复 prefill。权重不进入 KV cache。",
+        "step": 2
+      }
+    ],
+    "reflect": [
+      {
+        "q": "你的服务里，KV 复用的「重复」主要来自哪里？是开头前缀，还是文档中间的 chunks？",
+        "ref": "先分类：多轮 history、system prompt、few-shot → 开头前缀，vLLM APC + LMCache 前缀命中即可；RAG 中同一文档出现在不同位置 → 需要 CacheBlend 的非前缀复用。重复的位置决定该用哪一层机制，不要一上来就开全部功能。",
+        "id": "lmcache-r1"
+      },
+      {
+        "q": "如果 L1 主机内存只有 400 GB，你会优先缓存什么、淘汰什么？",
+        "ref": "按「复用频次 × 长度 × 重算成本」排序：高频 system prompt / 长文档 chunk 优先；一次性请求、极长且不再复用的上下文可以不留或只留短 TTL。还要看 cache_salt / 租户配额（IsolatedLRU），避免一个租户把 L1 占满；400 GB 约 4.07M token，32K 上下文只放得下约 124 份。",
+        "id": "lmcache-r2"
+      },
+      {
+        "q": "什么情况下你会选择「不缓存、直接重算」？",
+        "ref": "L2/远端有效带宽低于回本带宽（约 5.9 GB/s，随模型与 prefill 速度变化）、命中率低或前缀总被打断（截断/每请求不同前缀）、KV 传输会挤占 decode 带宽、缓存占满主机内存影响其它服务、或 KV 含敏感数据不宜落盘。重算虽然费 GPU，但可预期。",
+        "id": "lmcache-r3"
+      },
+      {
+        "q": "你怎样验证 LMCache 在自己 workload 上是否值得？",
+        "ref": "先量基线：TTFT/TPOT/吞吐、GPU 利用率、KV 命中率（token 级和请求级）、L2 读取量与带宽；再做 A/B（开/关 LMCache），按不同命中率和上下文长度分桶看；同时看成本（主机内存、NVMe/网络、运维）。不要只看平均 TTFT，P99 和缓存未命中的长尾更重要。",
+        "id": "lmcache-r4"
+      }
+    ],
+    "attribution": [
+      {
+        "id": "lmc-m1",
+        "label": "锚点模型每 token 96 KiB 的 KV 账与上下文长度（Qwen3-Coder-30B-A3B）",
+        "bucket": "model",
+        "why": "KV 字节/token 由层数、KV heads、head_dim 与精度决定；上下文长度决定单请求 KV 总量。它们决定「有多少东西可以缓存、传输要多久」，是 LMCache 收益空间的上限。"
+      },
+      {
+        "id": "lmc-g1",
+        "label": "KV 在 HBM / 主机内存 / NVMe / 网络之间的搬运带宽与显存容量",
+        "bucket": "gpu",
+        "why": "GPU 显存决定能常驻多少 KV，HBM/PCIe/RDMA/NVMe 带宽决定加载时间；回本带宽比较的正是「重算的算力时间」和「搬运的带宽时间」，两者都落在硬件上。"
+      },
+      {
+        "id": "lmc-e1",
+        "label": "LMCache 的 LOOKUP/STORE/RETRIEVE、分层与淘汰、CacheBlend 的启用与 cache key 隔离",
+        "bucket": "engine",
+        "why": "是否查 LMCache、L1/L2 怎么配、chunk 大小、淘汰策略、是否启用 CacheBlend、cache_salt/LoRA 如何进入 key，都是引擎侧连接器与 LMCache 服务配置的决策；它们决定命中率和正确性。"
+      }
+    ],
+    "summary": {
+      "brief": "LMCache 是推理引擎之外的 KV cache 管理层：把 KV 从 GPU 卸到主机内存（L1）/本地盘/远端（L2），用独立的 MP 服务让多个 vLLM/SGLang 实例跨请求、跨实例复用；它省的是重复 prefill，判据是回本带宽（≈ KV 字节/token × prefill 速度）与命中率，代价是查表、搬运、存储和正确性隔离。",
+      "detail": "定位：不是推理引擎，不跑 attention/scheduler，只做 KV 的存、找、搬、共享；v0.5.x（2026-11-22 v0.5.8）是 MP-only 架构：vLLM 用 LMCacheMPConnector、SGLang 通过 LMCacheUnifiedRadixCache + 独立 MP server 接入；旧的 in-process（vLLM 的 LMCacheConnectorV1/CacheEngine）已移到 LMCache_inprocess。主链路：RequestServer（默认 gRPC；2026-04 旧架构图是 MessageQueueServer/ZMQ）→ MPCacheServer → StorageManager（L1Manager + Store/Prefetch/Eviction 控制器 + L2 adapters）；L1 是 pinned CPU DRAM 或 GDS NVMe slab，L2 支持本地盘、Redis/Valkey、Mooncake、S3 等。与 vLLM APC 的区别：APC 在 GPU 内、单实例、随进程生灭；LMCache 在引擎外、多实例共享、可跨重启、有 L2；来源顺序是 GPU 本地缓存 → LMCache → 重算。账本：96 KiB/token（Qwen3-Coder-30B-A3B），4K 0.40 GB、32K 3.22 GB、128K 12.88 GB；400 GB L1 ≈ 4.07M token ≈ 124 个 32K 上下文；回本带宽 = 96 KiB × prefill tok/s，约 5.87 GB/s（60K tok/s，400 TFLOP/s、3.35B 激活）；32K 重算 548.9 ms；L1→GPU 走 CUDA IPC（PCIe），PCIe 4.0 x16 ~25 GB/s 下 32K 约 128.8 ms（L1 的 400 GB/s 只是 DRAM 读上限，不是加载路径），25 GB/s RDMA 也是 128.8 ms，7 GB/s NVMe 460.2 ms（仅略快于重算）。命中率 70%、25 GB/s 时 32K 的 TTFT 从 548.9 ms 降到 254.9 ms。PD 分离：本请求 KV 经 NIXL 从 prefill 交给 decode，LMCache 负责跨请求复用（MultiConnector = NixlConnector + LMCacheMPConnector）；P2P 可再共享。CacheGen 论文口径压缩 3.5–4.3×、延迟 3.2–3.7×（MP 截至 2026-12 尚未实现，原实现只在 LMCache_inprocess）；CacheBlend 非前缀复用，TTFT 2.2–3.3×、吞吐 2.8–5×。论文 15× 吞吐与 MP 博客约 13× TTFT 都是特定 workload 的论文/厂商数字，要自己 A/B。"
+    },
+    "quiz": [
+      {
+        "q": "下面哪一项是 LMCache 在 2026 年 v0.5.x 中的正确位置？",
+        "options": [
+          "它替代 vLLM 的调度器与 attention kernel",
+          "它是独立于引擎的 KV cache 管理层，通过 connector 与 vLLM/SGLang 对接",
+          "它是只存在于 GPU 显存里的 prefix cache 插件"
+        ],
+        "answer": 1,
+        "why": "LMCache 是 vendor-neutral 的 KV cache 管理层，2026 年以独立 MP 服务运行；vLLM 用 LMCacheMPConnector、SGLang 只支持 MP。attention、scheduler、continuous batching 仍在引擎内。",
+        "section": "LMCache 是什么：KV cache 管理层，不是推理引擎"
+      },
+      {
+        "q": "关于「一层存储值不值得用来加载 KV」，下面哪个判断正确？",
+        "options": [
+          "只有当层的有效带宽低于回本带宽（约 5.9 GB/s@60K tok/s）时，加载 KV 才可能比重算慢",
+          "只要容量够大就总是划算",
+          "只要命中率 100% 就一定划算"
+        ],
+        "answer": 0,
+        "why": "回本带宽 = KV 字节/token × prefill token/s；锚点约 5.87 GB/s（60K tok/s）或 2.95 GB/s（30K tok/s）。容量与命中率不改变这个判据；低于回本带宽时加载 KV 会让 TTFT 变大。",
+        "section": "分层存储：L1 主机内存、L2 本地盘与远端"
+      },
+      {
+        "q": "RAG 场景里同一篇文档经常出现在 prompt 中间、顺序不固定；哪种机制最对症？",
+        "options": [
+          "只开 vLLM 的 prefix cache（只认开头前缀）",
+          "把 prompt 截短到前缀以内",
+          "CacheBlend：复用非前缀 chunk 的 KV，并对少量 token 选择性重算",
+          "用 CacheGen 把 KV 压到 1/4 就能自动命中"
+        ],
+        "answer": 2,
+        "why": "前缀缓存只复用开头；CacheBlend 允许复用任意位置的预计算 KV，并通过少量 token 重算修正跨 chunk attention；CacheGen 解决的是传输/存储字节，不解决命中位置。",
+        "section": "CacheGen 与 CacheBlend：压缩传输，和非前缀复用"
+      }
+    ],
+    "open": "如果让你为团队设计 L1/L2 分层，你会怎样决定哪些 KV 放 L1、哪些放 L2、哪些干脆重算？用命中率、加载带宽与 DRAM 成本说明。"
+  }
+}
