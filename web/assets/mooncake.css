@@ -1,0 +1,312 @@
+/* Mooncake chapter — chapter-local styles only.
+ * Every selector targets an .mc-* hook and every colour comes from a theme
+ * variable, so light mode adapts without a hard-coded palette.
+ * Shared chrome (page-title / page-lead / sec-title / sec-sub / table-wrap /
+ * tagtable / sim-field / compare / stat / note / thinkbox / train-run /
+ * train-code) is reused from style.css. */
+
+/* ------------------------------------------------------ signal / ledger */
+
+.mc-signals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.mc-signal {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.mc-signal-value {
+  color: var(--accent);
+  font: 20px var(--mono);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.mc-signal-label {
+  margin-top: 4px;
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.mc-signal-detail {
+  margin: 6px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.mc-idea,
+.mc-list {
+  margin: 12px 0;
+  padding-left: 20px;
+  color: var(--dim);
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+.mc-idea li,
+.mc-list li { margin: 3px 0; }
+
+.mc-para {
+  margin: 10px 0;
+  color: var(--dim);
+  font-size: 12.5px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------- panels / cards */
+
+.mc-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+  align-items: start;
+}
+.mc-panel {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.mc-panel + .mc-panel { margin-top: 8px; }
+.mc-panel > .sec-sub:first-child { margin-top: 0; }
+.mc-panel-now { border-left: 2px solid var(--accent-2); }
+
+.mc-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.mc-card {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.mc-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mc-card-head b {
+  color: var(--fg);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.mc-tag {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent-2);
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.mc-card p {
+  margin: 6px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.mc-callout {
+  margin: 12px 0;
+  padding: 12px 14px;
+  background: var(--hl-b);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent-2);
+  border-radius: 10px;
+}
+.mc-callout b {
+  display: block;
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mc-callout p {
+  margin: 6px 0 0;
+  color: var(--dim);
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.mc-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.mc-result {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.mc-result-value {
+  color: var(--accent-2);
+  font: 24px var(--mono);
+  line-height: 1.25;
+}
+.mc-result-label {
+  margin-top: 2px;
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.mc-result-note {
+  margin: 6px 0 0;
+  color: var(--dim);
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+/* --------------------------------------------------------------- tables */
+
+.mc-terms-table td,
+.mc-evo-table td,
+.mc-policy-table td,
+.mc-cap-table td,
+.mc-band-table td,
+.mc-hit-table td,
+.mc-sweep td { vertical-align: top; }
+.mc-evo-table { min-width: 780px; }
+.mc-band-table { min-width: 540px; }
+.mc-hit-table { min-width: 860px; }
+.mc-sweep { min-width: 560px; }
+
+/* ------------------------------------------------------------- calc UI */
+
+.mc-calc-host { margin: 10px 0 2px; }
+.mc-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.mc-controls input[type="number"],
+.mc-controls select {
+  width: 100%;
+  padding: 5px 7px;
+  background: var(--panel-2);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 12px var(--mono);
+}
+.mc-controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.mc-controls .sim-field b { color: var(--accent); font: 11px var(--mono); }
+.mc-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+.mc-range input { flex: 1; min-width: 0; }
+.mc-range b { flex: 0 0 auto; min-width: 38px; text-align: right; }
+
+.mc-compare .stat-value { font-size: 18px; }
+.mc-compare .stat { min-width: 0; }
+.mc-calc-host .stat-sub { color: var(--dim); }
+
+.mc-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+.mc-bar-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 92px;
+  align-items: center;
+  gap: 8px;
+}
+.mc-bar-row > span { color: var(--dim); font-size: 11.5px; }
+.mc-bar-row > b {
+  text-align: right;
+  color: var(--fg);
+  font: 11px var(--mono);
+}
+.mc-bar-track {
+  height: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mc-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+.mc-bar-fill.prefill { background: var(--accent); }
+.mc-bar-fill.decode { background: var(--accent-2); }
+.mc-tone.prefill { color: var(--accent); }
+.mc-tone.decode { color: var(--accent-2); }
+.mc-sweep tr.on td { background: var(--hl); }
+.mc-verdict { margin-top: 4px; }
+
+/* --------------------------------------------------------------- refs */
+
+.mc-refs {
+  margin: 10px 0;
+  padding-left: 22px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.mc-refs li { margin: 8px 0; }
+.mc-refs a { color: var(--accent); overflow-wrap: anywhere; }
+.mc-ref-url {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+  font: 10.5px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.mc-refs p {
+  margin: 3px 0 0;
+  color: var(--dim);
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+/* ---------------------------------------------------------- responsive */
+
+@media (max-width: 980px) {
+  .mc-signals,
+  .mc-split { grid-template-columns: minmax(0, 1fr); }
+  .mc-cards { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .mc-bar-row { grid-template-columns: 84px minmax(0, 1fr) 88px; }
+}
+
+@media (max-width: 760px) {
+  .mc-signals,
+  .mc-cards,
+  .mc-results { grid-template-columns: minmax(0, 1fr); }
+  .mc-controls { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .mc-signal-value { font-size: 18px; }
+  .mc-bar-row { grid-template-columns: 76px minmax(0, 1fr) 82px; }
+}
+
+@media (max-width: 520px) {
+  .mc-controls { grid-template-columns: minmax(0, 1fr); }
+  .mc-panel { padding: 10px 12px; }
+  .mc-card,
+  .mc-signal,
+  .mc-result { padding: 10px 12px; }
+}

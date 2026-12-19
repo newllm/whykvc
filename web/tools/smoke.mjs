@@ -39,6 +39,16 @@ const ROUTES = [
   "#kv/reflect",
   "#prefix/11",
   "#paged/2",
+  "#lmcache",
+  "#lmcache/6",
+  "#lmcache/reflect",
+  "#mooncake",
+  "#mooncake/7",
+  "#mooncake/reflect",
+  "#kveval",
+  "#kveval/5",
+  "#kveval/9",
+  "#kveval/reflect",
   "#gpu",
   "#gpu/6",
   "#npu",
@@ -917,7 +927,7 @@ function expectedViewFor(route) {
 
 function validateRoutes() {
   const knownViews = new Set([
-    "think", "kv", "prefix", "paged", "transformer", "anatomy", "calc",
+    "think", "kv", "prefix", "paged", "lmcache", "mooncake", "kveval", "transformer", "anatomy", "calc",
     "train", "engine", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "eval", "glossary", "feedback",
   ]);
   for (const route of ROUTES) {

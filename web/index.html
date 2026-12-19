@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>whykvc · 启发式阅读器</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/style.css?v=2026-12-17-83">
-<link rel="stylesheet" href="assets/nccl.css?v=2026-12-17-83">
-<link rel="stylesheet" href="assets/cuda.css?v=2026-12-17-83">
-<link rel="stylesheet" href="assets/gpu.css?v=2026-12-17-83">
-<link rel="stylesheet" href="assets/npu.css?v=2026-12-17-83">
-<link rel="stylesheet" href="assets/transformer.css?v=2026-12-17-83">
-<link rel="stylesheet" href="assets/ecn.css?v=2026-12-17-83">
-<link rel="stylesheet" href="assets/opt.css?v=2026-12-17-83">
+<link rel="stylesheet" href="assets/style.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/nccl.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/cuda.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/gpu.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/npu.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/transformer.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/ecn.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/opt.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/lmcache.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/mooncake.css?v=2026-12-19-84">
+<link rel="stylesheet" href="assets/kveval.css?v=2026-12-19-84">
 </head>
 <body data-view="think">
 <a class="skip" href="#main">跳到正文</a>
@@ -82,6 +85,18 @@
         <button type="button" role="menuitem" data-view="paged" data-short="Paged" aria-current="false">
           <span class="nav-item-title">PagedAttention</span>
           <span class="nav-item-sub">分页、block table 与 gather</span>
+        </button>
+        <button type="button" role="menuitem" data-view="lmcache" data-short="LMCache" aria-current="false">
+          <span class="nav-item-title">LMCache</span>
+          <span class="nav-item-sub">KV 管理层、分层复用、CacheGen / CacheBlend</span>
+        </button>
+        <button type="button" role="menuitem" data-view="mooncake" data-short="Mooncake" aria-current="false">
+          <span class="nav-item-title">Mooncake</span>
+          <span class="nav-item-sub">Transfer Engine、Store、P:D 配比</span>
+        </button>
+        <button type="button" role="menuitem" data-view="kveval" data-short="评估" aria-current="false">
+          <span class="nav-item-title">KV 系统评估</span>
+          <span class="nav-item-sub">host memory × PCIe × 200G/400G 网络</span>
         </button>
       </div>
     </div>
@@ -228,6 +243,30 @@
         <div class="step-next-host" id="paged-step-next"></div>
       </div>
       </div>
+    </div>
+  </section>
+
+  <!-- 3b. LMCache（三段式章节） -->
+  <section class="view" id="view-lmcache">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-lmcache"></aside>
+      <div class="doc-main" id="lmcache-main"><div class="workshop" id="lmcache-body"></div></div>
+    </div>
+  </section>
+
+  <!-- 3c. Mooncake（三段式章节） -->
+  <section class="view" id="view-mooncake">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-mooncake"></aside>
+      <div class="doc-main" id="mooncake-main"><div class="workshop" id="mooncake-body"></div></div>
+    </div>
+  </section>
+
+  <!-- 3d. KV 系统评估（三段式章节） -->
+  <section class="view" id="view-kveval">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-kveval"></aside>
+      <div class="doc-main" id="kveval-main"><div class="workshop" id="kveval-body"></div></div>
     </div>
   </section>
 
@@ -389,29 +428,32 @@
 </noscript>
 
 <!-- bump ?v= below whenever web/assets or web/data change (GitHub Pages caches assets) -->
-<script src="data/data.js?v=2026-12-17-83"></script>
-<script src="data/traces.js?v=2026-12-17-83"></script>
-<script src="assets/codeview.js?v=2026-12-17-83"></script>
-<script src="assets/codereader.js?v=2026-12-17-83"></script>
-<script src="assets/viz/kv.js?v=2026-12-17-83"></script>
-<script src="assets/viz/prefix.js?v=2026-12-17-83"></script>
-<script src="assets/viz/paged.js?v=2026-12-17-83"></script>
-<script src="assets/workshop.js?v=2026-12-17-83"></script>
-<script src="assets/anatomy.js?v=2026-12-17-83"></script>
-<script src="assets/calc.js?v=2026-12-17-83"></script>
-<script src="assets/transformer.js?v=2026-12-17-83"></script>
-<script src="assets/train.js?v=2026-12-17-83"></script>
-<script src="assets/net.js?v=2026-12-17-83"></script>
-<script src="assets/nccl.js?v=2026-12-17-83"></script>
-<script src="assets/cuda.js?v=2026-12-17-83"></script>
-<script src="assets/gpu.js?v=2026-12-17-83"></script>
-<script src="assets/npu.js?v=2026-12-17-83"></script>
-<script src="assets/opt.js?v=2026-12-17-83"></script>
-<script src="assets/engine.js?v=2026-12-17-83"></script>
-<script src="assets/eval.js?v=2026-12-17-83"></script>
-<script src="assets/glossary.js?v=2026-12-17-83"></script>
-<script src="assets/ecn.js?v=2026-12-17-83"></script>
-<script src="assets/sectionnav.js?v=2026-12-17-83"></script>
-<script src="assets/app.js?v=2026-12-17-83"></script>
+<script src="data/data.js?v=2026-12-19-84"></script>
+<script src="data/traces.js?v=2026-12-19-84"></script>
+<script src="assets/codeview.js?v=2026-12-19-84"></script>
+<script src="assets/codereader.js?v=2026-12-19-84"></script>
+<script src="assets/viz/kv.js?v=2026-12-19-84"></script>
+<script src="assets/viz/prefix.js?v=2026-12-19-84"></script>
+<script src="assets/viz/paged.js?v=2026-12-19-84"></script>
+<script src="assets/workshop.js?v=2026-12-19-84"></script>
+<script src="assets/anatomy.js?v=2026-12-19-84"></script>
+<script src="assets/calc.js?v=2026-12-19-84"></script>
+<script src="assets/transformer.js?v=2026-12-19-84"></script>
+<script src="assets/train.js?v=2026-12-19-84"></script>
+<script src="assets/net.js?v=2026-12-19-84"></script>
+<script src="assets/nccl.js?v=2026-12-19-84"></script>
+<script src="assets/cuda.js?v=2026-12-19-84"></script>
+<script src="assets/gpu.js?v=2026-12-19-84"></script>
+<script src="assets/npu.js?v=2026-12-19-84"></script>
+<script src="assets/opt.js?v=2026-12-19-84"></script>
+<script src="assets/engine.js?v=2026-12-19-84"></script>
+<script src="assets/eval.js?v=2026-12-19-84"></script>
+<script src="assets/lmcache.js?v=2026-12-19-84"></script>
+<script src="assets/mooncake.js?v=2026-12-19-84"></script>
+<script src="assets/kveval.js?v=2026-12-19-84"></script>
+<script src="assets/glossary.js?v=2026-12-19-84"></script>
+<script src="assets/ecn.js?v=2026-12-19-84"></script>
+<script src="assets/sectionnav.js?v=2026-12-19-84"></script>
+<script src="assets/app.js?v=2026-12-19-84"></script>
 </body>
 </html>

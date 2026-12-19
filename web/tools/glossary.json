@@ -1,7 +1,7 @@
 {
-  "kicker": "术语参考 · 15 章",
-  "title": "名词表：一次查完 15 章的专有名词与缩写",
-  "lead": "按探索阅读的顺序，把 15 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
+  "kicker": "术语参考 · 18 章",
+  "title": "名词表：一次查完 18 章的专有名词与缩写",
+  "lead": "按探索阅读的顺序，把 18 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
   "note": "术语按「最相关的那一章」归类；同一个词在别的章出现时，只解释本章语境下的含义。想回到上下文，点每组右上角的「去读这一章」。",
   "groups": [
     {
@@ -825,6 +825,278 @@
           "term": "gather kernel",
           "en": "取块 kernel",
           "desc": "GPU 上按 block table 直接读块的 kernel，不 materialize 整段 KV。"
+        }
+      ]
+    },
+    {
+      "id": "lmcache",
+      "chapter": "lmcache",
+      "title": "LMCache",
+      "kicker": "认识 KVCache · 第 4 章",
+      "intro": "KV cache 管理层：L1/L2 分层、跨实例复用、传输与压缩是本章的关键词。",
+      "terms": [
+        {
+          "term": "LMCache",
+          "en": "KV cache 管理层",
+          "desc": "把 KV 在 L1（host DRAM）与 L2（本地/远端）之间分层、复用和搬运的 KV cache 管理层。"
+        },
+        {
+          "term": "KV cache",
+          "en": "K/V 缓存",
+          "desc": "生成时缓存的 K/V；LMCache 把它当可复用对象管理，而不是每个请求从头重算。"
+        },
+        {
+          "term": "L1",
+          "en": "第一层",
+          "desc": "LMCache 的第一层：host DRAM（或 GDS NVMe slab），命中后经 CUDA IPC 回 GPU。"
+        },
+        {
+          "term": "L2",
+          "en": "第二层",
+          "desc": "LMCache 的第二层：本地盘 / 远端存储（Redis、Mooncake Store、S3 等）；比 L1 慢但容量大。"
+        },
+        {
+          "term": "CUDA IPC",
+          "en": "进程间 GPU 内存共享",
+          "desc": "L1→GPU 的传输路径，走 PCIe/NVLink；不是 host DRAM 的 400 GB/s 通道带宽。"
+        },
+        {
+          "term": "CacheGen",
+          "en": "KV 压缩传输",
+          "desc": "把 KV 压缩后再传输，降低 L2/远端加载带宽；MP 版本目前仍在 coming soon。"
+        },
+        {
+          "term": "CacheBlend",
+          "en": "非前缀复用",
+          "desc": "跨文档/片段重用 KV 并重算少量 token；有质量与计算代价，不是纯前缀命中的替代。"
+        },
+        {
+          "term": "回本带宽",
+          "en": "Break-even Bandwidth",
+          "desc": "命中加载快于重算所需的有效带宽 = KV/token × prefill 速度；本章按 59.7K 得 5.87 GB/s。"
+        },
+        {
+          "term": "LRU",
+          "en": "最近最少使用",
+          "desc": "淘汰策略：最近最少使用的 KV 先被淘汰；容量与热度共同决定命中率。"
+        },
+        {
+          "term": "TTFT",
+          "en": "Time To First Token",
+          "desc": "首 token 时间；本章按未命中 prefill + 命中加载估算。"
+        },
+        {
+          "term": "UnifiedRadixCache",
+          "en": "SGLang 前缀缓存对接",
+          "desc": "SGLang 的 radix cache 与 LMCache 的对接；v0.5.x 用 LMCacheUnifiedRadixCache 接入。"
+        },
+        {
+          "term": "NIXL",
+          "en": "传输层",
+          "desc": "LMCache 远端/PD 的传输层，支持 RDMA / NVLink / TCP；不只是走 PCIe。"
+        },
+        {
+          "term": "RequestServer",
+          "en": "请求入口",
+          "desc": "LMCache MP 的默认请求入口（gRPC），默认监听 5555（HTTP 8080）。"
+        },
+        {
+          "term": "MP",
+          "en": "多进程模式",
+          "desc": "v0.5.x 以 MP-only 为主线；in-process 版本另分仓库/包，别把两者混用。"
+        },
+        {
+          "term": "GDS",
+          "en": "GPUDirect Storage",
+          "desc": "L1 可落到 NVMe slab 的路径；仍受盘带宽限制，适合作为容量层而非低延迟路径。"
+        }
+      ]
+    },
+    {
+      "id": "mooncake",
+      "chapter": "mooncake",
+      "title": "Mooncake",
+      "kicker": "认识 KVCache · 第 5 章",
+      "intro": "KVCache-centric：Transfer Engine、Store、Conductor 与 P:D 协同是本章的关键词。",
+      "terms": [
+        {
+          "term": "Mooncake",
+          "en": "KVCache-centric 基础设施",
+          "desc": "KVCache-centric 的推理基础设施：Transfer Engine、Store、Conductor 与 P:D 协同。"
+        },
+        {
+          "term": "Transfer Engine",
+          "en": "TE",
+          "desc": "多 NIC 聚合的传输层；4×200G 实测 87 GB/s、8×400G 实测 190 GB/s（约 TCP 2.4×/4.6×）。"
+        },
+        {
+          "term": "Store",
+          "en": "KV 存储池",
+          "desc": "跨节点 KV 的 DRAM/SSD 池；支持副本、租约、pin/淘汰与客户端直传。"
+        },
+        {
+          "term": "Conductor",
+          "en": "调度 / 索引",
+          "desc": "早期做调度；现在作为 KV-cache indexer，配合 Store Master 控制面与客户端直传。"
+        },
+        {
+          "term": "Store Master",
+          "en": "Store 控制面",
+          "desc": "管理 Store 的元数据、副本/lease、容量与客户端直传路径。"
+        },
+        {
+          "term": "P:D",
+          "en": "prefill:decode 配比",
+          "desc": "prefill 池与 decode 池的 GPU 配比；按命中率/负载调整会改变 TTFT 与吞吐。"
+        },
+        {
+          "term": "P/D 分离",
+          "en": "Prefill/Decode Disaggregation",
+          "desc": "把 prefill 与 decode 部署到不同 GPU/节点，用网络传整段 prompt KV；Mooncake 的典型形态。"
+        },
+        {
+          "term": "prefill",
+          "en": "预填充",
+          "desc": "首 token 之前对整段 prompt 的注意力计算；KV 命中可省掉未命中部分。"
+        },
+        {
+          "term": "decode",
+          "en": "解码",
+          "desc": "逐 token 生成阶段；低并发看 TPOT，高并发看 P99 与拥塞。"
+        },
+        {
+          "term": "KVCache-centric",
+          "en": "以 KV 为中心",
+          "desc": "以 KV cache 为中心的架构：传输、存储、调度围绕 KV 复用与 P:D 交接组织。"
+        },
+        {
+          "term": "FAST'25",
+          "en": "论文版本",
+          "desc": "Mooncake 的 USENIX FAST'25 论文版本；与 arXiv v5 的数字口径不同，别混用。"
+        },
+        {
+          "term": "RDMA",
+          "en": "远程直接内存访问",
+          "desc": "TE 的底层之一，需 NIC/拓扑/拥塞控制配合；不是插上线就能到 190 GB/s。"
+        },
+        {
+          "term": "NVLink",
+          "en": "GPU 间互联",
+          "desc": "GPU 间高速互联；TE 可用于机内 P→D，不是 host↔GPU 的 PCIe 路径。"
+        },
+        {
+          "term": "lease",
+          "en": "租约",
+          "desc": "Store 的租约/TTL 机制；过期或未 pin 的 KV 会被淘汰。"
+        },
+        {
+          "term": "pin",
+          "en": "固定",
+          "desc": "固定 KV 不被淘汰，保护热点/正在传输的对象；会牺牲容量弹性。"
+        },
+        {
+          "term": "副本",
+          "en": "Replica",
+          "desc": "Store 的冗余拷贝，提高命中/吞吐但增加 DRAM/SSD 成本与一致性复杂度。"
+        }
+      ]
+    },
+    {
+      "id": "kveval",
+      "chapter": "kveval",
+      "title": "KV 系统评估",
+      "kicker": "认识 KVCache · 第 6 章",
+      "intro": "评估 LMCache/Mooncake：host memory、PCIe、200G/400G 网络与回本/成本是本章的关键词。",
+      "terms": [
+        {
+          "term": "TTFT",
+          "en": "Time To First Token",
+          "desc": "首 token 时间；本章分解为未命中 prefill + 命中加载 + [PD] 交接 + 排队。"
+        },
+        {
+          "term": "TPOT",
+          "en": "Time Per Output Token",
+          "desc": "首 token 后平均每输出 token 间隔；低并发看它，高并发看 P95/P99。"
+        },
+        {
+          "term": "TBT",
+          "en": "Time Between Tokens",
+          "desc": "相邻 token 时间；Mooncake 论文用 TBT SLO（如 0.1 s/token）衡量 decode 体验。"
+        },
+        {
+          "term": "tokens/s",
+          "en": "输出吞吐",
+          "desc": "输出 token 聚合吞吐（本章口径）；要与 req/s、SLO goodput、TPOT 一起报。"
+        },
+        {
+          "term": "goodput",
+          "en": "有效吞吐",
+          "desc": "满足 SLO 的请求/token 数/时长；vLLM/SGLang --goodput 键是 ttft/tpot/e2el。"
+        },
+        {
+          "term": "命中率",
+          "en": "Hit Rate",
+          "desc": "命中 token/请求比例；必须连同工作集、容量、预热与淘汰策略一起报。"
+        },
+        {
+          "term": "工作集",
+          "en": "Working Set",
+          "desc": "可能被复用的 prompt 总 KV；本章 500 × 0.844 GB = 422.2 GB。"
+        },
+        {
+          "term": "回本带宽",
+          "en": "Break-even Bandwidth",
+          "desc": "加载快于重算的门槛 = KV/token × prefill；8K/30K/60K → 0.79/2.95/5.90 GB/s。"
+        },
+        {
+          "term": "B_need",
+          "en": "带宽需求",
+          "desc": "网络带宽需求 = QPS × 每次搬运的 KV 字节；还要留 1.5–2× 余量。"
+        },
+        {
+          "term": "PCIe",
+          "en": "主机-加速器总线",
+          "desc": "host↔GPU 的加载路径；4.0/5.0/6.0 x16 有效约 25/50/100 GB/s。"
+        },
+        {
+          "term": "TE 带宽",
+          "en": "Transfer Engine 带宽",
+          "desc": "Mooncake Transfer Engine 有效带宽；25/50 为线速，87/190 为官方实测。"
+        },
+        {
+          "term": "200G",
+          "en": "200GbE",
+          "desc": "200GbE 单口线速 25 GB/s；约等于 PCIe 4.0 x16 的有效带宽。"
+        },
+        {
+          "term": "400G",
+          "en": "400GbE",
+          "desc": "400GbE 单口线速 50 GB/s；约等于 PCIe 5.0 x16 的有效带宽。"
+        },
+        {
+          "term": "decode-bound",
+          "en": "解码受限",
+          "desc": "瓶颈在 decode 侧时 tokens/s 接近上限；Mooncake 会封顶，LMCache 同置仍受少量 miss prefill 影响。"
+        },
+        {
+          "term": "TCO",
+          "en": "总拥有成本",
+          "desc": "DRAM/NIC/交换/功耗/运维/PD 冗余/风险 vs 省下的 GPU 时间。"
+        },
+        {
+          "term": "host memory",
+          "en": "主机内存",
+          "desc": "作为 KV 第二层的主机内存；容量放大命中，PCIe/NVLink 决定加载代价。"
+        },
+        {
+          "term": "SLO",
+          "en": "Service Level Objective",
+          "desc": "服务目标（TTFT/TBT/TPOT 等）；不满足 SLO 的产出不算 goodput。"
+        },
+        {
+          "term": "Zipf",
+          "en": "Zipf 热度分布",
+          "desc": "本章 s=0.8 的请求热度；换参数或工作集，容量→命中曲线就会变。"
         }
       ]
     },
