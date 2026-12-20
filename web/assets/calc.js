@@ -27,7 +27,7 @@
   // 常用上下文（含锚点 LLM 原生的 262,144）一键到达。
   const CTX_CHIPS = [2048, 8192, 32768, 131072, 262144, 524288, 1048576, 2097152];
 
-  const state = {
+  let state = {
     presetId: "qwen30b",
     // 权重/KV 精度首次渲染按模型推荐值初始化（anatomy.json presets[].recommend），
     // 用户手动改后保持；切换 preset 时重新套用新模型的推荐值。
@@ -86,13 +86,56 @@
 
   // 内部一律用 byte；展示时容量用十进制 GB（与 GPU 的 24GB/80GB 标称一致），
   // 不再把 GB 数值贴上 GiB 标签。KiB/MiB 只用于二进制缓存/块大小的说明。
-  const GB = 1e9;
-  const GIB = 1073741824;
+  const { GB, estimate, transfer, prefill } = LK.model;
   function fmtMem(bytes) {
     return bytes >= GB ? (bytes / GB).toFixed(2) + " GB" : (bytes / 1e6).toFixed(0) + " MB";
   }
 
+  const defaults = { ...state };
+  C.config = () => ({ ...state });
+  C.hash = (config = state) => "#calc?" + new URLSearchParams(config);
+  C.normalize = function (input) {
+    if (input.presetId === LK.deepseek.id) return LK.deepseek.normalize(input);
+    const data = window.LK_DATA.anatomy;
+    const preset = data.presets.find(p => p.id === input.presetId) || data.presets.find(p => p.id === defaults.presetId);
+    const rec = recommendation(preset);
+    const number = (name, min, max, step) => {
+      const value = Number(input[name]);
+      return /^\d+$/.test(input[name]) && value >= min && value <= max && value % step === 0 ? value : defaults[name];
+    };
+    return {
+      presetId: preset.id,
+      quant: Object.hasOwn(QUANTS, input.quant) ? input.quant : rec.quant,
+      kv: Object.hasOwn(KVDTYPES, input.kv) ? input.kv : rec.kv,
+      ctx: number("ctx", CTX_MIN, CTX_MAX, 1024),
+      batch: number("batch", 1, 8, 1),
+      gpu: data.context.gpus.some(g => g.id === input.gpu) ? input.gpu : defaults.gpu,
+      hostGb: number("hostGb", 0, 512, 32),
+    };
+  };
+  C.restore = query => { state = C.normalize(Object.fromEntries(new URLSearchParams(query))); };
+  C.compare = function ({ config, price }) {
+    const data = window.LK_DATA.anatomy;
+    const c = C.normalize(config);
+    if (c.presetId === LK.deepseek.id) return LK.deepseek.estimate(c);
+    const preset = data.presets.find(p => p.id === c.presetId);
+    const gpu = data.context.gpus.find(g => g.id === c.gpu);
+    const r = estimate(preset, gpu, c.ctx, c.batch, QUANTS[c.quant].bits, KVDTYPES[c.kv].scale);
+    const fits = r.totalBytes <= r.usableBytes;
+    const throughput = fits ? r.decodeTok * c.batch : 0;
+    const cost = throughput ? price * 1e6 / (3600 * throughput) : null;
+    return { ...r, fits, throughput, cost };
+  };
+
   C.render = function (el, data) {
+    if (state.presetId === LK.deepseek.id) {
+      LK.deepseek.render(el, state, data.presets, next => {
+        state = C.normalize(next);
+        if (location.hash.startsWith("#calc?")) history.replaceState(null, "", C.hash());
+        if (state.presetId !== LK.deepseek.id) C.render(el, data);
+      });
+      return;
+    }
     const preset = data.presets.find((p) => p.id === state.presetId) || data.presets[0];
     const m = preset.math;
     const gpu = data.context.gpus.find((g) => g.id === state.gpu) || data.context.gpus[0];
@@ -101,20 +144,10 @@
     const q = QUANTS[state.quant];
     const kv = KVDTYPES[state.kv];
 
-    const weightsBytes = (m.total * q.bits) / 8;
-    const kvBytesPerToken = m.kv_bytes * kv.scale;
-    const kvBytes = state.ctx * state.batch * kvBytesPerToken;
-    // 运行时杂项按 1.5 GiB 量级估；明确换算成 byte，避免和十进制 GB 混加。
-    const runtimeBytes = 1.5 * GIB;
-    const totalBytes = weightsBytes + kvBytes + runtimeBytes;
-    const usableBytes = (gpu.unified ? gpu.vram * 0.67 : gpu.vram) * GB;
-
-    const prefillFlops =
-      2 * m.active * state.ctx +
-      4 * preset.layers * preset.q_heads * preset.head_dim * state.ctx * state.ctx;
-    const prefillSec = gpu.bf16 ? prefillFlops / (gpu.bf16 * 1e12) : 0;
-    const prefillFlopsAt = (n) =>
-      2 * m.active * n + 4 * preset.layers * preset.q_heads * preset.head_dim * n * n;
+    const { weightsBytes, activeWeightBytes, kvBytesPerToken, perReqKvBytes, kvBytes,
+      runtimeBytes, totalBytes, usableBytes, prefillFlops, prefillSec, decodeTok } =
+      estimate(preset, gpu, state.ctx, state.batch, q.bits, kv.scale);
+    const prefillFlopsAt = n => prefill(preset, n);
     const prefillSecAt = (n) => (gpu.bf16 ? prefillFlopsAt(n) / (gpu.bf16 * 1e12) : 0);
     // 解 prefill 公式：在这张卡上 TTFT 下限 ≤ sec 的最大上下文 n。
     const maxCtxForSec = (sec) => {
@@ -125,11 +158,7 @@
       const n = (-b + Math.sqrt(b * b + 4 * a * sec * F)) / (2 * a);
       return Math.min(CTX_MAX, Math.max(CTX_MIN, Math.floor(n)));
     };
-    const decodeBytes = (m.active * q.bits) / 8 + state.ctx * state.batch * kvBytesPerToken;
-    const decodeTok = gpu.bandwidth ? (gpu.bandwidth * 1e9) / decodeBytes : 0;
-
     // host memory 当 KV 二级层：GPU 只留活跃请求的 KV，其余驻留在 host。
-    const perReqKvBytes = state.ctx * kvBytesPerToken;
     const gpuKvBudgetBytes = usableBytes - weightsBytes - runtimeBytes;
     const fitsWeights = gpuKvBudgetBytes > 0;
     const gpuSeqs = fitsWeights ? Math.floor(gpuKvBudgetBytes / perReqKvBytes) : 0;
@@ -164,10 +193,9 @@
               ? "已预留 " + state.hostGb + " GB，还差 " + fmtMem(overBudgetBytes - hostBytes) + " → 调大 Host memory"
               : "host offload 未开启（预留 0 GB）→ 把 Host memory 调到 ≥ " + fmtMem(overBudgetBytes) + " 才能装下");
     const pcieBw = gpu.pcie || 0; // GB/s；统一内存设备为 0
-    const swapSec = pcieBw ? perReqKvBytes / (pcieBw * 1e9) : 0;
+    const swapSec = pcieBw ? transfer(perReqKvBytes, pcieBw) : 0;
     // 搬回一次 vs 重新 prefill（同上下文）：offload 的收益就是省掉这段重算。
     const swapVsPrefill = pcieBw && prefillSec && swapSec ? prefillSec / swapSec : 0;
-    const activeWeightBytes = (m.active * q.bits) / 8;
     const gpuDecodeOne = gpu.bandwidth ? (gpu.bandwidth * 1e9) / (activeWeightBytes + perReqKvBytes) : 0;
     const hostDecodeOne = pcieBw ? (pcieBw * 1e9) / (activeWeightBytes + perReqKvBytes) : 0;
     // 体验阈值：单请求 prefill（TTFT）与 decode（流式输出）的判定。
@@ -240,15 +268,18 @@
       '<div class="membar"><i style="width:' + Math.max(1, (bytes / totalBytes) * 100) + '%"></i></div>' +
       "<b>" + fmtMem(bytes) + "</b></div>";
 
+    if (location.hash.startsWith("#calc?")) history.replaceState(null, "", C.hash());
     el.innerHTML =
       '<p class="kicker">P4 · 显存与速度估算</p>' +
       '<h1 class="page-title">这套 LLM 跑在这张卡上，要多少显存？</h1>' +
       '<p class="page-lead">参数、量化、上下文、并发、KV 精度、host memory——几个输入决定同一组数字。' +
       "公式和「本次学习设定」一致：权重看参数量，KV 看上下文 × 层数 × KV 头，速度看带宽和算力。</p>" +
+      '<button class="btn ghost" data-study="实验">分享参数 · 保存实验 · 对比成本</button>' +
+      '　<a href="#calc?presetId=' + LK.deepseek.id + '">' + LK.deepseek.name + ' 多机选型 →</a>' +
       '<h2 class="sec-title">1 · 输入：LLM / 精度 / 上下文 / 并发 / GPU / host memory</h2>' +
       '<div class="calc-layout"><div class="calc-controls">' +
       '<label class="calc-field"><span>LLM</span><select data-field="preset">' +
-      data.presets
+      data.presets.concat(LK.deepseek)
         .map(
           (p) =>
             '<option value="' + p.id + '"' + (p.id === preset.id ? " selected" : "") + ">" +
@@ -419,7 +450,10 @@
     el.querySelectorAll("[data-field]").forEach((inp) => {
       inp.addEventListener("change", () => {
         const field = inp.dataset.field;
-        if (field === "ctx") {
+        if (field === "preset" && inp.value === LK.deepseek.id) {
+          state = LK.deepseek.normalize({});
+          history.replaceState(null, "", C.hash());
+        } else if (field === "ctx") {
           state.ctx = ctxFromPos(+inp.value);
         } else {
           const key = field === "preset" ? "presetId" : field === "host" ? "hostGb" : field;

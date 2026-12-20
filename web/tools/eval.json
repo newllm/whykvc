@@ -343,6 +343,20 @@
       "brief": "评测代码模型要回答三件事：会不会写（正确率）、信不信（样本数 / 置信区间 / 污染）、花多少（token / 环境 / scaffold）；BigCodeBench 看库调用，ClassEval 看类级，SWE-bench 看仓库修复，HumanEval / LiveCodeBench 做冒烟与抗污染。",
       "detail": "BigCodeBench 1,140 题 / 139 库 / 5.6 测试；ClassEval 100 类 / 410 方法 / 33.1 测试；SWE-bench 2,294 / 12 repo（Verified 500、Lite 300、Multilingual 300、Pro 1,865）；LiveCodeBench 时间戳抗污染。pass@k 用 1−C(n−c,k)/C(n,k)，n≥k；100 题 95% Wilson 约 ±9.6pp，500 题 ±4.4pp。SWE-bench 要 Docker / CPU / 磁盘，scaffold / 轮数影响大；厂商图 51.6 Verified vs 20.7 Live 提醒不能只看一个数。评测顺序：函数级 → 类级 / 库级 → 仓库级 → 私有题。"
     },
+    "quizSteps": [3, 4, 7, 6],
+    "extraQuiz": [
+      {
+        "section": "6 · 指标与统计：pass@k、resolved、置信区间",
+        "q": "两次小样本评测只相差一道题，怎样描述更可靠？",
+        "options": [
+          "直接宣布稳定胜出",
+          "隐去样本数",
+          "给出样本量、差异及不确定性"
+        ],
+        "answer": 2,
+        "why": "小样本波动可能掩盖真实差异，需说明评测口径和统计不确定性。"
+      }
+    ],
     "quiz": [
       {
         "q": "BigCodeBench 与 HumanEval 的关键区别是？",

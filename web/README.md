@@ -1,4 +1,6 @@
-# whykvc 启发式阅读器（v3.6）
+# whykvc 启发式阅读器
+
+<!-- course-stats --> 共 36 章 · 292 个探索小节 · 417 个术语
 
 把第 1 章的阅读导图和源码放在同一个页面里，但主线不是「读文档」，而是**先猜、再看证据、最后讲给未来的自己听**：
 
@@ -6,7 +8,7 @@
 猜猜看（10 题前测）
 → 认识 GPU（GPU → NPU 与国产算力 → CUDA 执行模型，三章三段式）
 → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎）
-→ 显存计算器 / 名词表（顶栏一级入口）
+→ 显存计算器 / 名词表（顶栏「工具」）
 → 认识 KVCache（六章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / KV 系统评估；多次提问在 Prefix 章第 11 步）
 → 推理网络（总览 → NCCL 学习章节 → ECN + DCQCN，三章三段式）
 → LLM 优化（FlashAttention / 量化 / 投机解码 / 调度与结构优化 / 选型，三段式）
@@ -20,6 +22,31 @@
 
 路由：`#<chapter>` + 阶段/小节深链（`#<chapter>/think|explore|reflect`、`#<chapter>/N`），如 `#lmcache/6`、`#mooncake/7`、`#kveval/9`、`#lmcache/reflect`；旧 `#reuse` 仍重定向到 Prefix 章多次提问步骤，`#reflect` 重定向到 KV 章我问你答；`#calc`、`#glossary`、`#feedback` 保留。
 
+
+**[用 DeepSeek-V4.1-Flash-1017 估算多机部署](index.html#calc?presetId=deepseek-v4.1-flash-1017)**　打开「工具 → 显存计算器」，在 LLM 列表选这个版本。输入每机并发和每请求的输入、输出长度，切换 GPU、卡数、Engram 放置及注意力布局，观察显存余量和主存需求。
+
+| 要验证的问题 | 部署方式 | 重点观察 |
+| --- | --- | --- |
+| 单机已装得下，怎样扩容 | 独立副本 | 加节点后单卡权重保持不变，验证会话分流和前缀复用 |
+| 长输入影响逐字延迟 | P/D 分离 | 输入全局请求率，按相同数量的预填充和解码节点估算 KV 交接 |
+| 专家占用过大 | 跨机专家并行 | 输入每机 token/s，对照专家分片节省的显存和 All-to-All 发送量 |
+
+后两种方式可调端口数量、200/400/800 Gb/s 线速和有效率。保存为实验 A、B 可比较每卡显存及每机发送量。选型建议列出引擎与网络的测试重点，实际吞吐、延迟和成本需要在目标集群实测。计算器第 5 节列出假设与资料来源。
+
+## 我的学习
+
+顶栏的「我的学习」在探索阅读时默认打开本节笔记，其他页面默认显示进度。点击带虚线的正文术语可读解释和出处。原有五阶段主线仍可单独完成。
+
+| 入口 | 用法 |
+| --- | --- |
+| 进度与复习 | 从首页或进度页恢复上次阅读位置。进度列出各章已读小节和测验分数。只回看已提交的最新一轮，重做会清空上一轮答案。另有三道不计分的跨章练习。 |
+| 搜索、笔记与公式 | 搜索正文、术语和源码，结果定位到小节。用进度页收藏章节，用笔记页收藏小节，公式可以从手册收藏。笔记输入即保存，可单独导出。 |
+| 实验 | 在显存计算器选好配置后点「分享参数」。在线链接可直接复用。离线复制的片段接到另一台设备的 index.html 后即可。设置卡时单价，保存 A、B 两组比较，或单独收藏。 |
+| 路线、专题与案例 | 7 条角色路线按章节完成标记统计进度。18 个独立专题都有六个探索小节。12 个案例可写假设，调参数，比较基准并保存结论。 |
+| 实验室 | 选择模型、设备、精度和并行方式，再展开负载、缓存与成本。输入失配时显示原因。实验室有独立的 A/B 槽，支持当前配置 JSON 和 Markdown 报告。 |
+| 设置与备份 | 开启专注模式、调整字号和宽度。导出学习报告或全量学习 JSON。导入会替换记录并刷新，浏览器保留最近一次导入前的副本。空间不足时导入会停止。 |
+
+数据只在本机处理。浏览器阻止存储时，离开或刷新前请先导出 JSON。备份和 Markdown 包含个人笔记，分享前请自行检查。设备价格、NPU 参数和实验性能均为教学假设。详见 [实验边界](DESIGN.md#学习工具与实验边界)。
 
 ## 打开
 
@@ -45,7 +72,7 @@ python3 -m http.server 8000
 | 认识 GPU · CUDA 执行模型 | 三段式章节：猜猜看 3 题 → 探索 9 节（kernel 序列、grid/block/warp/SM + **occupancy 计算器**、内存层级、**coalescing stride 选择器**、**roofline 互动**、**CUDA Graph 对比**、decode 字节账、仿真代码、自查）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠） |
 | Transformer 与 LLM | 三段式章节：猜猜看 3 题 → 探索 9 节（RNN 之前、自注意力、架构、时间线、缩放定律、为什么 LLM 胜出、边界、仿真、自查）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠） |
 | LLM 结构 | 三段式章节：猜猜看 3 题 → 探索 10 节（组成、LLM 包、层与维度、token 流水线、GPU 加载、kernel、**GPU 函数地图**、运行时状态、**Python 仿真代码**、自查）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠）；3 个预设（TinyModel / Qwen2.5-Coder-32B / Qwen3-Coder-30B-A3B：1 个用来学习公式，2 个能处理复杂开发任务）+ 层数/维度计算器 |
-| LLM 训练 | 三段式章节：猜猜看 3 题 → 探索 6 节（训练 step、显存账本 + 计算器、并行、最小脚本、**Python 仿真代码**、检查清单）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠）；显存计算器是顶栏一级入口 |
+| LLM 训练 | 三段式章节：猜猜看 3 题 → 探索 6 节（训练 step、显存账本 + 计算器、并行、最小脚本、**Python 仿真代码**、检查清单）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠）；显存计算器在「工具」中 |
 | 推理引擎 | 三段式章节：猜猜看 3 题 → 探索 10 节（引擎职责、请求生命周期、vLLM、llama.cpp、对比、KV 与 host 二级层、连续批处理、选型、**仿真代码**、自查）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠）；`example/engine_sim.py` 在 build 期运行并内嵌真实输出 |
 | ① KV cache 章 | **三段式**（猜猜看 → 探索 → 我问你答）：14 步代码高亮 + 双栏生成播放 + 缓存网格 + 掩码；猜猜看 3 题 + 前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考 |
 | ② Prefix cache 章 | **三段式**：16 步探索 + 三场景（共享前缀 / 池子不足 LRU / 相同 token 不同位置）请求时间线、块池、哈希链、引用计数与淘汰；第 11 步内嵌「多次提问」多轮/多请求模拟器 |
@@ -59,13 +86,13 @@ python3 -m http.server 8000
 | 推理网络 · ECN + DCQCN | 三段式章节：猜猜看 3 题 → 探索 10 节（ECN/WRED 标记、CNP 与 DCQCN 闭环、**交换机组网与配置**、**服务器侧配置**、PFC 无损与风险、**RDMA 业务优先级/PFC**、**ECN 优先级与阈值**、排障、仿真代码、自查）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠） |
 | LLM 优化 · 总览 | 三段式章节：猜猜看 3 题 → 探索 11 节（先找瓶颈、优化地图、**FlashAttention HBM 计算器**、PagedAttention、**量化计算器**、**投机解码加速比**、调度与系统、LLM 结构、选型决策、仿真代码、自查）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠） |
 | LLM 评测 | 三段式章节：猜猜看 3 题 → 探索 11 节（性能 vs 能力、评测地图、BigCodeBench、SWE-bench、ClassEval、pass@k / 置信区间、harness 与命令、Qwen3-Coder 分层方案、评测成本、仿真代码、自查）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠）；`example/eval_sim.py` 的 pass@k / Wilson / 成本输出在 build 期注入 |
-| 显存计算器 | 左侧 5 节导航：LLM/量化/KV 精度/上下文/并发/GPU/host memory 输入，输出权重+KV+运行时、是否放得下、prefill 计算下限、decode 带宽上限；第 3 节含「体验阈值（单请求）」：prefill 吞吐 / TTFT 判定（≤1 s 即时 / ≤3 s 可用 / 3–5 s 偏慢 / >5 s 卡）、单请求 decode 速率判定（≥50 很跟手 / ≥30 舒服 / ≥20 流畅 / ≥10 偏慢 / <10 卡）、体验结论（流畅 / 可用 / 偏慢 / 卡），以及「怎么优化（按当前配置）」：attention 占比、prefix cache 命中 90% 前缀后的 TTFT（含 host 搬回）、TTFT ≤3 s / ≤1 s 对应的最大 n、线性扩卡到 4/16 卡以及达标所需卡数、KV 换 q8_0/q4_0 后的单请求 decode 与 GPU 并发、host offload 只扩容量；第 4 节「显存不够时：host memory 当 KV 的二级层」按当前配置实时算每请求 KV、GPU KV 预算、全放 GPU / 加 host 后能驻留的并发数、从 host 搬回 1 个请求的耗时（TTFT，命中 offload 前缀才付这一次）、对比重新 prefill 省多少倍、若每步从 host 读 KV 的 decode 上限，并显示当前并发（batch）需要的 host memory（GPU KV 预算之外的 KV，含预留够不够、还差多少）；并发滑杆与 Host memory 滑杆下方都实时提示「需 offload 到 host ≈ 多少 GB」与预留状态（未开启 / 够 / 还差）；「这条配置能跑吗」的标签带 `host offload 开（X GB）/ 关`，结果区分「宽裕 / 紧张（无需 offload）」「能跑（KV 放 host，需 offload X GB）」「放不下（host offload 未开启，需 offload X GB → 调到 ≥ X GB）」「放不下（host 不够，还差 Y GB）」「放不下（权重超预算，host 只搬 KV 帮不上）」；第 4 节有「当前并发 N 个需 offload 到 host」卡片（对应 vLLM `--kv-offloading-size` + `--kv-offloading-backend native`；host 只扩容量，不扩活跃 decode 带宽）；权重 / KV 精度默认取模型官方发布精度（`presets[].recommend`：Qwen3-Coder-30B-A3B → FP8、Qwen2.5-Coder-32B 与 TinyModel → BF16，KV 统一 fp16/bf16 2 B），切换模型时自动重设、仍可手动改；上下文滑杆走对数刻度 2,048 → 2,097,152 tok（2M），并为 2K / 8K / 32K / 128K / 262,144（锚点 LLM 原生上限）/ 512K / 1M / 2M 提供快捷值 |
+| 显存计算器（通用预设） | 左侧 5 节导航：LLM/量化/KV 精度/上下文/并发/GPU/host memory 输入，输出权重+KV+运行时、是否放得下、prefill 计算下限、decode 带宽上限；第 3 节含「体验阈值（单请求）」：prefill 吞吐 / TTFT 判定（≤1 s 即时 / ≤3 s 可用 / 3–5 s 偏慢 / >5 s 卡）、单请求 decode 速率判定（≥50 很跟手 / ≥30 舒服 / ≥20 流畅 / ≥10 偏慢 / <10 卡）、体验结论（流畅 / 可用 / 偏慢 / 卡），以及「怎么优化（按当前配置）」：attention 占比、prefix cache 命中 90% 前缀后的 TTFT（含 host 搬回）、TTFT ≤3 s / ≤1 s 对应的最大 n、线性扩卡到 4/16 卡以及达标所需卡数、KV 换 q8_0/q4_0 后的单请求 decode 与 GPU 并发、host offload 只扩容量；第 4 节「显存不够时：host memory 当 KV 的二级层」按当前配置实时算每请求 KV、GPU KV 预算、全放 GPU / 加 host 后能驻留的并发数、从 host 搬回 1 个请求的耗时（TTFT，命中 offload 前缀才付这一次）、对比重新 prefill 省多少倍、若每步从 host 读 KV 的 decode 上限，并显示当前并发（batch）需要的 host memory（GPU KV 预算之外的 KV，含预留够不够、还差多少）；并发滑杆与 Host memory 滑杆下方都实时提示「需 offload 到 host ≈ 多少 GB」与预留状态（未开启 / 够 / 还差）；「这条配置能跑吗」的标签带 `host offload 开（X GB）/ 关`，结果区分「宽裕 / 紧张（无需 offload）」「能跑（KV 放 host，需 offload X GB）」「放不下（host offload 未开启，需 offload X GB → 调到 ≥ X GB）」「放不下（host 不够，还差 Y GB）」「放不下（权重超预算，host 只搬 KV 帮不上）」；第 4 节有「当前并发 N 个需 offload 到 host」卡片（对应 vLLM `--kv-offloading-size` + `--kv-offloading-backend native`；host 只扩容量，不扩活跃 decode 带宽）；权重 / KV 精度默认取模型官方发布精度（`presets[].recommend`：Qwen3-Coder-30B-A3B → FP8、Qwen2.5-Coder-32B 与 TinyModel → BF16，KV 统一 fp16/bf16 2 B），切换模型时自动重设、仍可手动改；上下文滑杆走对数刻度 2,048 → 2,097,152 tok（2M），并为 2K / 8K / 32K / 128K / 262,144（锚点 LLM 原生上限）/ 512K / 1M / 2M 提供快捷值 |
 | 名词表 | 工具页：18 章 273 词专有名词/缩写（含 LMCache / Mooncake / KV 系统评估 三组），按阅读顺序分组，每条一句话；顶部搜索跨章过滤，组内「去读这一章」直达章节探索 |
 | ⑦ 学习反馈 | 学完再做 10 题**后测**（同概念换问法，同样带概要 + 详情，覆盖认识 GPU / KV 三章 / 推理网络 / 认识 LLM / LLM 优化；LMCache / Mooncake / KV 系统评估 通过章节预测题、章节测验与归因评估）：前测/后测分数、按概念对照（提升/维持/退步）、学习完成度（184 步 / 19 个学习视图）、**各章章节测验得分**、错题回看链接（可直达章节/解剖页）；总结给「概要 + 详细描述」两层 |
 
-> 显存计算器与名词表是**工具页**（左侧小节导航），不进入三段式，也不计入 18 个学习章节；两者都是顶栏一级入口。
+> 显存计算器与名词表是**工具页**（左侧小节导航），不进入三段式，也不计入 18 个学习章节；两者都在顶栏「工具」中。
 
-另有：顶栏五个学习章节下拉 + 显存计算器一级入口：「认识 GPU」（GPU / NPU 与国产算力 / CUDA 执行模型）、「认识 LLM」（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎）、「认识 KVCache」（单请求 / Prefix / Paged / LMCache / Mooncake / KV 系统评估）、「推理网络」（总览 / NCCL 学习章节 / ECN + DCQCN）、「LLM 优化」（总览 / FlashAttention / LLM 量化 / 投机解码 / LLM 评测锚点）；另有顶栏一级入口「显存计算器」「名词表」；触发按钮显示当前所在项（如「认识 KVCache · KV」「推理网络 · NCCL」「LLM 训练 · 训练教程」），支持 ↑/↓/Esc/点外部关闭，窄屏导航换行不横向溢出。章节导航统一在**左侧轨道、可收缩**——头部显示当前章节名与进度，下面直接是三阶段（猜猜看/探索阅读/我问你答），探索阶段展开步骤列表；折叠状态记忆、窄屏默认收起；非探索阶段只保留阶段列表。KV 六章切换在顶栏「认识 KVCache」菜单（LMCache / Mooncake / KV 系统评估 是文档型章节，各有 9 / 9 / 11 节）。认识 GPU/认识 KVCache/推理网络/认识 LLM/LLM 优化使用**章节三段式左栏**（三阶段 + 每章 6–11 个教程小节，点击滚动、滚动高亮；LMCache / Mooncake 各 9 节、KV 系统评估 11 节）；LLM 结构已是三段式章节（左栏为三阶段 + 10 个教程小节），显存计算器与名词表仍是工具，各有（共用同一套）**小节导航**（与章节导航同款：200px 可折叠左栏，窄屏默认收起成顶部条），由 `h2` 自动生成并在换预设/拉滑杆后重建。亮/暗主题切换、键盘导航（←/→/空格）和 `file://` 离线支持；KV 三章探索是连续长页：所有 step 一次铺开，每节内联代码、讲解和可视化；左侧步骤导航是滚动定位，不切页；LMCache / Mooncake / KV 系统评估 用同一套左侧章节导航 + 整篇教程，没有代码 pane（仿真源码在各自 codeSection 节）。所有章节探索统一 1000px 居中正文，小节显示序号/总数和顶部 sticky 当前进度；文档 h2 不再自带数字，避免与导航重复。没有代码的步骤不渲染代码块。探索阅读里点小节代码头的文件名、文档章节「仿真代码」头的文件名，或页尾「代码：…」「讲解：…」链接，会弹出**阅读框**：代码模式给整份源码 + 原行号，KV 章节自动高亮并滚到本节代码，可切换「只看本节 / 显示全文」；Markdown 模式给整份 `*_READING.md`（渲染后的标题/表格/代码），按当前小节定位并标「当前小节」，顶部下拉可跳任意小节。Esc、✕ 或点遮罩关闭（Ctrl/⌘ 点击链接仍在新窗口打开原始文件）。猜猜看底部始终有可点的「进入探索阅读」按钮（未答完显示「先跳过」），我问你答底部有「下一章」按钮；所有回答都不强制；探索阅读的小节内不放按钮，只显示「序号 / 总数」和顶部 sticky 当前进度；顶部 sticky 右侧与页尾卡片都提供「进入 💬 我问你答」导航。不做滚动/下滑自动跳转，避免误操作；探索阅读通过页面滚动和左侧步骤/小节导航定位，KV 探索的左侧步骤点击是滚动定位、每节显示序号和 sticky 当前进度，跳转后顶部章节菜单和左侧导航同步更新；最后一章 eval 读完后进入学习反馈。移动端（≤980px）连续长页继续，代码片段横向可滚。设计见 [`DESIGN.md`](DESIGN.md)。
+顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「工具」包含显存计算器、名词表、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。方向键在菜单项之间循环，Esc 关闭并返回触发按钮。章节导航统一在**左侧轨道、可收缩**——头部显示当前章节名与进度，下面直接是三阶段（猜猜看/探索阅读/我问你答），探索阶段展开步骤列表；折叠状态记忆、窄屏默认收起；非探索阶段只保留阶段列表。KV 六章切换在顶栏「认识 KVCache」菜单（LMCache / Mooncake / KV 系统评估 是文档型章节，各有 9 / 9 / 11 节）。认识 GPU/认识 KVCache/推理网络/认识 LLM/LLM 优化使用**章节三段式左栏**（三阶段 + 每章 6–11 个教程小节，点击滚动、滚动高亮；LMCache / Mooncake 各 9 节、KV 系统评估 11 节）；LLM 结构已是三段式章节（左栏为三阶段 + 10 个教程小节），显存计算器与名词表仍是工具，各有（共用同一套）**小节导航**（与章节导航同款：200px 可折叠左栏，窄屏默认收起成顶部条），由 `h2` 自动生成并在换预设/拉滑杆后重建。亮/暗主题切换、键盘导航（←/→/空格）和 `file://` 离线支持；KV 三章探索是连续长页：所有 step 一次铺开，每节内联代码、讲解和可视化；左侧步骤导航是滚动定位，不切页；LMCache / Mooncake / KV 系统评估 用同一套左侧章节导航 + 整篇教程，没有代码 pane（仿真源码在各自 codeSection 节）。所有章节探索统一 1000px 居中正文，小节显示序号/总数和顶部 sticky 当前进度；文档 h2 不再自带数字，避免与导航重复。没有代码的步骤不渲染代码块。探索阅读里点小节代码头的文件名、文档章节「仿真代码」头的文件名，或页尾「代码：…」「讲解：…」链接，会弹出**阅读框**：代码模式给整份源码 + 原行号，KV 章节自动高亮并滚到本节代码，可切换「只看本节 / 显示全文」；Markdown 模式给整份 `*_READING.md`（渲染后的标题/表格/代码），按当前小节定位并标「当前小节」，顶部下拉可跳任意小节。Esc、✕ 或点遮罩关闭（Ctrl/⌘ 点击链接仍在新窗口打开原始文件）。猜猜看底部始终有可点的「进入探索阅读」按钮（未答完显示「先跳过」），我问你答底部有「下一章」按钮；所有回答都不强制；探索阅读的小节内不放按钮，只显示「序号 / 总数」和顶部 sticky 当前进度；顶部 sticky 右侧与页尾卡片都提供「进入 💬 我问你答」导航。不做滚动/下滑自动跳转，避免误操作；探索阅读通过页面滚动和左侧步骤/小节导航定位，KV 探索的左侧步骤点击是滚动定位、每节显示序号和 sticky 当前进度，跳转后顶部章节菜单和左侧导航同步更新；最后一章 eval 读完后进入学习反馈。移动端（≤980px）连续长页继续，代码片段横向可滚。设计见 [`DESIGN.md`](DESIGN.md)。
 
 ## 改内容后重新生成
 
@@ -74,6 +101,7 @@ python3 -m http.server 8000
 ```bash
 python3 web/tools/build.py
 python3 web/tools/test_build.py
+node web/tools/unit.mjs
 python3 -S web/tools/build.py
 ```
 
@@ -102,11 +130,11 @@ python3 -S web/tools/build.py
 - 名词表：`web/tools/glossary.json`（18 章 273 词，按阅读顺序分组；渲染器 `assets/glossary.js`；`build.py` 的 `check_glossary` 按 `GLOSSARY_CHAPTERS` 校验组顺序、每组覆盖一章与术语出处）
 - 新章来源与口径：LMCache / Mooncake 的「论文/文档时代 → 2026 现状」表述和数字出处写在各自 JSON 的 `check.refs`；KV 系统评估的合成 trace、8 GPU 假设、PCIe 4/5/6 与 TE 25/50/87/190 档位、回本/TCO 与「量级模型、非 benchmark」边界写在 `kveval.json` 的 `model` / `check`，且 `hitCurve` 与 `example/kveval_sim.py` 一致；三章的 `think` 都带 `step` 映射、`open` 开放思考 1 题，所有回答可选；sim 与正文里的性能数字都是「量级」账本（公开资料 + 公式估算 / 教学模型），不是生产 benchmark
 - LLM 训练：`web/tools/train.json`（章节 lesson 在同文件的 `lesson` 字段）（步骤/账本/并行/清单）+ `example/train_tiny.py`（build.py 只读源码，不执行）+ `example/train_sim.py`（build 期运行，注入真实输出）
-- 章节测验：每章 `lesson.quiz` **3 题**（KV 三章在 `pedagogy.json` 的 lessons，文档章节在各自 `<chapter>.json` 的 lesson；每题带 `section`，覆盖不同小节），总结页提交后计分；`lessons.<chapter>.quizAnswers/quizScore/quizSubmitted` 存 `localStorage`
+- 章节测验：每章 lesson.quiz 首轮三题，extraQuiz 补充一题，重做时从四个小节中轮换三题（KV 三章在 `pedagogy.json` 的 lessons，文档章节在各自 `<chapter>.json` 的 lesson；每题带 `section`，覆盖不同小节），总结页提交后计分；`lessons.<chapter>.quizAnswers/quizScore/quizSubmitted` 存 `localStorage`
 - Markdown 导出：总结页「导出 Markdown」把参考总结、我的总结、反思/归因、章节测验与整章内容写成 `.md` 下载；文档章节导出时用渲染器重建一次内容
 - 学习闭环：前测/后测分数、所选 GPU、访问过的视图/步骤都存 `localStorage`（key `whykvc.progress.v1`），
   读写失败后顶部会提示临时保存，仍可答题、计分和导出。刷新或关闭前请导出本章 Markdown。学习反馈页据此生成前后对照；视图/步骤的访问由 `app.js` 在切换时通过 `LK.progress` 记录
-- 页面回归：`for f in web/assets/*.js web/assets/viz/*.js web/tools/*.mjs; do node --check "$f" || exit 1; done && node web/tools/smoke.mjs`（headless Chrome，34 路由 × 1440/760/390 + 代码 / Markdown 阅读框互动）
+- 页面回归：`for f in web/assets/*.js web/assets/viz/*.js web/tools/*.mjs; do node --check "$f" || exit 1; done && node web/tools/smoke.mjs`（headless Chrome，53 路由 × 1440/760/390 + 代码 / Markdown 阅读框互动）
 - 状态：`web/tools/collect_traces.py`
   - 装了 PyTorch：跑真实 `generate()` 得到 tokens / logits / 计数
   - 没装：用 README 记录的 token 序列 + `print_summary()` 的断言公式生成解析 trace（文件里会标注 `source: analytic`）
@@ -120,11 +148,16 @@ web/
 ├── DESIGN.md           # 设计稿（信息架构、三段式机制、P0–P18）
 ├── assets/
 │   ├── style.css
-│   ├── app.js          # hash 路由、十八个学习章节（含 15 个文档章节）+ 工具视图、步骤/滚动联动
+│   ├── app.js          # 36 个学习章节、工具视图、步骤与滚动联动
 │   ├── codeview.js     # Python 高亮 + 行号 + 代码区滚动
 │   ├── codereader.js   # 探索阅读阅读框：代码全文 / Markdown 文档 + 本节定位 + Esc 关闭
-│   ├── workshop.js     # 猜猜看 / 归因 / 总结 / 后测反馈 / 学习进度
+│   ├── workshop.js     # 全局前后测、路线图和反馈
+│   ├── router.js / navigation.js / players.js / reading.js
+│   ├── progress.js / reflection.js / markdown.js / model.js / ui.js
+│   ├── study.js / study.css / library.js / backup.js / paths.js / topics.js
+│   ├── experiments.js / cases.js / lab-model.js / lab.js
 │   ├── anatomy.js      # LLM 结构章节：组成 / 层与维度 / token 流水线 / GPU 加载 / kernel / 仿真
+│   ├── deepseek.js     # Flash-1017 显存和多机部署估算
 │   ├── calc.js         # 显存计算器：权重/KV/运行时、体验阈值与 host memory 二级层
 │   ├── train.js        # 训练章节：账本 / 计算器 / 并行 / 训练与仿真代码
 │   ├── net.js          # 推理网络总览：NCCL 模拟 / RoCE / PD 计算器 / 仿真代码
@@ -150,16 +183,17 @@ web/
 └── tools/
     ├── build.py
     ├── collect_traces.py
+    ├── deepseek.json      # Flash-1017 参数、GPU 与参考资料
     ├── chapters.json / chapters.py  # 章节注册表、校验与顶栏菜单生成
     ├── test_build.py     # 构建回归
     ├── learning.mjs      # 学习闭环、主题和存储故障回归
     ├── check_kveval.py   # 浏览器与 Python 仿真交叉验证
-    ├── smoke.mjs          # headless Chrome 冒烟（34 路由 × 1440/760/390 + 代码 / Markdown 阅读框互动）
+    ├── smoke.mjs          # headless Chrome 冒烟（53 路由 × 1440/760/390 + 代码 / Markdown 阅读框互动）
     ├── steps.json
     ├── pedagogy.json
     ├── net.json / train.json
     ├── nccl.json / cuda.json / ecn.json / gpu.json / npu.json / transformer.json / opt.json / eval.json / engine.json
     ├── lmcache.json / mooncake.json / kveval.json
-    ├── glossary.json       # 18 章 273 词术语（build 期校验出处）
+    ├── glossary.json       # 主线 273 词和专业专题 144 词（构建校验出处）
     └── anatomy.json
 ```

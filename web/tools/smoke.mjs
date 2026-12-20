@@ -16,6 +16,7 @@
  *   CHROME_PATH="/path/to/chrome" node web/tools/smoke.mjs
  */
 
+import { checkStudy } from "./study.mjs";
 import { checkLearning } from "./learning.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
@@ -66,8 +67,11 @@ const ROUTES = [
   "#eval",
   "#eval/9",
   "#calc",
+  "#calc?presetId=deepseek-v4.1-flash-1017",
   "#glossary",
   "#feedback",
+  ...JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "web/tools/chapters.json"), "utf8"))
+    .filter(g => g.id === "professional").flatMap(g => g.chapters.map(ch => "#" + ch.view + "/3")),
 ];
 
 const VIEWPORTS = [
@@ -600,7 +604,7 @@ async function loadPage(cdp, collector, viewport) {
 }
 
 async function runRoute(cdp, route, viewport) {
-  const expectedView = route.slice(1).split("/")[0];
+  const expectedView = expectedViewFor(route);
   const expression = `(async () => {
     const start = performance.now();
     const targetHash = ${JSON.stringify(route)};
@@ -627,13 +631,16 @@ async function runRoute(cdp, route, viewport) {
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (targetHash.startsWith("#calc?") && !document.querySelector(".view.active #ds-results .ds-stats")) {
+      throw new Error("Missing DeepSeek deployment estimate");
+    }
     const renderMs = performance.now() - start;
     await new Promise((resolve) => setTimeout(resolve, ${SETTLE_MS}));
     const active = Array.from(document.querySelectorAll("section.view.active"));
     return {
       ok: true,
       renderMs,
-      overflowing: [...document.querySelectorAll(".view.active, .view.active .doc-main, .view.active .kv-main, .topbar")]
+      overflowing: [...document.querySelectorAll(".view.active, .view.active .doc-main, .view.active .kv-main, .view.active #calc, .topbar")]
         .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
         .map(el => el.className + "+" + (el.scrollWidth - el.clientWidth)),
       expectedView,
@@ -944,7 +951,7 @@ async function runViewport(cdp, viewport, collector) {
 }
 
 function expectedViewFor(route) {
-  return route.slice(1).split("/")[0];
+  return route.slice(1).split(/[/?]/)[0];
 }
 
 function validateRoutes() {
@@ -1050,6 +1057,10 @@ async function main() {
       if (!initial.ok) throw new Error("Learning page did not load");
       if (mode === "normal") log("Cold load " + Math.round(initial.loadMs) + "ms");
       await evaluate(cdp, `(${checkLearning})(${JSON.stringify(cases)}, "${mode}")`, 45000);
+      if (mode === "reload") {
+        await evaluate(cdp, "(" + checkStudy + ")()", 30000);
+        log("PASS study · resume, search, review, notes, experiments, backup");
+      }
       if (collector.errors.length) {
         printErrors(collector.errors);
         throw new Error("Learning checks logged errors");

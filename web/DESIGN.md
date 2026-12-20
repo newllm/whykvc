@@ -1,5 +1,7 @@
 # whykvc 交互式阅读器 · 设计稿
 
+<!-- course-stats --> 共 36 章 · 292 个探索小节 · 417 个术语
+
 把「阅读导图」和「示例代码」合并成同一个页面：**左侧步骤导航（可收缩）、右侧上代码 / 下讲解（上下阅读），底部保留前后步与计数器**，每一步都能看到「代码执行到哪一行、内部状态变成什么样」，还能改参数、看计数器、回放动画。
 
 **v2（本轮）把主线从「读」改成「想」**：先让用户预测、归因，再把代码与 trace 作为证据揭晓，最后要求用自己的话总结。知识不是目标，思考、反思、总结才是。
@@ -33,7 +35,7 @@
 
 ## 3. 信息架构
 
-当前入口顺序是「猜猜看 → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎） → 显存计算器 / 名词表（顶栏一级入口） → 认识 KVCache（六章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 反馈」；多次提问与归因不再单独成页：
+当前入口顺序是「猜猜看 → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎） → 显存计算器 / 名词表（顶栏「工具」） → 认识 KVCache（六章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 反馈」；多次提问与归因不再单独成页：
 
 | 视图 | 作用 | 内容来源 |
 | --- | --- | --- |
@@ -139,7 +141,7 @@
 
 ## 3.63 名词表：18 章 273 词术语与缩写（v3.2）
 
-- **定位**：顶栏一级入口「名词表」（`#glossary`），是工具页，不进入三段式；它把 18 个探索章节的专有名词、缩写和型号名收在一页（当前 18 章 273 词，含 LMCache / Mooncake / KV 系统评估 三组），每条一句话，尽量点到该章的数字/机制。
+- **定位**：「工具」中的「名词表」（`#glossary`），是工具页，不进入三段式；它把 18 个探索章节的专有名词、缩写和型号名收在一页（当前 18 章 273 词，含 LMCache / Mooncake / KV 系统评估 三组），每条一句话，尽量点到该章的数字/机制。
 - **单一事实来源**：`web/tools/glossary.json` 按阅读顺序分 18 组，每组 `chapter` 指向对应章节；`build.py` 的 `build_glossary()` 注入 `data.glossary`，`check_glossary()` 硬校验：组顺序固定（`GLOSSARY_CHAPTERS`：gpu → npu → cuda → transformer → anatomy → train → engine → kv → prefix → paged → lmcache → mooncake → kveval → net → nccl → ecn → opt → eval）、覆盖全部 18 章、每组 8–18 条、术语不重复、`term/desc` 长度上限，并且每条术语（或 `aliases`）必须在该章源文件里出现过——避免名词表写成脱离教程的「小词典」。
 - **渲染**：`assets/glossary.js` 生成 `.gloss-group` + `.gloss-term`；左栏复用 `assets/sectionnav.js`（200px 可折叠、滚动高亮、`whykvc.sectionnav` 记忆，key=`glossary`），分组标题用 `h2.sec-title` 供其自动收集。每组右上角「去读这一章 →」派发 `lk:navigate`，直达该章探索阅读。
 - **搜索**：顶部 sticky 搜索框（`#gloss-q`）按「术语 + 展开名 + 解释」做标点/空格无关的过滤（`Q/K/V == QKV == qkv`），逐组显示「命中 / 总数」，全局显示「匹配 M / 全部 N」；无命中的组保留标题与空状态，保证左栏小节数和滚动定位稳定。Esc 清空。
@@ -235,7 +237,7 @@
 
 ## 3.7 LLM 训练（三段式章节）
 
-LLM 训练是三段式章节（`#train`）：猜猜看 3 题 → 探索 6 节（含 `example/train_sim.py` 仿真代码）→ 我问你答：4 题 + 3 张归因卡 + 参考/我的总结 + 章节测验；探索阶段没有代码 pane（训练脚本本身就是内容的一部分），左栏列出 6 个教程小节并随滚动高亮。LLM 结构是三段式章节，显存计算器是顶栏一级入口。主线是「一次 step 的四笔钱」：
+LLM 训练是三段式章节（`#train`）：猜猜看 3 题 → 探索 6 节（含 `example/train_sim.py` 仿真代码）→ 我问你答：4 题 + 3 张归因卡 + 参考/我的总结 + 章节测验；探索阶段没有代码 pane（训练脚本本身就是内容的一部分），左栏列出 6 个教程小节并随滚动高亮。LLM 结构是三段式章节，显存计算器是顶栏「工具」入口。主线是「一次 step 的四笔钱」：
 
 - **step**：forward → loss → backward → optimizer；forward 留激活，backward 产梯度，optimizer 维护 m/v + master。
 - **显存账本**：权重 `N × bytes`、梯度 `N × bytes`、AdamW 状态 `N × (8 + master)`、激活 `layers × batch × seq × hidden × 12 × bytes`；经验值 AdamW+BF16 约 16 B/参数。
@@ -349,7 +351,7 @@ LLM 训练是三段式章节（`#train`）：猜猜看 3 题 → 探索 6 节（
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│ whykvc · 启发式阅读  猜猜看  认识GPU▾  认识KVCache▾  推理网络▾  认识 LLM▾  LLM 优化▾  学习反馈  [暗/亮] │
+│ whykvc · 启发式阅读  课程▾   工具▾                   我的学习   [暗/亮] │
 ├──────────────┬───────────────────────────────────────────────────────┤
 │ 步骤导航     │ 代码（上，sticky，可滚动）                            │
 │              │  1  @dataclass          高亮当前 step 的行            │
@@ -365,7 +367,7 @@ LLM 训练是三段式章节（`#train`）：猜猜看 3 题 → 探索 6 节（
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-顶栏：五个学习章节下拉——「认识 GPU」（GPU / NPU 与国产算力 / CUDA 执行模型）、「认识 LLM」（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎）、「认识 KVCache」（六个 KV 子章：单请求 / Prefix / Paged / LMCache / Mooncake / KV 系统评估）、「推理网络」（总览 / NCCL 学习章节 / ECN + DCQCN）、「LLM 优化」（总览 / FlashAttention / LLM 量化 / 投机解码 / LLM 评测）；一级入口「猜猜看 · 前测」「显存计算器」「名词表」「学习反馈」。触发按钮会把当前所在项写进标签（如「认识 KVCache · KV」「LLM 训练 · 训练教程」），并给菜单项加 `aria-current`；打开/关闭用 `aria-expanded` 同步，选中、点外部、Esc 都关闭；菜单宽度在窄屏用 JS 夹在视口内，导航整体换行而不是横向滚动。
+顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「工具」包含显存计算器、名词表、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。桌面触发按钮带当前项，≤760px 隐藏附加文字，课程分组由三列改为两列。菜单同步 aria-current、aria-expanded，支持方向键和 Home/End，按 Esc 返回触发按钮，选中或点击外部关闭。
 
 移动端（< 980px）：左侧导航默认收起成 38px 轨道；展开后章节排成 3 列、三阶段排成 3 列（隐藏进度文字、保留完成打勾），步骤列表限高滚动；KV 代码区默认折叠成抽屉（header 45px，展开 42vh），可视化与讲解上下堆叠；`net`/`train` 是导航在上、教程内容占剩余高度（`auto minmax(0,1fr)`），底部无 timeline。
 
@@ -406,9 +408,14 @@ KV 三章探索：200px 步骤导航 + 右侧连续长页（每节内联代码/�
 
 ### 5.5（可选）显存/算力计算器
 
-- 输入：LLM preset（Qwen3-Coder-30B-A3B / Qwen2.5-Coder-7B/14B/32B / Qwen3.5-4B/9B）、量化、上下文长度、KV dtype、并发数、引擎。
-- 输出：`权重 + KV + 激活 + 运行时` 的堆叠条，以及 24/32/48 GB 卡的结论；prefill 的 FLOPs 拆成 `GEMM` 与 `full attention` 两条腿，附估算耗时。
-- 公式与 `macos/ollama/README.md` 的表格一致，悬停显示推导；preset 参数硬编码在 `data/presets.js`，便于和文档同步。
+通用预设来自 `tools/anatomy.json`，`assets/model.js` 估算权重、KV、运行时与速度边界。`assets/calc.js` 根据 presetId 分派计算与展示，并对分享、收藏、实验和导入使用同一组参数校验。
+
+**DeepSeek-V4.1-Flash-1017**　`tools/deepseek.json` 保存[模型配置](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/main/config.json)、设备规格与出处。`assets/deepseek.js` 单独计算以下各项。容量按十进制 GB 展示。
+
+- 每机以约 510.3 GB 的混合 FP4/FP8 检查点为基准。Engram 卸载只扣除两张 FP8 表，每机另需约 196.61 GB 主存。其余权重按卡均分，另留运行时缓冲。索引工作区采用 [vLLM 配方](https://github.com/vllm-project/vllm/blob/main/recipes/models/deepseek-ai/DeepSeek-V4.1-Flash.yaml) 的批量 token 上限 × 模型长度 × 2 B，此处假设引擎长度上限设为输入加输出。若引擎使用更大上限或其他实现，可将工作区设为零并自行计入预留。
+- 令 N 为输入加输出 token 数，总长度上限 1,048,576。每请求全局缓存为 `(3 × floor(N/2) + N) × (288 + 68) B`，再加 `40 × min(N,128) × 528 B` 滑窗。TP 按每卡复制估，DP Attention 按每机并发除以卡数向上取整。忽略页对齐、跨请求复用和额外草稿缓存。
+- 独立副本的模型同步流量记零。P/D 节点数按 1:1，单个发送节点按输入缓存 × 全局请求率 ÷ 预填充节点数估算。跨机 EP 仅均分三块路由专家 FP4 矩阵，按 40 层、每层 6 条路由、5120 维 × 2 B、派发与回收各一次估算每 token 字节数，再乘远端比例和每机 token/s。未计合并、热点和协议开销。
+- 单机单向可用 GB/s 为每口 Gb/s × 端口数 × 有效率 ÷ 8。只有独立路径和上联容量足够时才能近似聚合。参照 [SGLang 部署指南](https://github.com/sgl-project/sglang/blob/main/docs/cookbook/autoregressive/DeepSeek/DeepSeek-V4_1.mdx) 核对引擎版本与并行支持。容量和平均带宽只能初筛方案，需实测启动峰值、正确性与延迟分位数。
 
 ### 5.6（可选）LLM 结构
 
@@ -472,6 +479,18 @@ KV 三章探索：200px 步骤导航 + 右侧连续长页（每节内联代码/�
 
 不手写讲解文字，正文与仓库文档永远一致。
 
+## 学习工具与实验边界
+
+主线五组菜单与选修专题分别导航。首页先展示主线，在折叠的专业专题目录中另列 18 章。两者共用章节状态、阅读框、问答与反馈。每个专题由可独立运行的 Python 程序打印九组输入输出。构建时检查 3 × 3 组合、方向预测和复算题。浏览器只选择已有样本。出处链接供读者自行打开，离线不加载外部内容。
+
+**进度与恢复**　记录键保持 whykvc.progress.v1。内部 version 为 2，bankVersions 按题干、选项、正确项与题号计算摘要。旧版没有摘要时沿用可识别的答案。题组改变时清除该组答题状态，保留笔记与完成标记。quizRound 决定从哪道题开始，连续取三道不同小节的题。笔记、收藏与上次阅读小节使用注册键或 step.id。滚动位置保存为容器像素，跨设备重排时可能存在偏差。
+
+**本地数据**　学习备份 whykvc-1 包含进度和旧版反思。先校验题组、笔记、参数和引用，再重算成绩。确认后写入 whykvc.beforeImport.v1，保存失败时不覆盖学习数据。只保留最近一份导入前副本。实验室配置 whykvc-lab-1 仅含当前实验参数。显存计算器分享根据 presetId 选择 #calc? 参数白名单，不包含个人信息或卡价。
+
+**计算与证据**　model.js 使用字节和秒，计算器和首页共用结构、带宽和 prefill 公式。实验室按模型结构和精度建账，按最长请求和 Paged 对齐估显存，按两档输入长度加权估算服务时间。并行组按 TP × PP × EP × DP 计卡，P/D 分离从 DP 副本中分配，流水线阶段串行，专家只分片权重。前缀按完整块在显存、主存、SSD 和远端分层放置，超额部分不再命中。假设前缀等概率，命中率按可容纳的不同前缀数计算。案例中的 LRU 曲线另取自 kveval 合成 trace。两者代表不同负载。
+
+成本仅含设备和存储租赁，价格、链路效率、激活缓冲和 NPU 档位为可复核的课堂假设。页面给出无排队的首字与步间时延，超出容量时不报告可行吞吐。优化建议在同一模型中只改一项再重算。真实方案仍需用业务 trace、端到端负载与设备测量验证。
+
 ## 7. 数据管线
 
 `web/tools/chapters.json` 按学习顺序排列分组和章节。每章以 view 关联路由、lesson、渲染器和页面容器。文档章的 sections 保存小节键，代码章从 steps 读取小节。菜单的 section 在构建时换算成从 1 开始的深链。chapters.py 校验章节、容器、分组和小节后输出静态菜单。workshop.js 从 `LK_DATA.chapterGroups` 派生路线图、反馈表及共享的 `LK.chapters`，app.js 用它确定上一章、下一章和阶段导航。回归测试比对菜单、路线图、反馈顺序和实际渲染的小节数。
@@ -497,10 +516,14 @@ web/
 ├── README.md
 ├── assets/
 │   ├── style.css          # 暗色默认 + 亮色变量 + 响应式
-│   ├── app.js             # hash 路由、章节/文档章节装配、stage 与滚动联动
+│   ├── app.js             # 页面装配、阶段与滚动联动
+│   ├── router.js / navigation.js / players.js / reading.js
+│   ├── library.js / study.js / study.css / backup.js / topics.js / paths.js
+│   ├── cases.js / experiments.js / lab-model.js / lab.js / model.js / ui.js
 │   ├── codeview.js        # 自写 Python tokenizer、行号、行高亮、行链接
 │   ├── codereader.js      # 探索阅读阅读框：代码全文 / Markdown + 本节定位 + Esc 关闭
-│   ├── workshop.js        # 猜猜看 / 归因 / 总结 / 反馈 / 作业 / 进度
+│   ├── workshop.js        # 前后测、路线与反馈
+│   ├── progress.js / reflection.js / markdown.js
 │   ├── anatomy.js / calc.js / sectionnav.js
 │   ├── net.js             # 推理网络总览：NCCL 模拟 / RoCE / PD 计算器
 │   ├── nccl.js / nccl.css # NCCL 学习章节
@@ -532,7 +555,7 @@ web/
     ├── engine.json / eval.json
     ├── nccl.json / cuda.json / ecn.json / gpu.json / npu.json / transformer.json / opt.json
     ├── lmcache.json / mooncake.json / kveval.json
-    └── glossary.json      # 18 章 273 词术语（build 期校验出处）
+    └── glossary.json      # 主线与专题术语（构建校验出处）
 ```
 
 - **无框架**：原生 DOM + SVG + CSS；可视化组件挂到 `window.LK.viz.<name>`，由 app.js 按 `step.viz` 调用。

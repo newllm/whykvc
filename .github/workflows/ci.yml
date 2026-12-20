@@ -50,6 +50,7 @@ jobs:
         run: |
           python3 -S web/tools/build.py
           python3 web/tools/test_build.py
+          node web/tools/unit.mjs
           git diff --exit-code -- web/data/data.js web/data/traces.js web/index.html
 
       - name: Syntax-check web JavaScript

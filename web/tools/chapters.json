@@ -27,7 +27,11 @@
             "description": "CPU/GPU 分工、显存与 L1/L2、执行模型",
             "title": "GPU"
           }
-        ]
+        ],
+        "level": "入门",
+        "minutes": 25,
+        "requires": [],
+        "goal": "用计算量和搬运量判断一次 decode 受哪项资源限制。"
       },
       {
         "view": "npu",
@@ -49,7 +53,13 @@
             "short": "NPU",
             "description": "GPU / NPU / 昇腾 / 寒武纪 / 海光 / 国产 GPU"
           }
-        ]
+        ],
+        "level": "入门",
+        "minutes": 25,
+        "requires": [
+          "gpu"
+        ],
+        "goal": "给定两种设备的带宽和算力，分别比较 prefill 与 decode 的理论用时。"
       },
       {
         "view": "cuda",
@@ -72,7 +82,13 @@
             "short": "CUDA",
             "description": "warp / 访存 / occupancy / roofline / graph"
           }
-        ]
+        ],
+        "level": "进阶",
+        "minutes": 35,
+        "requires": [
+          "gpu"
+        ],
+        "goal": "改变访存步长，解释一个 warp 需要的内存事务数如何变化。"
       }
     ]
   },
@@ -101,7 +117,11 @@
             "short": "Transformer",
             "description": "自注意力 / 缩放定律 / 为什么 LLM 胜出"
           }
-        ]
+        ],
+        "level": "入门",
+        "minutes": 30,
+        "requires": [],
+        "goal": "把序列长度翻倍，分别计算注意力矩阵和 KV 存储的增长倍数。"
       },
       {
         "view": "anatomy",
@@ -125,7 +145,13 @@
             "short": "LLM 结构",
             "description": "参数 / 层数 / 维度 / 运行时 / 结构仿真"
           }
-        ]
+        ],
+        "level": "入门",
+        "minutes": 40,
+        "requires": [
+          "transformer"
+        ],
+        "goal": "根据层数和 KV 头数，复算一个 token 占用的缓存。"
       },
       {
         "view": "train",
@@ -145,7 +171,14 @@
             "short": "LLM 训练",
             "description": "显存账本 / 并行 / 最小训练脚本"
           }
-        ]
+        ],
+        "level": "进阶",
+        "minutes": 35,
+        "requires": [
+          "anatomy",
+          "gpu"
+        ],
+        "goal": "列出权重、梯度、优化器和激活的峰值开销，比较两种切分方案。"
       },
       {
         "view": "engine",
@@ -170,7 +203,14 @@
             "description": "调度 / KV 管理 / GGUF / KV offload",
             "title": "推理引擎：vLLM 与 llama.cpp"
           }
-        ]
+        ],
+        "level": "进阶",
+        "minutes": 35,
+        "requires": [
+          "anatomy",
+          "gpu"
+        ],
+        "goal": "用长短请求的结束时间，解释连续批处理空出的槽位何时能复用。"
       }
     ],
     "tools": [
@@ -194,7 +234,13 @@
             "short": "KV",
             "description": "一次生成：重算 vs 缓存"
           }
-        ]
+        ],
+        "level": "入门",
+        "minutes": 45,
+        "requires": [
+          "anatomy"
+        ],
+        "goal": "跟踪一次追加前后的 K/V 形状，用 logits 对照验证缓存路径。"
       },
       {
         "view": "prefix",
@@ -206,7 +252,13 @@
             "short": "Prefix",
             "description": "多请求共享前缀与块池"
           }
-        ]
+        ],
+        "level": "进阶",
+        "minutes": 45,
+        "requires": [
+          "kv"
+        ],
+        "goal": "根据哈希链、引用计数和最近一次使用时间，预测下一次命中与淘汰。"
       },
       {
         "view": "paged",
@@ -218,7 +270,13 @@
             "short": "Paged",
             "description": "分页、block table 与 gather"
           }
-        ]
+        ],
+        "level": "进阶",
+        "minutes": 40,
+        "requires": [
+          "kv"
+        ],
+        "goal": "从块表还原逻辑 token 序列，验证物理块复用后读取顺序。"
       },
       {
         "view": "lmcache",
@@ -241,7 +299,14 @@
             "short": "LMCache",
             "description": "KV 管理层、分层复用、CacheGen / CacheBlend"
           }
-        ]
+        ],
+        "level": "进阶",
+        "minutes": 35,
+        "requires": [
+          "prefix",
+          "paged"
+        ],
+        "goal": "比较加载和重算所需时间，算出复用 KV 的最低带宽。"
       },
       {
         "view": "mooncake",
@@ -264,7 +329,14 @@
             "short": "Mooncake",
             "description": "Transfer Engine、Store、P:D 配比"
           }
-        ]
+        ],
+        "level": "深入",
+        "minutes": 40,
+        "requires": [
+          "lmcache",
+          "net"
+        ],
+        "goal": "给定请求速率和输出长度，估算 P/D 配比与 KV 传输量。"
       },
       {
         "view": "kveval",
@@ -289,7 +361,13 @@
             "short": "评估",
             "description": "host memory × PCIe × 200G/400G 网络"
           }
-        ]
+        ],
+        "level": "深入",
+        "minutes": 45,
+        "requires": [
+          "mooncake"
+        ],
+        "goal": "比较两档主存容量的命中率、首字延迟和额外成本。"
       }
     ]
   },
@@ -318,7 +396,14 @@
             "description": "NCCL / RoCE / PD 分离",
             "title": "总览"
           }
-        ]
+        ],
+        "level": "进阶",
+        "minutes": 30,
+        "requires": [
+          "kv",
+          "gpu"
+        ],
+        "goal": "用 KV 字节数和有效链路带宽估算 PD 传输下限。"
       },
       {
         "view": "nccl",
@@ -342,7 +427,13 @@
             "short": "NCCL",
             "description": "集合通信 / ring tree / 拓扑 / busbw"
           }
-        ]
+        ],
+        "level": "深入",
+        "minutes": 40,
+        "requires": [
+          "net"
+        ],
+        "goal": "复算 ring all-reduce 的步数和每卡发送字节数。"
       },
       {
         "view": "ecn",
@@ -366,7 +457,13 @@
             "short": "ECN",
             "description": "无损网络 / PFC / 优先级与阈值"
           }
-        ]
+        ],
+        "level": "深入",
+        "minutes": 40,
+        "requires": [
+          "net"
+        ],
+        "goal": "对比三组拥塞配置，指出吞吐、标记率和暂停次数如何变化。"
       }
     ]
   },
@@ -418,7 +515,14 @@
             "title": "投机解码",
             "section": "decode"
           }
-        ]
+        ],
+        "level": "进阶",
+        "minutes": 40,
+        "requires": [
+          "engine",
+          "paged"
+        ],
+        "goal": "对比量化和投机解码，分别指出它们改变的开销。"
       },
       {
         "view": "eval",
@@ -443,7 +547,506 @@
             "short": "评测",
             "description": "benchmark / pass@k / harness"
           }
-        ]
+        ],
+        "level": "进阶",
+        "minutes": 35,
+        "requires": [
+          "opt"
+        ],
+        "goal": "根据通过数与样本量计算 pass@k，并说明比较结果的限制。"
+      }
+    ]
+  },
+  {
+    "id": "professional",
+    "title": "专业专题",
+    "chapters": [
+      {
+        "view": "infra",
+        "title": "AI 算力基础设施",
+        "note": "画出主机内存到 GPU 的路径，估算一次跨节点搬运。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "AI 算力基础设施",
+            "description": "画出主机内存到 GPU 的路径，估算一次跨节点搬运。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "gpu",
+          "cuda"
+        ],
+        "goal": "画出主机内存到 GPU 的路径，估算一次跨节点搬运。"
+      },
+      {
+        "view": "rdma",
+        "title": "RDMA 与 RoCE",
+        "note": "根据请求排队深度和往返时间判断链路能否跑满。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "RDMA 与 RoCE",
+            "description": "根据请求排队深度和往返时间判断链路能否跑满。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "infra",
+          "net"
+        ],
+        "goal": "根据请求排队深度和往返时间判断链路能否跑满。"
+      },
+      {
+        "view": "parallel",
+        "title": "LLM 并行计算",
+        "note": "分清张量、流水线、数据、专家与序列切分的维度。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "LLM 并行计算",
+            "description": "分清张量、流水线、数据、专家与序列切分的维度。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "nccl",
+          "train"
+        ],
+        "goal": "分清张量、流水线、数据、专家与序列切分的维度。"
+      },
+      {
+        "view": "schedule",
+        "title": "推理调度",
+        "note": "用分块大小解释短请求等待与长请求完成时间的矛盾。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "推理调度",
+            "description": "用分块大小解释短请求等待与长请求完成时间的矛盾。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "engine",
+          "kv"
+        ],
+        "goal": "用分块大小解释短请求等待与长请求完成时间的矛盾。"
+      },
+      {
+        "view": "moe",
+        "title": "MoE 路由与专家负载",
+        "note": "用最忙专家的负载解释路由倾斜导致的尾部等待。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "MoE 路由与专家负载",
+            "description": "用最忙专家的负载解释路由倾斜导致的尾部等待。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "parallel",
+          "anatomy"
+        ],
+        "goal": "用最忙专家的负载解释路由倾斜导致的尾部等待。"
+      },
+      {
+        "view": "goodput",
+        "title": "LLM 推理性能建模",
+        "note": "联合首字和逐 token 目标，计算达标请求率。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "LLM 推理性能建模",
+            "description": "联合首字和逐 token 目标，计算达标请求率。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "schedule",
+          "kveval"
+        ],
+        "goal": "联合首字和逐 token 目标，计算达标请求率。"
+      },
+      {
+        "view": "economics",
+        "title": "推理成本分析",
+        "note": "把闲置时间和固定费用分摊到有效输出，求两个方案的回本点。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "推理成本分析",
+            "description": "把闲置时间和固定费用分摊到有效输出，求两个方案的回本点。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "goodput",
+          "kveval"
+        ],
+        "goal": "把闲置时间和固定费用分摊到有效输出，求两个方案的回本点。"
+      },
+      {
+        "view": "kvstore",
+        "title": "分布式 KV 存储",
+        "note": "核对缓存版本、块位置和有效期，判断远端命中是否值得复用。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "分布式 KV 存储",
+            "description": "核对缓存版本、块位置和有效期，判断远端命中是否值得复用。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "mooncake",
+          "rdma"
+        ],
+        "goal": "核对缓存版本、块位置和有效期，判断远端命中是否值得复用。"
+      },
+      {
+        "view": "storage",
+        "title": "AI 存储路径",
+        "note": "用串行和流水两种模型估算权重从盘到卡的下限。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "AI 存储路径",
+            "description": "用串行和流水两种模型估算权重从盘到卡的下限。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "infra",
+          "rdma"
+        ],
+        "goal": "用串行和流水两种模型估算权重从盘到卡的下限。"
+      },
+      {
+        "view": "serving",
+        "title": "模型服务化",
+        "note": "根据到达率、单副本吞吐和余量推算可用副本数。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "模型服务化",
+            "description": "根据到达率、单副本吞吐和余量推算可用副本数。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "engine",
+          "goodput"
+        ],
+        "goal": "根据到达率、单副本吞吐和余量推算可用副本数。"
+      },
+      {
+        "view": "observe",
+        "title": "AI 可观测性",
+        "note": "结合请求时间线和设备指标定位尾部延迟。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "AI 可观测性",
+            "description": "结合请求时间线和设备指标定位尾部延迟。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "serving",
+          "gpu"
+        ],
+        "goal": "结合请求时间线和设备指标定位尾部延迟。"
+      },
+      {
+        "view": "rag",
+        "title": "RAG 与 KV 复用",
+        "note": "比较检索顺序变化前后的可复用前缀长度。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "RAG 与 KV 复用",
+            "description": "比较检索顺序变化前后的可复用前缀长度。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "prefix",
+          "lmcache"
+        ],
+        "goal": "比较检索顺序变化前后的可复用前缀长度。"
+      },
+      {
+        "view": "agent",
+        "title": "Agent 和长上下文",
+        "note": "追踪多轮工具调用的输入增长，区分缓存命中和上下文占用。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "Agent 和长上下文",
+            "description": "追踪多轮工具调用的输入增长，区分缓存命中和上下文占用。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "rag",
+          "engine"
+        ],
+        "goal": "追踪多轮工具调用的输入增长，区分缓存命中和上下文占用。"
+      },
+      {
+        "view": "vision",
+        "title": "多模态推理",
+        "note": "由图像分辨率和切块尺寸估算视觉 token 与缓存开销。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "多模态推理",
+            "description": "由图像分辨率和切块尺寸估算视觉 token 与缓存开销。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "transformer",
+          "anatomy"
+        ],
+        "goal": "由图像分辨率和切块尺寸估算视觉 token 与缓存开销。"
+      },
+      {
+        "view": "distributed",
+        "title": "分布式训练",
+        "note": "比较训练状态分片的每卡静态占用与通信峰值。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "分布式训练",
+            "description": "比较训练状态分片的每卡静态占用与通信峰值。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "train",
+          "parallel"
+        ],
+        "goal": "比较训练状态分片的每卡静态占用与通信峰值。"
+      },
+      {
+        "view": "finetune",
+        "title": "模型微调",
+        "note": "计算一层低秩适配器的可训练参数，解释量化底座节省的开销。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "模型微调",
+            "description": "计算一层低秩适配器的可训练参数，解释量化底座节省的开销。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "train",
+          "anatomy"
+        ],
+        "goal": "计算一层低秩适配器的可训练参数，解释量化底座节省的开销。"
+      },
+      {
+        "view": "posttrain",
+        "title": "强化学习与后训练",
+        "note": "把偏好训练的数据需求与在线生成的资源开销分开。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "强化学习与后训练",
+            "description": "把偏好训练的数据需求与在线生成的资源开销分开。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "finetune",
+          "eval"
+        ],
+        "goal": "把偏好训练的数据需求与在线生成的资源开销分开。"
+      },
+      {
+        "view": "cluster",
+        "title": "AI 集群规划",
+        "note": "把每卡耗电、服务容量和设施预算换算成可部署的整机数。",
+        "type": "doc",
+        "sections": [
+          "problem",
+          "mechanism",
+          "experiment",
+          "boundary",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "AI 集群规划",
+            "description": "把每卡耗电、服务容量和设施预算换算成可部署的整机数。"
+          }
+        ],
+        "level": "深入",
+        "minutes": 25,
+        "requires": [
+          "economics",
+          "infra",
+          "storage"
+        ],
+        "goal": "把每卡耗电、服务容量和设施预算换算成可部署的整机数。"
       }
     ]
   }

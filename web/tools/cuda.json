@@ -390,6 +390,20 @@
     ]
   },
   "lesson": {
+    "quizSteps": [2, 6, 3, 4],
+    "extraQuiz": [
+      {
+        "section": "4 · Coalescing：一次 memory transaction 值多少字节",
+        "q": "同一 warp 的线程改为读取相邻且对齐的元素，首先应观察哪个指标？",
+        "options": [
+          "每次访问触及的内存扇区数",
+          "模型参数量",
+          "上下文上限"
+        ],
+        "answer": 0,
+        "why": "合并访存会改变一次访问涉及的扇区数量。"
+      }
+    ],
     "quiz": [
       {
         "q": "block=1024（32 warps）、regs/thread=32、shared/block=16 KiB 时，为什么每 SM 只能常驻 2 个 block？",

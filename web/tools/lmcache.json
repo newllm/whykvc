@@ -629,6 +629,20 @@
       "brief": "LMCache 是推理引擎之外的 KV cache 管理层：把 KV 从 GPU 卸到主机内存（L1）/本地盘/远端（L2），用独立的 MP 服务让多个 vLLM/SGLang 实例跨请求、跨实例复用；它省的是重复 prefill，判据是回本带宽（≈ KV 字节/token × prefill 速度）与命中率，代价是查表、搬运、存储和正确性隔离。",
       "detail": "定位：不是推理引擎，不跑 attention/scheduler，只做 KV 的存、找、搬、共享；v0.5.x（2026-11-22 v0.5.8）是 MP-only 架构：vLLM 用 LMCacheMPConnector、SGLang 通过 LMCacheUnifiedRadixCache + 独立 MP server 接入；旧的 in-process（vLLM 的 LMCacheConnectorV1/CacheEngine）已移到 LMCache_inprocess。主链路：RequestServer（默认 gRPC；2026-04 旧架构图是 MessageQueueServer/ZMQ）→ MPCacheServer → StorageManager（L1Manager + Store/Prefetch/Eviction 控制器 + L2 adapters）；L1 是 pinned CPU DRAM 或 GDS NVMe slab，L2 支持本地盘、Redis/Valkey、Mooncake、S3 等。与 vLLM APC 的区别：APC 在 GPU 内、单实例、随进程生灭；LMCache 在引擎外、多实例共享、可跨重启、有 L2；来源顺序是 GPU 本地缓存 → LMCache → 重算。账本：96 KiB/token（Qwen3-Coder-30B-A3B），4K 0.40 GB、32K 3.22 GB、128K 12.88 GB；400 GB L1 ≈ 4.07M token ≈ 124 个 32K 上下文；回本带宽 = 96 KiB × prefill tok/s，约 5.87 GB/s（60K tok/s，400 TFLOP/s、3.35B 激活）；32K 重算 548.9 ms；L1→GPU 走 CUDA IPC（PCIe），PCIe 4.0 x16 ~25 GB/s 下 32K 约 128.8 ms（L1 的 400 GB/s 只是 DRAM 读上限，不是加载路径），25 GB/s RDMA 也是 128.8 ms，7 GB/s NVMe 460.2 ms（仅略快于重算）。命中率 70%、25 GB/s 时 32K 的 TTFT 从 548.9 ms 降到 254.9 ms。PD 分离：本请求 KV 经 NIXL 从 prefill 交给 decode，LMCache 负责跨请求复用（MultiConnector = NixlConnector + LMCacheMPConnector）；P2P 可再共享。CacheGen 论文口径压缩 3.5–4.3×、延迟 3.2–3.7×（MP 截至 2026-12 尚未实现，原实现只在 LMCache_inprocess）；CacheBlend 非前缀复用，TTFT 2.2–3.3×、吞吐 2.8–5×。论文 15× 吞吐与 MP 博客约 13× TTFT 都是特定 workload 的论文/厂商数字，要自己 A/B。"
     },
+    "quizSteps": [2, 4, 6, 7],
+    "extraQuiz": [
+      {
+        "section": "7 · 算一笔账：KV 复用什么时候回本",
+        "q": "某层缓存的传输已慢于重算，优先尝试哪项改动？",
+        "options": [
+          "总是扩大这一层",
+          "只看容量",
+          "按加载和重算预计用时决定是否取回"
+        ],
+        "answer": 2,
+        "why": "复用只有在节省的计算时间覆盖加载成本时才降低时延。"
+      }
+    ],
     "quiz": [
       {
         "q": "下面哪一项是 LMCache 在 2026 年 v0.5.x 中的正确位置？",

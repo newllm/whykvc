@@ -11,6 +11,7 @@
  * It recalculates on input; no timers, no auto-play.
  */
 (function () {
+  const { table, stat, details, option } = window.LK.ui;
   const LK = (window.LK = window.LK || {});
   const K = (LK.kveval = LK.kveval || {});
   const state = { hostGb: 200, pcieGbps: 25, prefillTokS: 8000, teGbps: 87, model: null, curve: [] };
@@ -217,15 +218,7 @@
   }
 
   function codeHTML(sec, simOutput) {
-    sec = sec || {};
-    return sectionHead(sec) +
-      '<pre class="train-run"><code>' + esc(sec.run) + "</code></pre>" +
-      '<ul class="train-rules">' + arr(sec.notes).map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>" +
-      '<div class="train-code-head"><span>' + esc(sec.file) + "</span><span>纯 Python · 可运行</span></div>" +
-      '<div class="train-code" id="kve-sim-code"></div>' +
-      '<h3 class="sec-sub">示例输出</h3>' +
-      '<pre class="train-run"><code>' + esc(simOutput || "") + "</code></pre>" +
-      note(sec.note);
+    return sectionHead(sec) + LK.ui.codeHTML(sec, simOutput, "kve-sim-code") + note(sec.note);
   }
 
   function checkHTML(sec) {
@@ -377,8 +370,7 @@
     host.innerHTML =
       '<div class="kve-controls">' +
       '<label class="kve-field kve-field-wide"><span>host memory（L1 / Store DRAM）</span>' +
-      '<span class="kve-range"><input type="range" data-kve="hostGb" min="0" max="500" step="4" value="' + state.hostGb +
-      '" aria-label="host memory GB"><b data-kve="hostval">' + state.hostGb + " GB</b></span></label>" +
+      '<span class="kve-range">' + LK.ui.slider('data-kve="hostGb"', "host memory GB", 0, 500, 4, state.hostGb) + '<b data-kve="hostval">' + state.hostGb + " GB</b></span></label>" +
       '<label class="kve-field"><span>PCIe / GPU（host→GPU）</span><select data-kve="pcieGbps" aria-label="PCIe 代际">' +
       pcieOpts.map((o) => option(o.gbps, o.label, state.pcieGbps)).join("") + "</select></label>" +
       '<label class="kve-field"><span>prefill 速度</span><select data-kve="prefillTokS" aria-label="prefill 速度">' +
@@ -510,33 +502,6 @@
 
   function bold(text) {
     return { html: "<b>" + esc(text) + "</b>" };
-  }
-
-  function table(headers, rows, cls) {
-    return '<div class="table-wrap"><table class="tagtable ' + (cls || "") + '"><thead><tr>' +
-      arr(headers).map((h) => "<th>" + esc(h) + "</th>").join("") +
-      "</tr></thead><tbody>" +
-      arr(rows).map((row) =>
-        "<tr>" + arr(row).map((cell) => {
-          const html = cell && typeof cell === "object" && cell.html !== undefined ? cell.html : esc(cell);
-          return "<td>" + html + "</td>";
-        }).join("") + "</tr>"
-      ).join("") +
-      "</tbody></table></div>";
-  }
-
-  function details(q, a) {
-    return '<details class="thinkbox"><summary>' + esc(q) + "</summary><p>" + esc(a) + "</p></details>";
-  }
-
-  function option(value, label, current) {
-    return '<option value="' + esc(value) + '"' +
-      (String(value) === String(current) ? " selected" : "") + ">" + esc(label) + "</option>";
-  }
-
-  function stat(label, value, sub) {
-    return '<div class="stat"><div class="stat-label">' + esc(label) + '</div><div class="stat-value">' +
-      value + '</div><div class="stat-sub">' + esc(sub) + "</div></div>";
   }
 
   function arr(x) {

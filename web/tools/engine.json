@@ -378,6 +378,20 @@
       "brief": "推理引擎把 LLM 的 KV 账、请求调度和硬件带宽拼成一个服务：vLLM 走 paged 块 + 连续批处理服务 GPU 多并发，llama.cpp 用 GGUF 量化 + CPU/GPU 混合跑单机与端侧；host memory 只是 KV 的容量层，不是提速手段。",
       "detail": "一次请求依次经过 tokenize、排队、prefill、decode、KV 回收、采样返回。vLLM 的核心是 PagedAttention（块 + block table）+ 连续批处理 + prefix caching + KV offloading；llama.cpp 的核心是 GGUF 量化权重 + -ngl 混合执行 + 槽位 / 连续批处理 + -ctk/-ctv KV 量化，并有 --cache-ram 缓存空闲 slot 的上下文。-nkvo 把 KV 留在 host memory；vLLM --kv-offloading-size 把已算完的块放到 pinned host memory。两者都受同一张账约束：KV = 2 × 层 × KV 头 × head_dim × 字节；96 KiB/token 下 262,144 tok 要 25.8 GB，84 GB 卡（FP8 权重 30.5 GB）只能驻留 2 个并发；加 128 GB host 扩到 6 个驻留，但活跃 decode 仍 2 个，因为从 host 读 KV 受 PCIe 64 GB/s 限制（约 2.2 tok/s vs HBM 约 54 tok/s）。"
     },
+    "quizSteps": [3, 4, 6, 7],
+    "extraQuiz": [
+      {
+        "section": "批处理调度：连续批处理为什么更快",
+        "q": "一条短请求提前完成，队列仍有请求。连续批处理会优先做什么？",
+        "options": [
+          "等待整批结束",
+          "下个调度机会补入新请求",
+          "清空其他请求的缓存"
+        ],
+        "answer": 1,
+        "why": "调度器可在迭代边界重用释放的槽位。"
+      }
+    ],
     "quiz": [
       {
         "q": "关于 vLLM 的 PagedAttention，下列哪项最准确？",

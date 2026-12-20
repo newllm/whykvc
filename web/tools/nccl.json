@@ -528,6 +528,20 @@
     }
   },
   "lesson": {
+    "quizSteps": [5, 3, 6, 2],
+    "extraQuiz": [
+      {
+        "section": "2 · 六个 collective：语义、字节与步数",
+        "q": "各卡拥有不同的分片，希望所有卡都拿到原样拼接的完整副本。选择哪个操作？",
+        "options": [
+          "ReduceScatter",
+          "Broadcast",
+          "AllGather"
+        ],
+        "answer": 2,
+        "why": "AllGather 汇集各卡分片并将拼接结果送到每卡。"
+      }
+    ],
     "quiz": [
       {
         "q": "同样 8 卡，1 KiB 和 1 MiB 的 all-reduce，NCCL 更可能分别选哪种算法？",

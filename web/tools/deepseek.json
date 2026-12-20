@@ -1,0 +1,36 @@
+{
+  "id": "deepseek-v4.1-flash-1017",
+  "name": "DeepSeek-V4.1-Flash-1017",
+  "checkpointGB": 510.3,
+  "layers": 40,
+  "hidden": 5120,
+  "experts": 384,
+  "expertWidth": 2304,
+  "topK": 6,
+  "maxContext": 1048576,
+  "window": 128,
+  "sourceRatios": [2, 2, 2, 1],
+  "latentBytes": 288,
+  "indexBytes": 68,
+  "windowBytes": 528,
+  "engramRows": [384006168, 384016682],
+  "engramWidth": 256,
+  "gpus": [
+    {"id": "h100", "name": "H100 SXM", "gb": 80, "note": "已有 H100 集群优先试 8 卡和 Engram 主存卸载，限制预填充批量，先检查锁页内存和 PCIe 争用。"},
+    {"id": "h200", "name": "H200 SXM", "gb": 141, "note": "长上下文服务可先测 8 卡 H200，保留 Engram 在显存，记录长请求的 KV 池余量、首字和逐字延迟。"},
+    {"id": "b200", "name": "B200（DGX）", "gb": 180, "note": "新购高吞吐节点可对照 8 卡 B200，核对实际启用的低精度专家内核，用相同延迟目标比较每百万输出 token 成本。"}
+  ],
+  "refs": [
+    ["DeepSeek · 模型卡", "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017"],
+    ["模型配置", "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/blob/main/config.json"],
+    ["权重分片", "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017/tree/main"],
+    ["vLLM · 1017 部署配方", "https://github.com/vllm-project/vllm/blob/main/recipes/models/deepseek-ai/DeepSeek-V4.1-Flash.yaml"],
+    ["vLLM · KV 与并行", "https://github.com/vllm-project/vllm-project.github.io/blob/main/_posts/2026-10-07-deepseek-v41-flash.md"],
+    ["SGLang · V4.1 部署", "https://github.com/sgl-project/sglang/blob/main/docs/cookbook/autoregressive/DeepSeek/DeepSeek-V4_1.mdx"],
+    ["多机互联", "https://docs.vllm.ai/en/latest/serving/parallelism_scaling/"],
+    ["KV 字节推导", "https://github.com/bojieli/ai-infra-book/blob/main/calculations/research/deepseek-v41-flash/README.md"],
+    ["H100", "https://www.nvidia.com/en-us/data-center/h100/"],
+    ["H200", "https://www.nvidia.com/en-us/data-center/h200/"],
+    ["DGX B200", "https://www.nvidia.com/en-us/data-center/dgx-b200/"]
+  ]
+}

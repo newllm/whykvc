@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>whykvc · 启发式阅读器</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/style.css?v=2026-12-20-a33bdff2446f">
+<link rel="stylesheet" href="assets/style.css?v=2026-12-20-2687e3c42385">
 <link rel="stylesheet" href="assets/nccl.css?v=2026-12-20-98d31c37e39b">
 <link rel="stylesheet" href="assets/cuda.css?v=2026-12-20-6b0871d28d22">
 <link rel="stylesheet" href="assets/gpu.css?v=2026-12-20-7369c9755cdf">
@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="assets/lmcache.css?v=2026-12-20-a340c8e4251e">
 <link rel="stylesheet" href="assets/mooncake.css?v=2026-12-20-8b63063c4507">
 <link rel="stylesheet" href="assets/kveval.css?v=2026-12-20-8006d1d10a1d">
+<link rel="stylesheet" href="assets/study.css?v=2026-12-20-78e7f5584b12">
 </head>
 <body data-view="think">
 <a class="skip" href="#main">跳到正文</a>
@@ -25,136 +26,79 @@
     <span class="name">whykvc</span>
     <span class="sub">启发式阅读器</span>
   </a>
-  <nav class="tabs" id="tabs">
-    <button data-view="think">猜猜看 · 前测</button>
-    <!-- chapters:start -->
+  <nav class="tabs" id="tabs" aria-label="主导航">
     <div class="nav-group" data-nav-group>
-      <button class="nav-trigger" data-nav-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-gpu">
-        <span data-nav-label>认识 GPU</span><span class="caret" aria-hidden="true">▾</span>
+      <button class="nav-trigger" data-nav-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-course">
+        <span data-nav-label>课程</span><span class="caret" aria-hidden="true">▾</span>
       </button>
-      <div class="nav-menu" id="menu-gpu" role="menu" aria-label="认识 GPU" hidden>
-        <button type="button" role="menuitem" data-view="gpu" data-short="总览" aria-current="false">
-          <span class="nav-item-title">GPU</span>
-          <span class="nav-item-sub">CPU/GPU 分工、显存与 L1/L2、执行模型</span>
-        </button>
-        <button type="button" role="menuitem" data-view="npu" data-short="NPU" aria-current="false">
-          <span class="nav-item-title">NPU 与国产算力</span>
-          <span class="nav-item-sub">GPU / NPU / 昇腾 / 寒武纪 / 海光 / 国产 GPU</span>
-        </button>
-        <button type="button" role="menuitem" data-view="cuda" data-short="CUDA" aria-current="false">
-          <span class="nav-item-title">CUDA 执行模型</span>
-          <span class="nav-item-sub">warp / 访存 / occupancy / roofline / graph</span>
-        </button>
+      <div class="nav-menu course-menu" id="menu-course" role="menu" aria-label="课程目录" hidden>
+        <div role="group" aria-label="学习路径">
+          <span class="nav-heading">学习路径</span>
+          <button role="menuitem" data-view="think" data-short="前测">猜猜看 · 前测</button>
+          <button role="menuitem" data-study="专题" aria-haspopup="dialog">专业专题 ↗</button>
+          <button role="menuitem" data-view="feedback" data-short="反馈">学习反馈</button>
+        </div>
+    <!-- chapters:start -->
+        <div role="group" aria-label="认识 GPU" data-course>
+          <span class="nav-heading">认识 GPU</span>
+          <button type="button" role="menuitem" data-view="gpu" data-short="总览" title="CPU/GPU 分工、显存与 L1/L2、执行模型" aria-current="false">GPU</button>
+          <button type="button" role="menuitem" data-view="npu" data-short="NPU" title="GPU / NPU / 昇腾 / 寒武纪 / 海光 / 国产 GPU" aria-current="false">NPU 与国产算力</button>
+          <button type="button" role="menuitem" data-view="cuda" data-short="CUDA" title="warp / 访存 / occupancy / roofline / graph" aria-current="false">CUDA 执行模型</button>
+        </div>
+        <div role="group" aria-label="认识 LLM" data-course>
+          <span class="nav-heading">认识 LLM</span>
+          <button type="button" role="menuitem" data-view="transformer" data-short="Transformer" title="自注意力 / 缩放定律 / 为什么 LLM 胜出" aria-current="false">Transformer 与 LLM</button>
+          <button type="button" role="menuitem" data-view="anatomy" data-short="LLM 结构" title="参数 / 层数 / 维度 / 运行时 / 结构仿真" aria-current="false">LLM 结构</button>
+          <button type="button" role="menuitem" data-view="train" data-short="LLM 训练" title="显存账本 / 并行 / 最小训练脚本" aria-current="false">LLM 训练</button>
+          <button type="button" role="menuitem" data-view="engine" data-short="推理引擎" title="调度 / KV 管理 / GGUF / KV offload" aria-current="false">推理引擎：vLLM 与 llama.cpp</button>
+        </div>
+        <div role="group" aria-label="认识 KVCache" data-course>
+          <span class="nav-heading">认识 KVCache</span>
+          <button type="button" role="menuitem" data-view="kv" data-short="KV" title="一次生成：重算 vs 缓存" aria-current="false">单请求 KV cache</button>
+          <button type="button" role="menuitem" data-view="prefix" data-short="Prefix" title="多请求共享前缀与块池" aria-current="false">Prefix cache</button>
+          <button type="button" role="menuitem" data-view="paged" data-short="Paged" title="分页、block table 与 gather" aria-current="false">PagedAttention</button>
+          <button type="button" role="menuitem" data-view="lmcache" data-short="LMCache" title="KV 管理层、分层复用、CacheGen / CacheBlend" aria-current="false">LMCache</button>
+          <button type="button" role="menuitem" data-view="mooncake" data-short="Mooncake" title="Transfer Engine、Store、P:D 配比" aria-current="false">Mooncake</button>
+          <button type="button" role="menuitem" data-view="kveval" data-short="评估" title="host memory × PCIe × 200G/400G 网络" aria-current="false">KV 系统评估</button>
+        </div>
+        <div role="group" aria-label="推理网络" data-course>
+          <span class="nav-heading">推理网络</span>
+          <button type="button" role="menuitem" data-view="net" data-short="总览" title="NCCL / RoCE / PD 分离" aria-current="false">总览</button>
+          <button type="button" role="menuitem" data-view="nccl" data-short="NCCL" title="集合通信 / ring tree / 拓扑 / busbw" aria-current="false">NCCL 学习章节</button>
+          <button type="button" role="menuitem" data-view="ecn" data-short="ECN" title="无损网络 / PFC / 优先级与阈值" aria-current="false">ECN + DCQCN</button>
+        </div>
+        <div role="group" aria-label="LLM 优化" data-course>
+          <span class="nav-heading">LLM 优化</span>
+          <button type="button" role="menuitem" data-view="opt" data-step="1" data-short="总览" title="先找瓶颈，再选技术" aria-current="false">总览</button>
+          <button type="button" role="menuitem" data-view="opt" data-step="3" data-short="FlashAttention" title="IO-aware tiling / HBM 流量" aria-current="false">FlashAttention</button>
+          <button type="button" role="menuitem" data-view="opt" data-step="5" data-short="量化" title="W4A16 / FP8 / KV 量化" aria-current="false">LLM 量化</button>
+          <button type="button" role="menuitem" data-view="opt" data-step="6" data-short="投机解码" title="draft + verify / 加速比" aria-current="false">投机解码</button>
+          <button type="button" role="menuitem" data-view="eval" data-short="评测" title="benchmark / pass@k / harness" aria-current="false">LLM 评测</button>
+        </div>
+    <!-- chapters:end -->
       </div>
     </div>
     <div class="nav-group" data-nav-group>
       <button class="nav-trigger" data-nav-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-tools">
-        <span data-nav-label>认识 LLM</span><span class="caret" aria-hidden="true">▾</span>
+        <span data-nav-label>工具</span><span class="caret" aria-hidden="true">▾</span>
       </button>
-      <div class="nav-menu" id="menu-tools" role="menu" aria-label="认识 LLM" hidden>
-        <button type="button" role="menuitem" data-view="transformer" data-short="Transformer" aria-current="false">
-          <span class="nav-item-title">Transformer 与 LLM</span>
-          <span class="nav-item-sub">自注意力 / 缩放定律 / 为什么 LLM 胜出</span>
-        </button>
-        <button type="button" role="menuitem" data-view="anatomy" data-short="LLM 结构" aria-current="false">
-          <span class="nav-item-title">LLM 结构</span>
-          <span class="nav-item-sub">参数 / 层数 / 维度 / 运行时 / 结构仿真</span>
-        </button>
-        <button type="button" role="menuitem" data-view="train" data-short="LLM 训练" aria-current="false">
-          <span class="nav-item-title">LLM 训练</span>
-          <span class="nav-item-sub">显存账本 / 并行 / 最小训练脚本</span>
-        </button>
-        <button type="button" role="menuitem" data-view="engine" data-short="推理引擎" aria-current="false">
-          <span class="nav-item-title">推理引擎：vLLM 与 llama.cpp</span>
-          <span class="nav-item-sub">调度 / KV 管理 / GGUF / KV offload</span>
-        </button>
+      <div class="nav-menu" id="menu-tools" role="menu" aria-label="工具" hidden>
+        <button role="menuitem" data-view="calc" data-short="显存计算器">显存计算器</button>
+        <button role="menuitem" data-view="glossary" data-short="名词表">名词表</button>
+        <button role="menuitem" data-study="搜索" aria-haspopup="dialog">全站搜索</button>
+        <button role="menuitem" data-study="公式" aria-haspopup="dialog">公式手册</button>
+        <button role="menuitem" data-study="实验室" aria-haspopup="dialog">推理实验室</button>
       </div>
     </div>
-    <div class="nav-group" data-nav-group>
-      <button class="nav-trigger" data-nav-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-chapters">
-        <span data-nav-label>认识 KVCache</span><span class="caret" aria-hidden="true">▾</span>
-      </button>
-      <div class="nav-menu" id="menu-chapters" role="menu" aria-label="认识 KVCache" hidden>
-        <button type="button" role="menuitem" data-view="kv" data-short="KV" aria-current="false">
-          <span class="nav-item-title">单请求 KV cache</span>
-          <span class="nav-item-sub">一次生成：重算 vs 缓存</span>
-        </button>
-        <button type="button" role="menuitem" data-view="prefix" data-short="Prefix" aria-current="false">
-          <span class="nav-item-title">Prefix cache</span>
-          <span class="nav-item-sub">多请求共享前缀与块池</span>
-        </button>
-        <button type="button" role="menuitem" data-view="paged" data-short="Paged" aria-current="false">
-          <span class="nav-item-title">PagedAttention</span>
-          <span class="nav-item-sub">分页、block table 与 gather</span>
-        </button>
-        <button type="button" role="menuitem" data-view="lmcache" data-short="LMCache" aria-current="false">
-          <span class="nav-item-title">LMCache</span>
-          <span class="nav-item-sub">KV 管理层、分层复用、CacheGen / CacheBlend</span>
-        </button>
-        <button type="button" role="menuitem" data-view="mooncake" data-short="Mooncake" aria-current="false">
-          <span class="nav-item-title">Mooncake</span>
-          <span class="nav-item-sub">Transfer Engine、Store、P:D 配比</span>
-        </button>
-        <button type="button" role="menuitem" data-view="kveval" data-short="评估" aria-current="false">
-          <span class="nav-item-title">KV 系统评估</span>
-          <span class="nav-item-sub">host memory × PCIe × 200G/400G 网络</span>
-        </button>
-      </div>
-    </div>
-    <div class="nav-group" data-nav-group>
-      <button class="nav-trigger" data-nav-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-network">
-        <span data-nav-label>推理网络</span><span class="caret" aria-hidden="true">▾</span>
-      </button>
-      <div class="nav-menu" id="menu-network" role="menu" aria-label="推理网络" hidden>
-        <button type="button" role="menuitem" data-view="net" data-short="总览" aria-current="false">
-          <span class="nav-item-title">总览</span>
-          <span class="nav-item-sub">NCCL / RoCE / PD 分离</span>
-        </button>
-        <button type="button" role="menuitem" data-view="nccl" data-short="NCCL" aria-current="false">
-          <span class="nav-item-title">NCCL 学习章节</span>
-          <span class="nav-item-sub">集合通信 / ring tree / 拓扑 / busbw</span>
-        </button>
-        <button type="button" role="menuitem" data-view="ecn" data-short="ECN" aria-current="false">
-          <span class="nav-item-title">ECN + DCQCN</span>
-          <span class="nav-item-sub">无损网络 / PFC / 优先级与阈值</span>
-        </button>
-      </div>
-    </div>
-    <div class="nav-group" data-nav-group>
-      <button class="nav-trigger" data-nav-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="menu-opt">
-        <span data-nav-label>LLM 优化</span><span class="caret" aria-hidden="true">▾</span>
-      </button>
-      <div class="nav-menu" id="menu-opt" role="menu" aria-label="LLM 优化" hidden>
-        <button type="button" role="menuitem" data-view="opt" data-step="1" data-short="总览" aria-current="false">
-          <span class="nav-item-title">总览</span>
-          <span class="nav-item-sub">先找瓶颈，再选技术</span>
-        </button>
-        <button type="button" role="menuitem" data-view="opt" data-step="3" data-short="FlashAttention" aria-current="false">
-          <span class="nav-item-title">FlashAttention</span>
-          <span class="nav-item-sub">IO-aware tiling / HBM 流量</span>
-        </button>
-        <button type="button" role="menuitem" data-view="opt" data-step="5" data-short="量化" aria-current="false">
-          <span class="nav-item-title">LLM 量化</span>
-          <span class="nav-item-sub">W4A16 / FP8 / KV 量化</span>
-        </button>
-        <button type="button" role="menuitem" data-view="opt" data-step="6" data-short="投机解码" aria-current="false">
-          <span class="nav-item-title">投机解码</span>
-          <span class="nav-item-sub">draft + verify / 加速比</span>
-        </button>
-        <button type="button" role="menuitem" data-view="eval" data-short="评测" aria-current="false">
-          <span class="nav-item-title">LLM 评测</span>
-          <span class="nav-item-sub">benchmark / pass@k / harness</span>
-        </button>
-      </div>
-    </div>
-    <!-- chapters:end -->
-    <button data-view="calc">显存计算器</button>
-    <button data-view="glossary">名词表</button>
-    <button data-view="feedback">学习反馈</button>
   </nav>
+  <button class="theme-btn" id="study-open" aria-haspopup="dialog" aria-controls="study">我的学习</button>
   <button class="theme-btn" id="theme-toggle" aria-pressed="false" title="切换亮/暗主题">☀ 亮色</button>
-  <a class="badge" href="https://github.com/newllm/whykvc" target="_blank" rel="noopener" title="打开 whykvc 项目" aria-label="打开 whykvc 项目（GitHub）">v3.6 · 评测版</a>
 </header>
+<dialog id="study" aria-labelledby="study-title">
+  <div class="study-head"><h2 id="study-title">我的学习</h2><button class="btn ghost" id="study-close">关闭</button></div>
+  <nav id="study-tabs" aria-label="学习工具"></nav>
+  <div id="study-content"></div>
+</dialog>
 <div id="storage-warning" role="status" hidden>浏览器无法保存学习记录。新回答仅保留在当前页面，刷新或关闭前请导出章节笔记。</div>
 
 <main id="main">
@@ -378,6 +322,117 @@
     </div>
   </section>
 
+  <!-- topics:start -->
+  <section class="view" id="view-infra">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-infra"></aside>
+      <div class="doc-main" id="infra-main"><div class="workshop" id="infra-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-rdma">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-rdma"></aside>
+      <div class="doc-main" id="rdma-main"><div class="workshop" id="rdma-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-parallel">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-parallel"></aside>
+      <div class="doc-main" id="parallel-main"><div class="workshop" id="parallel-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-schedule">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-schedule"></aside>
+      <div class="doc-main" id="schedule-main"><div class="workshop" id="schedule-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-moe">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-moe"></aside>
+      <div class="doc-main" id="moe-main"><div class="workshop" id="moe-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-goodput">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-goodput"></aside>
+      <div class="doc-main" id="goodput-main"><div class="workshop" id="goodput-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-economics">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-economics"></aside>
+      <div class="doc-main" id="economics-main"><div class="workshop" id="economics-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-kvstore">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-kvstore"></aside>
+      <div class="doc-main" id="kvstore-main"><div class="workshop" id="kvstore-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-storage">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-storage"></aside>
+      <div class="doc-main" id="storage-main"><div class="workshop" id="storage-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-serving">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-serving"></aside>
+      <div class="doc-main" id="serving-main"><div class="workshop" id="serving-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-observe">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-observe"></aside>
+      <div class="doc-main" id="observe-main"><div class="workshop" id="observe-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-rag">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-rag"></aside>
+      <div class="doc-main" id="rag-main"><div class="workshop" id="rag-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-agent">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-agent"></aside>
+      <div class="doc-main" id="agent-main"><div class="workshop" id="agent-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-vision">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-vision"></aside>
+      <div class="doc-main" id="vision-main"><div class="workshop" id="vision-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-distributed">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-distributed"></aside>
+      <div class="doc-main" id="distributed-main"><div class="workshop" id="distributed-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-finetune">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-finetune"></aside>
+      <div class="doc-main" id="finetune-main"><div class="workshop" id="finetune-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-posttrain">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-posttrain"></aside>
+      <div class="doc-main" id="posttrain-main"><div class="workshop" id="posttrain-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-cluster">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-cluster"></aside>
+      <div class="doc-main" id="cluster-main"><div class="workshop" id="cluster-body"></div></div>
+    </div>
+  </section>
+  <!-- topics:end -->
+
   <!-- 4i. 名词表（术语参考工具页） -->
   <section class="view scrollable" id="view-glossary">
     <div class="tool-layout">
@@ -431,16 +486,22 @@
 </noscript>
 
 <!-- build.py versions local scripts and styles by content -->
-<script src="data/data.js?v=2026-12-20-a6690e197912"></script>
+<script src="data/data.js?v=2026-12-20-4c0ced1ece80"></script>
 <script src="data/traces.js?v=2026-12-20-cc4aeae5fe25"></script>
-<script src="assets/codeview.js?v=2026-12-20-7ae11d7ff45d"></script>
+<script src="assets/codeview.js?v=2026-12-20-bfc3446df932"></script>
 <script src="assets/codereader.js?v=2026-12-20-bb41b047f7f3"></script>
 <script src="assets/viz/kv.js?v=2026-12-20-26f88f6cfa1d"></script>
 <script src="assets/viz/prefix.js?v=2026-12-20-bc74cd9dce18"></script>
 <script src="assets/viz/paged.js?v=2026-12-20-87034aa8be10"></script>
-<script src="assets/workshop.js?v=2026-12-20-d26921131d81"></script>
+<script src="assets/model.js?v=2026-12-20-693346345f92"></script>
+<script src="assets/ui.js?v=2026-12-20-6d72a957d7fd"></script>
+<script src="assets/progress.js?v=2026-12-20-030f5cd057d1"></script>
+<script src="assets/markdown.js?v=2026-12-20-ef918c0c9c91"></script>
+<script src="assets/workshop.js?v=2026-12-20-c1c5a869337d"></script>
+<script src="assets/reflection.js?v=2026-12-20-7ebdcd2f1f19"></script>
 <script src="assets/anatomy.js?v=2026-12-20-a30e67991574"></script>
-<script src="assets/calc.js?v=2026-12-20-294ba8619d15"></script>
+<script src="assets/deepseek.js?v=2026-12-20-e009304e8077"></script>
+<script src="assets/calc.js?v=2026-12-20-4dda450b8227"></script>
 <script src="assets/transformer.js?v=2026-12-20-7fef7c32b65f"></script>
 <script src="assets/train.js?v=2026-12-20-d3bfdbb0dd2c"></script>
 <script src="assets/net.js?v=2026-12-20-13417e015e1e"></script>
@@ -451,12 +512,25 @@
 <script src="assets/opt.js?v=2026-12-20-174e037a95cf"></script>
 <script src="assets/engine.js?v=2026-12-20-9e7445f9d85b"></script>
 <script src="assets/eval.js?v=2026-12-20-709398c1b2b3"></script>
-<script src="assets/lmcache.js?v=2026-12-20-b2995c988d34"></script>
-<script src="assets/mooncake.js?v=2026-12-20-34b1105e4ad1"></script>
-<script src="assets/kveval.js?v=2026-12-20-b26af266709a"></script>
-<script src="assets/glossary.js?v=2026-12-20-02aab29367af"></script>
+<script src="assets/lmcache.js?v=2026-12-20-ee37b90ad2c9"></script>
+<script src="assets/mooncake.js?v=2026-12-20-ae2fb5f3b4ef"></script>
+<script src="assets/kveval.js?v=2026-12-20-39269c5629e8"></script>
+<script src="assets/glossary.js?v=2026-12-20-b03ff9f7c879"></script>
 <script src="assets/ecn.js?v=2026-12-20-25bbf4765858"></script>
-<script src="assets/sectionnav.js?v=2026-12-20-1e9a14986309"></script>
-<script src="assets/app.js?v=2026-12-20-aa22abf77527"></script>
+<script src="assets/sectionnav.js?v=2026-12-20-9de866978b10"></script>
+<script src="assets/router.js?v=2026-12-20-45feb4af34bc"></script>
+<script src="assets/navigation.js?v=2026-12-20-98aae7b32e68"></script>
+<script src="assets/players.js?v=2026-12-20-55d0eaade0a2"></script>
+<script src="assets/reading.js?v=2026-12-20-315e2bf23f33"></script>
+<script src="assets/library.js?v=2026-12-20-b2f24802cb0a"></script>
+<script src="assets/backup.js?v=2026-12-20-7d05205f16a5"></script>
+<script src="assets/experiments.js?v=2026-12-20-f051481012ce"></script>
+<script src="assets/paths.js?v=2026-12-20-0a6e9090d734"></script>
+<script src="assets/cases.js?v=2026-12-20-032ef0aa50fc"></script>
+<script src="assets/lab-model.js?v=2026-12-20-baf012eb3a63"></script>
+<script src="assets/lab.js?v=2026-12-20-e1c97671f2ba"></script>
+<script src="assets/topics.js?v=2026-12-20-b06f1e33af71"></script>
+<script src="assets/study.js?v=2026-12-20-268d7464ed9c"></script>
+<script src="assets/app.js?v=2026-12-20-87342891a3a1"></script>
 </body>
 </html>

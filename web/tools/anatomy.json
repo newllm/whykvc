@@ -911,6 +911,20 @@
       "brief": "LLM 结构 = 参数（权重）+ 超参（层数/hidden/头数/MoE）+ 运行时状态（KV/临时 buffer）；参数决定显存，激活参数决定每步读多少。",
       "detail": "参数是训练出来的数字，结构超参决定张量形状和计算图：embedding → N 层 DecoderLayer（attention + FFN/MoE）→ norm → lm_head。层数加深不改变 hidden，但每层新增参数和 KV；KV/token = 2 × layers × kv_heads × head_dim × 精度，所以 GQA/MQA 能显著省 KV。MoE 的总参数包含全部 expert，但每个 token 只激活 top-k，因此总参数决定显存、激活参数决定每步读多少。GPU 侧要把权重从磁盘/CPU 搬到 HBM，再按 kernel 执行；引擎侧管理 KV cache、batching、CUDA Graph 与调度。结构账本与硬件账本要分开算，再合起来看能否放下。"
     },
+    "quizSteps": [2, 1, 8, 3],
+    "extraQuiz": [
+      {
+        "section": "为什么是多层？维度和层是什么关系",
+        "q": "保持每层结构不变，堆叠更多层会如何影响每 token 的 KV？",
+        "options": [
+          "随层数成比例增加",
+          "只增加词表占用",
+          "不受影响"
+        ],
+        "answer": 0,
+        "why": "每个注意力层都要保存自己的 K 与 V。"
+      }
+    ],
     "quiz": [
       {
         "q": "同一个 LLM，权重和 config 都没换，只把 tokenizer 换成另一个版本；最可能发生什么？",

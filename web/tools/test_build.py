@@ -1,4 +1,5 @@
 """Regression tests for trace selection and asset versioning."""
+import json
 import sys
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from unittest.mock import patch
 
 import build
 import collect_traces
+import validation
 
 
 class TraceTests(unittest.TestCase):
@@ -21,6 +23,35 @@ class TraceTests(unittest.TestCase):
                 with self.subTest(error=error), patch.object(collect_traces, "torch_trace", side_effect=error):
                     with self.assertRaises(type(error)):
                         collect_traces.build()
+
+
+class LessonTests(unittest.TestCase):
+    def test_topic_grid_rejects_wrong_answer_and_missing_point(self):
+        d = build.build_doc_sim("infra")
+        validation.topic("infra", d)
+        with self.assertRaises(AssertionError):
+            validation.topic("infra", {**d, "simOutput": d["simOutput"].rsplit("\n", 1)[0]})
+        q = d["lesson"]["quiz"][1]
+        q["answer"] = (q["answer"] + 1) % len(q["options"])
+        with self.assertRaisesRegex(AssertionError, "quiz and sim"):
+            validation.topic("infra", d)
+
+    def test_parameter_drift_names_source(self):
+        data = {name: json.loads(Path(__file__).with_name(name + ".json").read_text(encoding="utf-8"))
+                for name in ("mooncake", "kveval")}
+        data["anatomy"] = build.build_anatomy()
+        validation.check_anchors(data)
+        data["kveval"]["model"]["kvKiB"] += 1
+        with self.assertRaisesRegex(AssertionError, "kveval.json model.kvKiB"):
+            validation.check_anchors(data)
+
+    def test_only_affected_bank_changes(self):
+        pedagogy = json.loads(Path(__file__).with_name("pedagogy.json").read_text(encoding="utf-8"))
+        d = {"think": pedagogy, "lessons": pedagogy["lessons"]}
+        old = validation.bank_versions(d)
+        d["lessons"]["kv"]["extraQuiz"][0]["q"] += "?"
+        new = validation.bank_versions(d)
+        self.assertEqual([key for key in new if old[key] != new[key]], ["kv.quiz"])
 
 
 class VersionTests(unittest.TestCase):

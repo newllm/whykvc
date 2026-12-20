@@ -1029,6 +1029,20 @@
       "brief": "评估 LMCache/Mooncake 要把 host memory 拆成容量（→命中率→省 prefill）、PCIe/NVLink 加载路径（→TTFT）与 NIC/TE 网络（→P→D/远端）三层，再与 decode 上限一起看 tokens/s；回本带宽 = KV/token × prefill（约 0.79/5.90 GB/s），200G=25、400G=50、PCIe 4/5/6≈25/50/100 GB/s；低命中、prefill 便宜、已接近 decode-bound 且边际收益 < 成本、链路/B_need 失配、PD 过度设计或 TCO/安全/运维不划算时，不应继续加缓存或升级网络。",
       "detail": "本章用 8 GPU 教学模型：Qwen3-Coder-30B-A3B KV=96 KiB/token，prompt 8,590/output 182；合成 trace 500 prompt、Zipf 0.8、20k 请求、LRU，工作集 422.2 GB；H=400 GB 能放 473 个 prompt（容量占比 94.6%），命中率 98.0%。LMCache 同置 8 卡 vs Mooncake 8 卡自动 P:D：H=0→400 GB，LMCache 同置（共享 GPU）TTFT 1,073.8→55.0ms、tokens/s 1,267→14,890；Mooncake 1,083.5→64.7ms、1,186→12,000、P:D 7:1→3:5；H=400→500 时 Mooncake 的 tokens/s 封顶在 12,000（decode-bound），LMCache 同置仍有少量 miss prefill、tokens/s 从 14,890 升到 18,130。回本带宽=KV/token×prefill：8K/30K/60K → 0.79/2.95/5.90 GB/s；8K prompt 加载 32.2/16.1/8.1ms @25/50/100 GB/s，而 prefill@8K 为 1024ms。网络预算 B_need=QPS×prompt KV：8K@50QPS≈40GB/s（1×400G 或 4×200G）、32K@50QPS≈161GB/s（8×400G 级）；TE 4×200G=87、8×400G=190 GB/s；TE 降到 25GB/s 时 H=400 的 Mooncake tokens/s 5,388、req/s 29.6，P→D 成瓶颈。PCIe 4→5→6 把 LMCache TTFT 55.0→38.5→30.2ms，tokens/s 仍为 14,890——PCIe 6 买 TTFT/余量。失败/不划算条件：低 hit/冷缓存、prefill 便宜、接近 decode-bound 且边际收益 < 成本、容量饱和（+100GB 仅 +1.6pp hit）、B_need 失配/选型过度、固定 P:D、PD 过度设计、TCO 覆盖不了、隔离/版本/运维做不到。真实评估用 vLLM bench serve（--request-rate/--max-concurrency/--num-prompts/--metric-percentiles/--goodput）、SGLang server_traffic、LMCache bench engine + lmcache server --l1-size-gb/--eviction-policy、Mooncake trace/Store/TE 指标，固定 trace/硬件/SLO，报 P50/P99、hit、TTFT 分解、tokens/s、goodput 与成本；模型数字不是 benchmark。 口径：LMCache 同置 archetype 的 prefill+decode 共享 GPU（时间相加，保守）；Mooncake 的自动 P:D 是模型上界（真实调度器固定/粗粒度 P:D），且 P→D 交接、排队、查表、重叠均未计入；P:D 固定 4:4 与自动的差距是重配收益上界。"
     },
+    "quizSteps": [2, 5, 7, 3],
+    "extraQuiz": [
+      {
+        "section": "负载与 trace：先固定工作集，再谈容量与网络",
+        "q": "只有日志条数相同的两份 trace，能直接比较缓存策略吗？",
+        "options": [
+          "可以，条数决定命中率",
+          "还需控制请求顺序、重复度和预热",
+          "只需固定 GPU 型号"
+        ],
+        "answer": 1,
+        "why": "局部性和预热影响命中率，比较策略时应复用相同轨迹。"
+      }
+    ],
     "quiz": [
       {
         "q": "host memory 命中后，TTFT 中 KV 加载部分主要取决于？",

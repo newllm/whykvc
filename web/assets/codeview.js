@@ -70,9 +70,16 @@
     return lines;
   }
 
+  // Source arrays come from the immutable page data. Reuse tokens across snippets.
+  const highlighted = new WeakMap();
+  function sourceHtml(lines) {
+    if (!highlighted.has(lines)) highlighted.set(lines, highlight(lines.join("\n")));
+    return highlighted.get(lines);
+  }
+
   LK.codeview = {
     mount(container, sourceLines) {
-      const html = highlight(sourceLines.join("\n"));
+      const html = sourceHtml(sourceLines);
       const frag = document.createDocumentFragment();
       const els = [];
       for (let i = 0; i < html.length; i++) {
@@ -151,7 +158,7 @@
     // Render only the source lines that belong to one section; original line
     // numbers are kept so the snippet stays traceable to the file.
     mountRanges(container, sourceLines, ranges) {
-      const html = highlight(sourceLines.join("\n"));
+      const html = sourceHtml(sourceLines);
       const keep = [];
       const seen = new Set();
       (ranges || []).slice().sort((a, b) => a.start - b.start).forEach((r) => {

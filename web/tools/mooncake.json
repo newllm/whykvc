@@ -644,6 +644,20 @@
       "brief": "Mooncake 的 KVCache-centric 思想是：用 PD 分离、分布式 KV 池与高速数据面，把「重算」换成「复用」；FAST'25 论文（115%/107%、59%–498%）、arXiv v5（8,590/182、34%→55%、75%/525%、预测式 early rejection）与 2026 的基础设施（Transfer Engine 87/190 GB/s、Store、Conductor 变成 cache-aware router 的 KV-cache indexer）是三个口径。命中率是 P:D 配比与 TTFT 的主杠杆。",
       "detail": "FAST'25 论文（2025-02，Trading More Storage for Less Computation）把 Mooncake 讲成 Kimi 的 KVCache-centric 分离式架构：prefill/decode 分池，CPU/DRAM/SSD/NIC 组成分布式 KV 池，Conductor 作为全局调度器选 P/D 实例、做 cache-aware 全局调度与热点复制/换出，SLO 不可达时返回 HTTP 429；实验用 dummy LLaMA3-70B 与三组 trace（Conversation 12,035/343、Tool&Agent 8,596/182、Synthetic 15,325/149），真实 trace 上有效请求容量提升 59%–498%，生产中 Kimi 在 A800/H800 上分别多处理 115%/107% 请求，全局缓存相对本地缓存命中率最高 2.36×、prefill 最多省 48%；P/D≈1:1 时有效请求容量最高（§5.5），传输组件叫 Transfer Engine。arXiv 2407.00079 v5（2026-10-08，KVCache-centric Disaggregated Architecture）给出另一组口径：trace 平均输入 8,590/输出 182，Table 1 的单全局池 LRU 命中率在 1,000/10,000/50,000/100,000 块时是 34%/46%/55%/55%；§8.1.3 用 10P+10D 对 20 个 vLLM 实例重放真实负载、TTFT 30 s/TBT 0.1 s/token，Mooncake 约 100% 满足 TBT、vLLM 约 57%，多处理约 75% 请求；§8.1.2 的长上下文模拟（16k–128k prompt、输出 512、50% 缓存）吞吐提升 50%–525%；§7 研究 overload 下的预测式 early rejection（朴素版本会引起 load fluctuation，预测式版本预测 prefill 之后的 decode 负载，system-level 预测假设 decode 时长均匀 t_d），论文自称初步研究；这一版把传输组件叫 Messenger。2026 的 Mooncake 是 vLLM/SGLang 等引擎之下的基础设施：Transfer Engine 提供多传输（TCP/RDMA/NVLink/NVMe-oF/EFA 等）、多 NIC 带宽聚合、拓扑感知与 failover，4×200 Gbps RoCE 实测 87 GB/s、8×400 Gbps RoCE 实测 190 GB/s（40 GB 数据，约 TCP 的 2.4×/4.6×）；Mooncake Store 用 Master 控制面（目录/分配/副本/淘汰/lease/tenant quota，不转发数据）+ 客户端直传组织 DRAM/NoF/LOCAL_DISK/DFS 多级 KV 池，支持副本、lease（默认 10 s）、soft pin（运行时淘汰优先级，默认 30 分钟，不持久化）、hard pin（容量淘汰跳过）、可选 group 与 HA；Conductor 现在是给 cache-aware router 的 KV-cache indexer，订阅引擎/存储后端的 KV 事件、归一化哈希、维护跨实例/介质/DP rank 的全局前缀表；另有 PG/EP 做弹性 MoE 执行、Reshard 做并行放置。账本：锚点 Qwen3-Coder-30B-A3B 的 KV = 96 KiB/token（48 层 × 4 KV heads × 128 × 2 B × K/V）；8,590-token prompt KV ≈ 0.844 GB；87 GB/s 下整段 P→D 传输约 9.71 ms、190 GB/s 约 4.44 ms，而重算整段约 1.074 s（8,000 tok/s/GPU 假设），回本带宽约 0.786 GB/s。命中率 0/30/50/70/90/95% 对应 prefill GPU 秒 1.074/0.752/0.537/0.322/0.107/0.054 s、10P+10D 上限 9.3/13.3/18.6/31.0/93.1/131.9 req/s，P:D 平衡比 14.16/9.91/7.08/4.25/1.42/0.71 : 1；10P+10D 在 h≈92.9% 从 prefill-bound 翻为 decode-bound（decode 2,400 tok/s/GPU 假设；若 prefill 为 20,000 tok/s/GPU，h=50% 的平衡比约 2.83:1）。Store 容量：1 TB ≈ 10.17M tokens ≈ 79 个 128k 上下文 ≈ 1,272 GPU 秒重算，10 TB ≈ 101.7M tokens ≈ 794 个；trace 的 1,000/10,000/50,000/100,000 个 512-token 块（按 96 KiB/token 换算 50.3 GB/503 GB/2.52 TB/5.03 TB）对应 LRU 命中率 34/46/55/55%（50,000 块后持平）。所有数字是量级/示例，三套来源已分开标注。"
     },
+    "quizSteps": [2, 3, 4, 5],
+    "extraQuiz": [
+      {
+        "section": "调度：PD 配比、cache-aware 路由与 early rejection",
+        "q": "保持输出和到达速率不变，复用消除了大部分预填充。下一步如何重新配卡？",
+        "options": [
+          "重新估算 P/D 卡秒需求",
+          "增加 P 卡以补偿命中",
+          "保持固定比例永远最优"
+        ],
+        "answer": 0,
+        "why": "复用使每请求 P 侧工作减少，原有配比可能让 D 侧成为瓶颈。"
+      }
+    ],
     "quiz": [
       {
         "q": "关于 Mooncake 的 Conductor，哪句最准确？",

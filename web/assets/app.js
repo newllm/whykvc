@@ -73,17 +73,6 @@
     ovWhy: $("#ov-why"),
   };
 
-  const navGroups = Array.from(document.querySelectorAll("#tabs [data-nav-group]")).map((root) => {
-    const trigger = root.querySelector("[data-nav-trigger]");
-    const label = root.querySelector("[data-nav-label]");
-    return {
-      trigger,
-      menu: root.querySelector(".nav-menu"),
-      label,
-      base: label.textContent,
-    };
-  });
-
   let codeView = null;
   let prefixCode = null;
   let pagedCode = null;
@@ -167,6 +156,7 @@
     if (LK.progress) LK.progress.recordStep(step.id);
     renderDoc(step, state.step);
     resetKvScroll(document.getElementById("right-pane"));
+    if (!codeView) codeView = LK.codeview.mount(el.code, kv.lines);
     if (codeView) {
       const hasCode = applyStepCode(codeView, el.code, step);
       if (hasCode) codeView.scrollToLine(step.codeRanges[0].start);
@@ -327,6 +317,7 @@
       '<div class="doc-body">' + step.bodyHTML + "</div>" +
       '<div class="doc-foot">讲解：' + docLink + " · 代码：" + codeLink + "</div>";
     resetKvScroll(document.getElementById("prefix-right"));
+    if (!prefixCode) prefixCode = LK.codeview.mount(el.prefixCode, LK_DATA.prefix.lines);
     if (prefixCode) {
       const hasCode = applyStepCode(prefixCode, el.prefixCode, step);
       if (hasCode) prefixCode.scrollToLine(step.codeRanges[0].start);
@@ -471,6 +462,7 @@
       '<div class="doc-body">' + step.bodyHTML + "</div>" +
       '<div class="doc-foot">讲解：' + docLink + " · 代码：" + codeLink + "</div>";
     resetKvScroll(document.getElementById("paged-right"));
+    if (!pagedCode) pagedCode = LK.codeview.mount(el.pagedCode, LK_DATA.paged.lines);
     if (pagedCode) {
       const hasCode = applyStepCode(pagedCode, el.pagedCode, step);
       if (hasCode) pagedCode.scrollToLine(step.codeRanges[0].start);
@@ -707,8 +699,6 @@
 
   /* ------------------------------------------------- KV continuous flow */
 
-  const kvFlowStops = {};
-
   function kvFlowCfg(ch) {
     const d = ch === "kv" ? kv : ch === "prefix" ? LK_DATA.prefix : LK_DATA.paged;
     return { d, steps: d.steps, n: d.steps.length, codeFile: d.codeFile, docFile: d.docFile };
@@ -718,200 +708,6 @@
     if (ch === "kv") state.step = i;
     else if (ch === "prefix") state.prefix.step = i;
     else state.paged.step = i;
-  }
-
-  function pad2(n) {
-    return String(n).padStart(2, "0");
-  }
-
-  function kvFlowSectionHTML(ch, step, i, cfg) {
-    const ranges = step.codeRanges || [];
-    const guessRefs = ((D.lessons[ch] || {}).think || [])
-      .map((q, qi) => ({ q, qi }))
-      .filter(({ q }) => q.step === i)
-      .map(({ qi }) => '<a class="guess-ref" href="#' + ch + '/think">💡 对应猜猜看 Q' + (qi + 1) + "</a>")
-      .join("");
-    const guessBlock = guessRefs ? '<div class="guess-refs">' + guessRefs + "</div>" : "";
-    const rangeLabel = ranges.length
-      ? "本节代码 " + ranges.slice().sort((a, b) => a.start - b.start)
-        .map((r) => r.start + "–" + r.end).join(" · ") + " 行"
-      : "";
-    const code = ranges.length
-      ? '<div class="kv-sec-code"><div class="pane-head">' +
-        '<button type="button" class="file code-file-btn" data-code-open="' + i +
-        '" title="打开代码阅读框：' + esc(cfg.codeFile) + '">' + esc(cfg.codeFile) +
-        '<em aria-hidden="true">⤢</em></button>' +
-        '<span class="pane-meta">' + rangeLabel + '</span></div>' +
-        '<div class="code-scroll" data-kv-code="' + i + '"></div></div>'
-      : "";
-    const think = step.think
-      ? '<details class="thinkbox step-think"><summary>猜猜看：' + esc(step.think.q) +
-        "</summary><p>" + esc(step.think.a) + "</p></details>"
-      : "";
-    const viz = step.viz && step.viz !== "none"
-      ? '<div class="kv-sec-viz" data-kv-viz="' + i + '"></div>'
-      : "";
-    return '<section class="kv-sec" data-kv-sec="' + i + '" id="' + ch + '-sec-' + i + '">' +
-      '<div class="sec-pos">' + pad2(i + 1) + " / " + pad2(cfg.n) + "</div>" +
-      "<h2>" + esc(step.title) + "</h2>" +
-      guessBlock +
-      '<p class="hint">' + esc(step.hint) + "</p>" +
-      think +
-      code +
-      '<div class="doc-body">' + step.bodyHTML + "</div>" +
-      '<div class="doc-foot">讲解：<a href="../' + esc(cfg.docFile) +
-      '" target="_blank" rel="noopener" class="doc-foot-link" data-doc-open="' + i +
-      '" title="打开文档阅读框">' + esc(cfg.docFile) + '</a> · 代码：<a href="../' + esc(cfg.codeFile) +
-      '" target="_blank" rel="noopener" class="code-foot-link" data-code-open="' + i +
-      '" title="打开代码阅读框">' + esc(cfg.codeFile) + "</a></div>" +
-      viz +
-      "</section>";
-  }
-
-  function stopKvFlowViz(ch) {
-    const arr = kvFlowStops[ch];
-    if (!arr) return;
-    arr.forEach((fn) => fn());
-    kvFlowStops[ch] = [];
-  }
-
-  function registerKvVizStop(ch, fn) {
-    if (!kvFlowStops[ch]) kvFlowStops[ch] = [];
-    kvFlowStops[ch].push(fn);
-  }
-
-  function mountKvFlowViz(ch, i, slot, step) {
-    if (!slot || !step.viz || step.viz === "none") return;
-
-    if (ch === "kv") {
-      let genStep = MAX_GEN;
-      let playing = false;
-      let timer = null;
-      let ctx = null;
-      const rerender = () => LK.viz.render(slot, step, ctx);
-      const stop = () => {
-        if (timer) { clearInterval(timer); timer = null; }
-        if (playing) { playing = false; if (slot.isConnected) rerender(); }
-      };
-      ctx = {
-        trace: TR,
-        get genStep() { return genStep; },
-        get playing() { return playing; },
-        setGenStep(v) {
-          genStep = Math.max(0, Math.min(MAX_GEN, v));
-          rerender();
-        },
-        togglePlay() {
-          if (playing) { stop(); return; }
-          if (genStep >= MAX_GEN) genStep = 0;
-          playing = true;
-          rerender();
-          timer = setInterval(() => {
-            if (genStep >= MAX_GEN) { stop(); return; }
-            genStep += 1;
-            rerender();
-          }, 420);
-        },
-      };
-      registerKvVizStop(ch, stop);
-      rerender();
-      return;
-    }
-
-    if (ch === "prefix") {
-      if (step.viz === "reuse") {
-        LK.workshop.renderReuse(slot, LK_TRACES.kv.reuse, { compact: true });
-        return;
-      }
-      const local = {
-        scenario: step.scenario || "shared",
-        snap: 0,
-      };
-      if (!LK_TRACES.prefix.scenarios[local.scenario]) local.scenario = "shared";
-      let playing = false;
-      let timer = null;
-      let ctx = null;
-      const data = () => LK_TRACES.prefix.scenarios[local.scenario];
-      const rerender = () => LK.vizPrefix.render(slot, step, ctx);
-      const stop = () => {
-        if (timer) { clearInterval(timer); timer = null; }
-        if (playing) { playing = false; if (slot.isConnected) rerender(); }
-      };
-      ctx = {
-        trace: LK_TRACES.prefix,
-        state: local,
-        get playing() { return playing; },
-        setScenario(sc) {
-          local.scenario = LK_TRACES.prefix.scenarios[sc] ? sc : "shared";
-          local.snap = 0;
-          stop();
-          rerender();
-        },
-        setSnap(snap) {
-          local.snap = Math.max(0, Math.min(data().snapshots.length - 1, snap));
-          stop();
-          rerender();
-        },
-        togglePlay() {
-          if (playing) { stop(); return; }
-          if (local.snap >= data().snapshots.length - 1) local.snap = 0;
-          playing = true;
-          rerender();
-          timer = setInterval(() => {
-            if (local.snap >= data().snapshots.length - 1) { stop(); return; }
-            local.snap += 1;
-            rerender();
-          }, 420);
-        },
-      };
-      registerKvVizStop(ch, stop);
-      rerender();
-      return;
-    }
-
-    const local = { snap: 0, sel: "seq-b", block: null };
-    let playing = false;
-    let timer = null;
-    let ctx = null;
-    const snaps = () => LK_TRACES.paged.snapshots;
-    const rerender = () => LK.vizPaged.render(slot, step, ctx);
-    const stop = () => {
-      if (timer) { clearInterval(timer); timer = null; }
-      if (playing) { playing = false; if (slot.isConnected) rerender(); }
-    };
-    ctx = {
-      trace: LK_TRACES.paged,
-      state: local,
-      get playing() { return playing; },
-      setSnap(snap) {
-        local.snap = Math.max(0, Math.min(snaps().length - 1, snap));
-        stop();
-        rerender();
-      },
-      setSel(sel) {
-        local.sel = sel;
-        stop();
-        rerender();
-      },
-      setBlock(block) {
-        local.block = block;
-        stop();
-        rerender();
-      },
-      togglePlay() {
-        if (playing) { stop(); return; }
-        local.snap = 0;
-        playing = true;
-        rerender();
-        timer = setInterval(() => {
-          if (local.snap >= snaps().length - 1) { stop(); return; }
-          local.snap += 1;
-          rerender();
-        }, 420);
-      },
-    };
-    registerKvVizStop(ch, stop);
-    rerender();
   }
 
   function buildKvFlow(ch) {
@@ -980,6 +776,7 @@
       });
     });
     flow.dataset.built = "1";
+    LK.library.annotate(flow, ch);
     initKvFlowScroll(ch);
   }
 
@@ -1164,6 +961,7 @@
       renderDocChapter(ch, body);
       injectDocSectionNav(ch, body);
       bindDocCodeReaders(ch, body);
+      LK.library.annotate(body, ch);
       bindDocScroll(ch);
       main.scrollTop = 0;
       const i = chapterStepIndex(ch);
@@ -1431,90 +1229,6 @@
     });
   }
 
-  function updateHash() {
-    const view = VIEWS.includes(state.view) ? state.view : "think";
-    let hash = "#" + view;
-    if (CHAPTERS.includes(view) || DOC_CHAPTERS.includes(view)) {
-      const ch = view;
-      const stage = stageOf(ch);
-      hash = stage === "explore" ? "#" + ch + "/" + (chapterStepIndex(ch) + 1) : "#" + ch + "/" + stage;
-    }
-    if (location.hash !== hash) history.replaceState(null, "", hash);
-  }
-
-  /* ------------------------------------------------------ topbar dropdowns */
-
-  function closeNavMenus(except) {
-    navGroups.forEach((g) => {
-      if (g === except || g.menu.hidden) return;
-      g.menu.hidden = true;
-      g.trigger.setAttribute("aria-expanded", "false");
-    });
-  }
-
-  function resetMenuPos(g) {
-    g.menu.style.position = "";
-    g.menu.style.left = "";
-    g.menu.style.right = "";
-    g.menu.style.top = "";
-    g.menu.style.width = "";
-  }
-
-  function placeNavMenu(g) {
-    resetMenuPos(g);
-    if (window.innerWidth <= 980) {
-      // Fixed + full width on mobile: an absolutely positioned menu that
-      // starts off-screen widens the layout viewport before it is clamped.
-      const r = g.trigger.getBoundingClientRect();
-      g.menu.style.position = "fixed";
-      g.menu.style.left = "12px";
-      g.menu.style.right = "12px";
-      g.menu.style.top = Math.round(r.bottom + 6) + "px";
-      g.menu.style.width = "auto";
-      return;
-    }
-    const rect = g.menu.getBoundingClientRect();
-    const overflow = rect.right - (window.innerWidth - 12);
-    if (overflow > 0) g.menu.style.left = -Math.min(overflow, rect.left - 12) + "px";
-  }
-
-  function openNavMenu(g) {
-    closeNavMenus(g);
-    g.menu.hidden = false;
-    g.trigger.setAttribute("aria-expanded", "true");
-    placeNavMenu(g);
-    const first = g.menu.querySelector('[role="menuitem"]');
-    if (first) first.focus();
-  }
-
-  function toggleNavMenu(g) {
-    if (g.menu.hidden) {
-      openNavMenu(g);
-    } else {
-      g.menu.hidden = true;
-      g.trigger.setAttribute("aria-expanded", "false");
-    }
-  }
-
-  function syncNavGroups(view) {
-    let stepNo = null;
-    if (CHAPTERS.includes(view) || DOC_CHAPTERS.includes(view)) {
-      stepNo = chapterStepIndex(view) + 1;
-    }
-    navGroups.forEach((g) => {
-      const items = Array.from(g.menu.querySelectorAll("[data-view]"));
-      const sameView = items.filter((b) => b.dataset.view === view);
-      const stepped = sameView.filter((b) => b.dataset.step);
-      const plain = sameView.filter((b) => !b.dataset.step);
-      const active =
-        stepped.filter((b) => +b.dataset.step === stepNo)[0] ||
-        (stepped.length ? null : plain[0] || sameView[0] || null);
-      items.forEach((b) => b.setAttribute("aria-current", b === active ? "true" : "false"));
-      g.trigger.classList.toggle("active", !!active);
-      g.label.textContent = active ? g.base + " · " + active.dataset.short : g.base;
-    });
-  }
-
   /* -------------------------------------------------------------- views */
 
   function setView(view) {
@@ -1529,11 +1243,6 @@
     if (timeline) timeline.style.display = "";
     if (LK.progress) LK.progress.recordView(view);
     closeNavMenus();
-    el.tabs.forEach((t) => {
-      const on = t.dataset.view === view;
-      t.classList.toggle("active", on);
-      t.setAttribute("aria-current", on ? "true" : "false");
-    });
     syncNavGroups(view);
     VIEWS.forEach((v) => el[v] && el[v].classList.toggle("active", v === view));
     if (view === "kv") {
@@ -1571,41 +1280,6 @@
     }
   }
 
-  function route() {
-    const hash = location.hash.replace(/^#/, "");
-    for (const ch of ALL_CHAPTERS) {
-      if (hash === ch || hash.startsWith(ch + "/")) {
-        const rest = hash.slice(ch.length + 1);
-        const stage = rest === "summary" ? "reflect" : rest;
-        if (STAGE_NAMES.includes(stage)) {
-          state.stages[ch] = stage;
-        } else if (/^\d+$/.test(rest)) {
-          state.stages[ch] = "explore";
-          setChapterStep(ch, +rest - 1);
-        }
-        setView(ch);
-        updateHash();
-        return;
-      }
-    }
-    if (hash === "reuse") {
-      state.stages.prefix = "explore";
-      setChapterStep("prefix", 10);
-      setView("prefix");
-      updateHash();
-      return;
-    }
-    if (hash === "reflect") {
-      state.stages.kv = "reflect";
-      setView("kv");
-      updateHash();
-      return;
-    }
-    const view = VIEWS.includes(hash) ? hash : "think";
-    setView(view);
-    updateHash();
-  }
-
   /* -------------------------------------------------------------- events */
 
   function bind() {
@@ -1625,57 +1299,13 @@
       });
     });
 
-    navGroups.forEach((g) => {
-      g.trigger.addEventListener("click", () => toggleNavMenu(g));
-      g.trigger.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          openNavMenu(g);
-        } else if (e.key === "Escape" && !g.menu.hidden) {
-          e.preventDefault();
-          closeNavMenus();
-        }
-      });
-      g.menu.addEventListener("click", (e) => {
-        if (!e.target.closest("[data-view]")) return;
-        closeNavMenus();
-        g.trigger.focus();
-      });
-      g.menu.addEventListener("keydown", (e) => {
-        const items = Array.from(g.menu.querySelectorAll('[role="menuitem"]'));
-        const i = items.indexOf(document.activeElement);
-        if (e.key === "Escape") {
-          e.preventDefault();
-          closeNavMenus();
-          g.trigger.focus();
-        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-          e.preventDefault();
-          if (!items.length) return;
-          const step = e.key === "ArrowDown" ? 1 : -1;
-          items[(i + step + items.length) % items.length].focus();
-        } else if (e.key === "Home" || e.key === "End") {
-          e.preventDefault();
-          items[e.key === "Home" ? 0 : items.length - 1].focus();
-        } else if (e.key === "Tab") {
-          closeNavMenus();
-          g.trigger.focus();
-        }
-      });
-    });
-
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest || !e.target.closest("#tabs .nav-group")) closeNavMenus();
-    });
-    document.addEventListener("scroll", (e) => {
-      if (e.target.closest && e.target.closest(".nav-menu")) return;
-      closeNavMenus();
-    }, true);
-    window.addEventListener("resize", () => closeNavMenus());
+    bindMenus();
 
     el.prev.addEventListener("click", () => navStep(-1));
     el.next.addEventListener("click", () => navStep(1));
 
     document.addEventListener("keydown", (e) => {
+      if (document.querySelector("dialog[open]")) return;
       if (LK.codereader && LK.codereader.isOpen()) return;
       if (e.target.closest && e.target.closest(".nav-group")) return;
       const tag = (e.target.tagName || "").toLowerCase();
@@ -1774,7 +1404,7 @@
 
   function nextChapterId(ch) {
     const i = ALL_CHAPTERS.indexOf(ch);
-    return i >= 0 ? ALL_CHAPTERS[i + 1] || null : null;
+    return i >= 0 && ch !== "eval" ? ALL_CHAPTERS[i + 1] || null : null;
   }
 
   function stepNextHost(ch) {
@@ -1809,7 +1439,7 @@
   function goNextChapter(ch) {
     const i = ALL_CHAPTERS.indexOf(ch);
     if (i < 0) return;
-    const next = ALL_CHAPTERS[i + 1];
+    const next = nextChapterId(ch);
     if (!next) {
       // 最后一章读完进入学习反馈，形成闭环。
       setView("feedback");
@@ -1829,7 +1459,8 @@
     const btn = document.getElementById("theme-toggle");
     if (btn) {
       const light = theme === "light";
-      btn.textContent = light ? "☾ 暗色" : "☀ 亮色";
+      btn.textContent = light ? "☾" : "☀";
+      btn.setAttribute("aria-label", light ? "切换为暗色" : "切换为亮色");
       btn.setAttribute("aria-pressed", String(light));
     }
     try {
@@ -1853,6 +1484,11 @@
     });
   }
 
+  const { route, updateHash } = LK.createRouter({ state, VIEWS, ALL_CHAPTERS, STAGE_NAMES, chapterStepIndex, stageOf, setChapterStep, setView });
+  const { bindMenus, closeNavMenus, syncNavGroups } = LK.createMenus({ ALL_CHAPTERS, chapterStepIndex });
+  const { mountKvFlowViz, stopKvFlowViz } = LK.createPlayers({ LK, TR, MAX_GEN });
+  const { kvFlowSectionHTML } = LK.createReading({ D, esc });
+
   /* ---------------------------------------------------------------- init */
 
   if (el.ovWhy && D.overview) {
@@ -1868,9 +1504,7 @@
     LK.sectionnav.mount($("#toc-calc"), el.calcBody);
     LK.sectionnav.mount($("#toc-glossary"), el.glossaryBody, "glossary");
   }
-  codeView = LK.codeview.mount(el.code, kv.lines);
-  prefixCode = LK.codeview.mount(el.prefixCode, LK_DATA.prefix.lines);
-  pagedCode = LK.codeview.mount(el.pagedCode, LK_DATA.paged.lines);
   bind();
+  LK.study.start();
   route();
 })();

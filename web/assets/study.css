@@ -1,0 +1,69 @@
+#study {
+  width: min(740px, 96vw);
+  max-width: 96vw;
+  height: min(780px, 92dvh);
+  max-height: 94dvh;
+  padding: 0;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow: hidden;
+}
+#study[open] { display: flex; flex-direction: column; }
+#study::backdrop { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.study-head, #study-tabs, .study-actions, .study-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.study-head, #study-tabs { background: var(--panel); padding: 12px 18px; }
+.study-head { justify-content: space-between; }
+.study-head h2 { margin: 0; font-size: 18px; }
+#study-tabs select { font: inherit; font-size: 13px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+#study-tabs { padding-top: 0; border-bottom: 1px solid var(--line); }
+#study-tabs [aria-pressed="true"], #study-content [aria-pressed="true"] { background: var(--hl); color: var(--accent); border-color: var(--accent); }
+#study-content { overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; padding: 16px 20px 40px; }
+#study-content article, #study-content details, .study-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+#study-content summary { cursor: pointer; font-weight: 600; }
+.study-row > a { flex: 1; }
+.study-row > small { font-size: 13px; }
+#study-content :is(input, select, textarea) { color: var(--fg); background: var(--panel); border: 1px solid var(--dim); max-width: 100%; border-radius: 6px; padding: 7px; font: inherit; }
+#study-content :is(input[type="search"], input[readonly], textarea) { width: 100%; display: block; }
+#study-content p, .study-actions { margin: 8px 0; white-space: pre-line; }
+#study-content label { display: block; }
+#study-content input[type="number"] { width: 108px; }
+.study-metrics { overflow: auto; }
+.study-term { padding: 0; font: inherit; color: inherit; background: none; border: 0; text-decoration: underline dotted var(--accent); text-underline-offset: 3px; cursor: help; }
+.study-guide, .study-resume { margin: 12px 0; padding: 12px 14px; line-height: 1.8; border-left: 3px solid var(--accent); background: var(--hl); font-size: 14px; }
+.study-focus #tabs, .study-focus .stepnav { display: none; }
+.study-focus #main .view.active .chapter { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+.study-focus #main .view.active :is(.kv-main,.doc-main) { grid-column: 1; grid-row: 1; }
+.study-custom .stage-explore :is(.doc-main .workshop,.kv-page) { max-width: var(--study-width); }
+.study-custom .stage-explore :is(.doc-main,.kv-page) :is(p,li) { font-size: var(--study-size); }
+@media(max-width: 600px) {
+  .topbar .brand .sub { display: none; }
+  .study-head, #study-tabs, #study-content { padding-inline: 12px; }
+  #study-tabs { gap: 5px; }
+  #study-tabs .btn, .study-row .btn { padding: 5px 8px; }
+  .study-row small { flex-basis: 100%; order: 5; }
+}
+#study-content button[data-synthesis] { white-space: normal; text-align: left; }
+.lab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(185px,100%),1fr)); gap: 10px; padding: 10px 0; }
+.lab-grid :is(select, input) { display: block; width: 100%; }
+#lab-output .table-wrap { overflow-x: auto; }
+#lab-output table { width: 100%; font-size: 13px; }
+.topic-directory { margin-block: 18px; font-size: 14px; line-height: 1.7; }
+.topic-directory summary { cursor: pointer; font-weight: 650; color: var(--accent); }
+.topic-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(250px,100%),1fr)); gap: 10px; }
+.topic-list a { padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+.topic-list a:hover { text-decoration: none; border-color: var(--accent); }
+.topic-list small { display: block; color: var(--fg); font-size: 13px; }
+.topic-text, .topic-experiment, .topic-terms { font-size: 14px; line-height: 1.9; }
+.topic-experiment { background: var(--panel); padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.topic-experiment select { background: var(--bg); color: var(--fg); border: 1px solid var(--dim); padding: 6px; border-radius: 5px; }
+.topic-experiment output { display: block; color: var(--green); font-weight: 600; }
+.topic-terms { display: grid; grid-template-columns: minmax(25%,max-content) 1fr; gap: 8px 18px; }
+.topic-terms dt { color: var(--accent); overflow-wrap: anywhere; }
+.topic-terms dd { margin: 0; }
+@media(max-width:600px) {
+  .topic-terms { grid-template-columns: 1fr; gap: 4px; }
+}

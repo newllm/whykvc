@@ -645,6 +645,20 @@
     ]
   },
   "lesson": {
+    "quizSteps": [4, 6, 7, 3],
+    "extraQuiz": [
+      {
+        "section": "3 · FlashAttention：把 attention 的 HBM 流量从 O(N²) 降到 O(N)",
+        "q": "注意力计算的中间矩阵占用大量 HBM 流量，哪项改动最直接？",
+        "options": [
+          "分块计算并在线更新归一化量",
+          "加大词表",
+          "增加网络链路"
+        ],
+        "answer": 0,
+        "why": "分块注意力减少完整中间矩阵的写回与再读取。"
+      }
+    ],
     "quiz": [
       {
         "q": "PagedAttention 主要解决什么问题？",

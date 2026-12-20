@@ -104,17 +104,20 @@
 
   G.render = function (host, data) {
     if (!host) return;
-    const groups = (data && data.groups) || [];
+    const groups = state.all ? data.groups.concat(data.advancedGroups) : data.groups;
     if (!groups.length) {
       host.innerHTML = '<p class="note">名词表数据缺失：先运行 python3 web/tools/build.py。</p>';
       return;
     }
     const head =
       '<div class="gloss-head">' +
+      '<button type="button" class="btn ghost" id="gloss-scope" aria-pressed="' + !!state.all + '">' +
+      (state.all ? "仅看主线" : "包含专业专题") + '</button>' +
+      (state.all ? '<h1 class="page-title">全部章节名词表</h1>' :
       (data.kicker ? '<p class="kicker">' + esc(data.kicker) + "</p>" : "") +
       '<h1 class="page-title">' + esc(data.title || "名词表") + "</h1>" +
       (data.lead ? '<p class="page-lead">' + esc(data.lead) + "</p>" : "") +
-      (data.note ? '<p class="note gloss-note">' + esc(data.note) + "</p>" : "") +
+      (data.note ? '<p class="note gloss-note">' + esc(data.note) + "</p>" : "")) +
       "</div>" +
       '<div class="gloss-toolbar">' +
       '<label class="gloss-search"><span>搜索</span>' +
@@ -127,6 +130,11 @@
       head +
       groups.map((group, i) => groupHTML(group, i, groups.length)).join("");
 
+    host.querySelector("#gloss-scope").onclick = () => {
+      state.all = !state.all;
+      G.render(host, data);
+      host.querySelector("#gloss-scope").focus();
+    };
     const input = host.querySelector("#gloss-q");
     if (input) input.value = state.raw;
     bind(host);

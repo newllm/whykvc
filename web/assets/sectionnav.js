@@ -237,8 +237,12 @@
       update();
     });
 
-    const mo = new MutationObserver(schedule);
-    mo.observe(content, { childList: true });
+    // Interactive tools can replace just the guide, keeping form focus intact.
+    const mo = new MutationObserver(records => {
+      if (records.some(r => r.target === content ||
+        [...r.addedNodes, ...r.removedNodes].some(n => n.matches?.("h2.sec-title, [data-toc-sub]")))) schedule();
+    });
+    mo.observe(content, { childList: true, subtree: true });
 
     syncTopbar();
     rebuild();

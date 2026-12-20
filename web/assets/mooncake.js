@@ -11,6 +11,7 @@
  *   timers, no auto-play, so stop() is a no-op.
  */
 (function () {
+  const { table, stat, details, option } = window.LK.ui;
   const LK = (window.LK = window.LK || {});
   const M = (LK.mooncake = LK.mooncake || {});
   const state = { calc: null };
@@ -177,15 +178,7 @@
   }
 
   function codeHTML(sec, simOutput) {
-    sec = sec || {};
-    return sectionHead(sec) +
-      '<pre class="train-run"><code>' + esc(sec.run) + "</code></pre>" +
-      '<ul class="train-rules">' + arr(sec.notes).map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>" +
-      '<div class="train-code-head"><span>' + esc(sec.file) + "</span><span>纯 Python · 可运行</span></div>" +
-      '<div class="train-code" id="mc-sim-code"></div>' +
-      '<h3 class="sec-sub">示例输出</h3>' +
-      '<pre class="train-run"><code>' + esc(simOutput || "") + "</code></pre>" +
-      note(sec.note);
+    return sectionHead(sec) + LK.ui.codeHTML(sec, simOutput, "mc-sim-code") + note(sec.note);
   }
 
   function checkHTML(sec) {
@@ -286,7 +279,7 @@
         linkOpts.map((o) => option(o.value, o.label, c.linkGBps)).join("") + "</select>") +
       field("prefill GPU 数", '<input type="number" inputmode="numeric" data-mc="pGpus" min="1" max="512" step="1" value="' + esc(c.pGpus) + '">') +
       field("decode GPU 数", '<input type="number" inputmode="numeric" data-mc="dGpus" min="1" max="512" step="1" value="' + esc(c.dGpus) + '">') +
-      field("前缀命中率 h", '<span class="mc-range"><input type="range" data-mc="hit" min="0" max="95" step="1" value="' + hitPct + '" aria-label="前缀命中率"><b data-mc-hitval>' + hitPct + "%</b></span>") +
+      field("前缀命中率 h", '<span class="mc-range">' + LK.ui.slider('data-mc="hit"', "前缀命中率", 0, 95, 1, hitPct) + '<b data-mc-hitval>' + hitPct + "%</b></span>") +
       "</div>" +
       '<div id="mc-calc-out"></div>';
 
@@ -385,35 +378,8 @@
     return { html: "<b>" + esc(text) + "</b>" };
   }
 
-  function table(headers, rows, cls) {
-    return '<div class="table-wrap"><table class="tagtable ' + (cls || "") + '"><thead><tr>' +
-      arr(headers).map((h) => "<th>" + esc(h) + "</th>").join("") +
-      "</tr></thead><tbody>" +
-      arr(rows).map((row) =>
-        "<tr>" + arr(row).map((cell) => {
-          const html = cell && typeof cell === "object" && cell.html !== undefined ? cell.html : esc(cell);
-          return "<td>" + html + "</td>";
-        }).join("") + "</tr>"
-      ).join("") +
-      "</tbody></table></div>";
-  }
-
-  function details(q, a) {
-    return '<details class="thinkbox"><summary>' + esc(q) + "</summary><p>" + esc(a) + "</p></details>";
-  }
-
   function field(label, input) {
     return '<label class="sim-field"><span>' + esc(label) + "</span>" + input + "</label>";
-  }
-
-  function option(value, label, current) {
-    return '<option value="' + esc(value) + '"' +
-      (String(value) === String(current) ? " selected" : "") + ">" + esc(label) + "</option>";
-  }
-
-  function stat(label, value, sub) {
-    return '<div class="stat"><div class="stat-label">' + esc(label) + '</div><div class="stat-value">' +
-      value + '</div><div class="stat-sub">' + esc(sub) + "</div></div>";
   }
 
   function arr(x) {

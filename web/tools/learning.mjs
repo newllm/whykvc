@@ -47,6 +47,11 @@ export async function checkLearning(cases, mode) {
         check(document.documentElement.dataset.theme === expected, "theme toggle");
         check(theme.getAttribute("aria-pressed") === String(expected === "light"), "theme aria");
         for (const el of [find(".qtext"), find(".qopt"), find("#pre-submit"), warning]) contrast(el);
+        document.getElementById("study-open").click();
+        for (const selector of ["#study-title", "#study-tabs [aria-pressed=true]", "#study-content a"]) {
+          contrast(document.querySelector(selector));
+        }
+        document.getElementById("study-close").click();
       }
     }
     click("#" + kind + "-submit");
@@ -67,9 +72,11 @@ export async function checkLearning(cases, mode) {
   await go("think");
   const entries = data.chapterGroups.flatMap(group => group.chapters);
   const order = entries.map(entry => entry.view);
-  const nav = [...new Set([...document.querySelectorAll("#tabs [role=menuitem]")].map(b => b.dataset.view))];
+  const nav = [...new Set([...document.querySelectorAll("#menu-course [data-course] [role=menuitem]")].map(b => b.dataset.view))];
   const roadmap = [...find(".roadmap-more").querySelectorAll(".rm-node")].map(a => a.hash.split("/")[0].slice(1));
-  check(nav.join() === order.join() && roadmap.join() === order.join(), "navigation order");
+  const core = data.chapterGroups.filter(g => g.id !== "professional").flatMap(g => g.chapters.map(c => c.view));
+  const topics = [...find(".topic-directory").querySelectorAll("a")].map(a => a.hash.split("/")[0].slice(1));
+  check(nav.join() === core.join() && roadmap.join() === core.join() && [...core, ...topics].join() === order.join(), "navigation order");
   if (find("#pre-reset")) click("#pre-reset");
   test("pre", data.think.quiz);
   check(warning.hidden === (mode === "normal"), "storage warning");
@@ -82,18 +89,33 @@ export async function checkLearning(cases, mode) {
     const sections = main.querySelectorAll(".kv-sec, h2.sec-title").length;
     const expected = entries.find(entry => entry.view === ch).sections || data[ch].steps;
     check(sections === expected.length, ch + " expected " + expected.length + " sections, rendered " + sections);
+    if (topics.includes(ch)) {
+      const row = data[ch].experiment.samples[4];
+      const controls = main.querySelectorAll("[data-axis]");
+      for (const el of controls) {
+        el.selectedIndex = 1;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      check(controls.length === 2 && main.querySelector("output").textContent.includes(row[2]), ch + " sim result");
+      check(main.querySelector(".train-code [data-line]"), ch + " example");
+      check(main.querySelector(".page-title").textContent === data[ch].title, ch + " title");
+      contrast(main.querySelector("output"));
+    }
     totalSteps += sections;
     check(main.scrollWidth <= main.clientWidth + 1, ch + " explore overflow");
     await go(ch + "/reflect");
     click("#stage-review-done");
     check(progress.lesson(ch).summary, ch + " optional completion");
     if (find("#chapter-quiz-reset")) click("#chapter-quiz-reset");
-    const quiz = data.lessons[ch].quiz;
+    const quiz = progress.questions(ch, progress.lesson(ch));
     quiz.forEach((q, i) => click(`[data-cq="${i}"][data-ci="${q.answer}"]`));
     click("#chapter-quiz-submit");
     check(progress.lesson(ch).quizScore === quiz.length, ch + " score");
     click("#chapter-quiz-reset");
     check(!progress.lesson(ch).quizSubmitted && !Object.keys(progress.lesson(ch).quizAnswers).length, ch + " redo");
+    const next = progress.questions(ch, progress.lesson(ch));
+    check(next.length === 3 && new Set(next.map(q => q.reviewStep)).size === 3, ch + " unique quiz steps");
+    check(find("[data-cq]").textContent.includes(next[0].options[0]), ch + " next question");
     if (ch === "kv") {
       const field = find("#stage-summary");
       field.value = "学习验证";
@@ -125,6 +147,18 @@ export async function checkLearning(cases, mode) {
   const rows = [...find(".completion").nextElementSibling.nextElementSibling.querySelectorAll("tbody tr")];
   check(rows.map(row => row.cells[0].textContent).join() === entries.map(ch => ch.title).join(), "feedback order");
   check(find(".completion b").textContent.endsWith(" / " + totalSteps), "feedback step count");
+  await go("calc");
+  const model = find('[data-field="preset"]');
+  model.value = data.deepseek.id;
+  model.dispatchEvent(new Event("change", { bubbles: true }));
+  for (const expected of ["dark", "light"]) {
+    if (document.documentElement.dataset.theme !== expected) theme.click();
+    for (const selector of [".ds-verdict strong", "#ds-results .stat-value", "#ds-results .stat-sub", "#ds-guide th", "[data-ds=prompt]", "[data-ds=gpu]"]) contrast(find(selector));
+    const trigger = document.querySelector('[aria-controls="menu-tools"]');
+    trigger.click();
+    for (const selector of ["#menu-tools [aria-current=true]", "#menu-tools [data-study]"]) contrast(document.querySelector(selector));
+    trigger.click();
+  }
   await go("kveval/9");
   for (const sample of cases) {
     for (const key of ["hostGb", "prefillTokS", "pcieGbps", "teGbps"]) {

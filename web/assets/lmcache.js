@@ -212,14 +212,7 @@
   }
 
   function codeHTML(sec, simOutput) {
-    sec = sec || {};
-    return sectionHead(sec) +
-      '<pre class="train-run"><code>' + esc(sec.run) + "</code></pre>" +
-      '<ul class="train-rules">' + arr(sec.notes).map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>" +
-      '<div class="train-code-head"><span>' + esc(sec.file) + "</span><span>纯 Python · 可运行</span></div>" +
-      '<div class="train-code" id="lmc-sim-code"></div>' +
-      sub("示例输出") +
-      '<pre class="train-run"><code>' + esc(simOutput) + "</code></pre>";
+    return sectionHead(sec) + LK.ui.codeHTML(sec, simOutput, "lmc-sim-code");
   }
 
   function checkHTML(sec) {

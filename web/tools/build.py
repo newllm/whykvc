@@ -30,6 +30,7 @@ WEB = ROOT / "web"
 DATA = WEB / "data"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import validation  # noqa: E402
 import chapters  # noqa: E402
 import collect_traces  # noqa: E402
 
@@ -527,7 +528,7 @@ def build_overview() -> dict:
     for ln in intro:
         if ln.strip().startswith("- **开始学习**"):
             break
-        if ln.strip():
+        if ln.strip() and not ln.startswith("<!-- course-stats -->"):
             lead_lines.append(ln)
     return {
         "title": "whykvc",
@@ -574,11 +575,23 @@ def check_question_bank(data: dict) -> None:
         dist = Counter(q["answer"] for q in qs)
         assert max(dist.values()) <= 4, f"{label}: answer positions too concentrated: {dist}"
 
-    chapters = data["lessons"]
-    for ch, lesson in chapters.items():
+    lengths = {c["view"]: len(c.get("sections") or data[c["view"]]["steps"]) for c in chapters.CHAPTERS}
+    _check_question_shape("synthesis", data["synthesis"])
+    for q in data["synthesis"]:
+        sources = set()
+        for link in q["links"]:
+            view, number = link.removeprefix("#").split("/")
+            assert 1 <= int(number) <= lengths[view], link
+            sources.add(view)
+        assert len(sources) >= 2, q["q"]
+    for ch, lesson in data["lessons"].items():
         think = lesson.get("think") or []
-        quiz = lesson.get("quiz") or []
-        assert len(quiz) >= 3, f"{ch}: chapter quiz needs at least 3 questions"
+        assert len(lesson["quiz"]) == 3, ch
+        quiz = lesson["quiz"] + lesson["extraQuiz"]
+        steps = lesson["quizSteps"]
+        assert len(quiz) == len(steps) == len(set(steps)) and len(quiz) > 3, ch
+        assert all(1 <= n <= lengths[ch] for n in steps), f"{ch}: invalid quizSteps"
+        assert len(set(q["q"] for q in quiz)) == len(quiz), f"{ch}: duplicate quiz"
         _check_question_shape(f"{ch}.quiz", quiz)
         _check_question_shape(f"{ch}.think", think)
         sections = [q.get("section") for q in quiz]
@@ -588,7 +601,7 @@ def check_question_bank(data: dict) -> None:
             assert _norm_text(q["q"]) not in think_text, f"{ch}: quiz duplicates a think question"
         from collections import Counter
         dist = Counter(q["answer"] for q in quiz)
-        assert len(dist) >= 2, f"{ch}: quiz answers all at the same position"
+        assert max(dist.values()) < 3, f"{ch}: three questions with same answer position"
 
 
 def check_question_numbers(data: dict) -> None:
@@ -659,7 +672,7 @@ def check_sim_units(data: dict) -> None:
 # The glossary must cover every exploration chapter, in reading order, and
 # every term must actually appear in that chapter's own sources — this keeps
 # the page a reference for what is taught, not an invented mini-dictionary.
-GLOSSARY_CHAPTERS = chapters.ORDER
+GLOSSARY_CHAPTERS = chapters.CORE
 GLOSSARY_MARKDOWN = {
     "kv": ("KV_CACHE_READING.md", "kv_cache.py", "steps.json"),
     "prefix": ("PREFIX_CACHE_READING.md", "prefix_cache_demo.py", "steps.prefix.json"),
@@ -688,9 +701,13 @@ def check_glossary(data: dict) -> None:
     groups = data["glossary"].get("groups") or []
     ids = [g.get("id") for g in groups]
     assert ids == GLOSSARY_CHAPTERS, f"glossary groups: {ids} != {GLOSSARY_CHAPTERS}"
+    extra = data["glossary"]["advancedGroups"]
+    assert [g["id"] for g in extra] == chapters.TOPICS
+    groups = groups + extra
     total = 0
     for group in groups:
         chapter = group["chapter"]
+        assert chapter == group["id"]
         assert chapter in data, f"glossary: unknown chapter {chapter!r}"
         terms = group.get("terms") or []
         assert 8 <= len(terms) <= 18, f"glossary {chapter}: {len(terms)} terms"
@@ -744,6 +761,7 @@ def main() -> None:
         "paged": build_chapter("steps.paged.json", think_source=None),
         "think": {"quiz": pedagogy["quiz"], "postTest": pedagogy["postTest"]},
         "attribution": pedagogy["attribution"],
+        "synthesis": pedagogy["synthesis"],
         "reflect": pedagogy["reflect"],
         "lessons": pedagogy["lessons"],
         "anatomy": build_anatomy(),
@@ -762,23 +780,37 @@ def main() -> None:
         "mooncake": build_mooncake(),
         "kveval": build_kveval(),
         "glossary": build_glossary(),
+        "deepseek": json.loads((WEB / "tools/deepseek.json").read_text(encoding="utf-8")),
     }
+    for key in chapters.TOPICS:
+        data[key] = build_doc_sim(key)
+        data[key]["view"] = key
+        validation.topic(key, data[key])
     for entry in chapters.CHAPTERS:
         if entry["type"] == "doc":
             ch = entry["view"]
             data["lessons"][ch] = data[ch]["lesson"]
     page = (WEB / "index.html").read_text(encoding="utf-8")
+    page = chapters.topic_views(page)
     chapters.validate(data, page)
     page = chapters.navigation(page)
     check_question_bank(data)
     check_question_numbers(data)
     check_sim_units(data)
     check_glossary(data)
+    validation.check_anchors(data)
+    data["courseStats"] = validation.counts(data)
+    validation.check_docs(data["courseStats"], data["glossary"])
+    data["bankVersions"] = validation.bank_versions(data)
     trace = collect_traces.build()
     prefix = collect_traces.prefix_trace()
     paged = collect_traces.paged_trace()
+    # Keep each lesson once. The browser reads the merged lessons mapping.
+    for entry in chapters.CHAPTERS:
+        if entry["type"] == "doc":
+            del data[entry["view"]]["lesson"]
     (DATA / "data.js").write_text(
-        "window.LK_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8"
+        "window.LK_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8"
     )
     (DATA / "traces.js").write_text(
         "window.LK_TRACES = "
@@ -791,12 +823,8 @@ def main() -> None:
     print(f"data.js   : {len(kv['lines'])} lines, {len(kv['steps'])} steps")
     print(f"traces.js : kv source={trace['source']} steps={len(trace['steps'])} · "
           f"prefix scenarios={len(prefix['scenarios'])}")
-    doc = [f"{ch}:{len(build['lesson']['think'])} think / {len(build['simOutput'].splitlines())} out"
-           for ch, build in (("anatomy", data["anatomy"]), ("nccl", data["nccl"]), ("cuda", data["cuda"]),
-                             ("ecn", data["ecn"]), ("gpu", data["gpu"]),
-                             ("npu", data["npu"]), ("transformer", data["transformer"]), ("opt", data["opt"]),
-                             ("engine", data["engine"]), ("eval", data["eval"]),
-                             ("lmcache", data["lmcache"]), ("mooncake", data["mooncake"]), ("kveval", data["kveval"]))]
+    doc = [f"{ch}: {len(data['lessons'][ch]['think'])} think / {len(data[ch]['simOutput'].splitlines())} out"
+           for ch in chapters.ORDER if "simOutput" in data[ch]]
     print("doc chapters:", " · ".join(doc))
     print("built:", ", ".join(s["id"] for s in kv["steps"]))
 
