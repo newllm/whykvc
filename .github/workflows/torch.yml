@@ -1,0 +1,32 @@
+name: PyTorch KV regression
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  torch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU PyTorch
+        run: python3 -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Verify demo and real trace
+        run: |
+          python3 example/kv_cache.py
+          python3 web/tools/build.py
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          raw = Path("web/data/traces.js").read_text().split(" = ", 1)[1]
+          kv = json.loads(raw.strip().removesuffix(";"))["kv"]
+          assert kv["source"].startswith("torch "), kv["source"]
+          assert kv["numerics"]["diff"] < kv["numerics"]["threshold"]
+          PY
