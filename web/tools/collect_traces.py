@@ -212,6 +212,7 @@ def torch_trace() -> dict:
     model.forward(torch.tensor(prompt), cache=cache)
     cached_logits = model.forward(torch.tensor([token]), cache=cache)
     diff = float((plain_logits - cached_logits).abs().max().item())
+    assert diff < 1e-5, f"KV logits mismatch: {diff}"
     assert int(plain_logits.argmax()) == int(cached_logits.argmax())
 
     return {
@@ -235,10 +236,13 @@ def torch_trace() -> dict:
 
 def build() -> dict:
     try:
-        trace = torch_trace()
-    except Exception as exc:  # torch missing or demo mismatch: use analytic
+        import torch  # noqa: F401
+    except ModuleNotFoundError as exc:
+        if exc.name != "torch":
+            raise
         trace = analytic_trace()
-        trace["note"] += f"（torch 路径失败：{type(exc).__name__}: {exc}）"
+    else:
+        trace = torch_trace()
     trace["reuse"] = reuse_data()
     # Sanity: the analytic/real trace must match the values asserted by the demo.
     assert trace["totals"] == {

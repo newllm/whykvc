@@ -14,12 +14,14 @@ Run:  python3 web/tools/build.py
 from __future__ import annotations
 
 import ast
+import hashlib
 import html
 import json
 import math
 import re
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -714,6 +716,25 @@ def check_glossary(data: dict) -> None:
     print(f"glossary  : {len(groups)} chapters, {total} terms")
 
 
+def version_assets(web: Path, page_html: str | None = None) -> None:
+    """Use a deterministic per-file cache key for local scripts and styles."""
+    page = web / "index.html"
+    original = page.read_text(encoding="utf-8")
+    source = page_html if page_html is not None else original
+
+    def version(match: re.Match) -> str:
+        attr, path = match.groups()
+        digest = hashlib.sha256((web / path).read_bytes()).hexdigest()[:12]
+        # Preserve the date already recorded for this content across rebuilds.
+        if re.search(rf'\?v=\d{{4}}-\d{{2}}-\d{{2}}-{digest}"$', match[0]):
+            return match[0]
+        return f'{attr}="{path}?v={date.today().isoformat()}-{digest}"'
+
+    result = re.sub(r'(src|href)="((?:assets|data)/[^"?]+\.(?:js|css))(?:\?v=[^"]*)?"', version, source)
+    if result != original:
+        page.write_text(result, encoding="utf-8")
+
+
 def main() -> None:
     DATA.mkdir(parents=True, exist_ok=True)
     here = Path(__file__).resolve().parent
@@ -750,18 +771,19 @@ def main() -> None:
     check_question_numbers(data)
     check_sim_units(data)
     check_glossary(data)
-    (DATA / "data.js").write_text(
-        "window.LK_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8"
-    )
     trace = collect_traces.build()
     prefix = collect_traces.prefix_trace()
     paged = collect_traces.paged_trace()
+    (DATA / "data.js").write_text(
+        "window.LK_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8"
+    )
     (DATA / "traces.js").write_text(
         "window.LK_TRACES = "
         + json.dumps({"kv": trace, "prefix": prefix, "paged": paged}, ensure_ascii=False)
         + ";\n",
         encoding="utf-8",
     )
+    version_assets(WEB)
     kv = data["kv"]
     print(f"data.js   : {len(kv['lines'])} lines, {len(kv['steps'])} steps")
     print(f"traces.js : kv source={trace['source']} steps={len(trace['steps'])} · "
