@@ -37,6 +37,8 @@
 ```bash
 # 1) 重新生成页面数据（改了 example/*.py、*_READING.md、web/tools/*.json 之后必须跑）
 python3 web/tools/build.py
+python3 web/tools/test_build.py
+python3 -S web/tools/build.py  # 提交前用标准库生成统一的 analytic 版本
 
 # 2) 直接看：双击 web/index.html（file:// 必须可用）
 #    或起静态服务
@@ -44,20 +46,21 @@ python3 -m http.server 8000
 # http://127.0.0.1:8000/web/index.html
 
 # 3) 语法检查（无 package.json、无 npm 依赖）
-for f in web/assets/*.js web/assets/viz/*.js; do node --check "$f" || exit 1; done
+for f in web/assets/*.js web/assets/viz/*.js web/tools/*.mjs; do node --check "$f" || exit 1; done
 
 # 4) 页面回归（headless Chrome + CDP；零 npm 依赖）
-node web/tools/smoke.mjs   # 34 路由 × 1440/760 + 代码 / Markdown 阅读框：active view、console error、横向溢出
+node web/tools/smoke.mjs   # 34 路由 × 1440/760/390 + 代码 / Markdown 阅读框：active view、console error、横向溢出
 ```
 
-CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部署（`.github/workflows/pages.yml`）用 `upload-pages-artifact@v5` + `deploy-pages@v5`，并在部署前按 upload 输出的 `artifact_id` 轮询（`gh api .../artifacts`）等 artifact 可见：刚上传完立刻按名字查会有竞态，报 `No artifacts named "github-pages" were found`（[actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)），**别删这一步或改回 v3/v4 组合**。
+CI（`.github/workflows/ci.yml`）用 `python3 -S web/tools/build.py` 重建，核对 data.js、traces.js、index.html 无差异，运行构建测试、语法检查、smoke。Pages 通过 workflow_call 验证同一提交，deploy 依赖 verify。Pages 部署（`.github/workflows/pages.yml`）用 `upload-pages-artifact@v5` + `deploy-pages@v5`，并在部署前按 upload 输出的 `artifact_id` 轮询（`gh api .../artifacts`）等 artifact 可见：刚上传完立刻按名字查会有竞态，报 `No artifacts named "github-pages" were found`（[actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)），**别删这一步或改回 v3/v4 组合**。
 
-环境里没有 PyTorch 时：KV 章的 trace 用 `print_summary` 的断言公式解析生成（标注 `source: analytic`）；Prefix 章直接 import 纯标准库 demo 真实运行；Paged 章用纯记账复刻 `main()`。**不要为了「有 torch」而改示例代码。**
+只有缺少 torch 本身才允许自动回退，其他导入、运行和数值错误都必须抛出。`.github/workflows/torch.yml` 每周和手动运行真实示例及 trace。环境里没有 PyTorch 时：KV 章的 trace 用 `print_summary` 的断言公式解析生成（标注 `source: analytic`）；Prefix 章直接 import 纯标准库 demo 真实运行；Paged 章用纯记账复刻 `main()`。**不要为了「有 torch」而改示例代码。**
 
 ## 3. 单一事实来源（硬性）
 
 | 内容 | 唯一来源 |
 | --- | --- |
+| 章节顺序、类型、标题、菜单和文档小节键 | `web/tools/chapters.json`，由 `chapters.py` 校验，build.py 写入 `LK_DATA.chapterGroups` 和 index.html 的 chapters 标记区。代码章小节仍由 steps 文件提供。 |
 | 代码展示 | `example/*.py`（AST 解析符号区间，**不要在示例里加 web 标记注释**） |
 | 讲解卡 | `example/*_READING.md`（按 `##`/`###` 切节） |
 | 步骤映射 | `web/tools/steps.json`、`steps.prefix.json`、`steps.paged.json` |
@@ -105,7 +108,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 9. **题目与数字**：前测/后测的 `detail` 只写「背景 / 怎么想」，不得出现正确选项原文；选项顺序在写题库时打散，避免答案集中在 A/B；每章章节测验 3 题且 `section` 互不相同，不允许与 think 题重复。题面里的计算数字（如 b2 的 8/7/14、92/15/77、NCCL 的 14/224）在 `build.py` 的 `check_question_numbers` 里用示例公式断言，改题时必须同步改断言。新题优先写成「工程现象 / 数值估算 / 排障场景」，避免「某概念是什么」的定义背诵题。
 10. **容量单位**：内部统一用 byte；展示时容量用十进制 GB/MB（与 GPU 的 24GB/80GB 标称一致），缓存/块大小用 KiB/MiB，消息大小可用 GiB 但必须标清。不要给 GB 数值贴 GiB 标签；`calc.js`、`train.js`、`gpu_sim.py`、`train_sim.py` 必须一致。CPU 分桌面（双通道 ~80 GB/s）与服务器（8 通道 ~400 GB/s）两档，不能把桌面带宽说成服务器。
 11. **名词表**：顶栏一级入口「名词表」，按阅读顺序分 18 章 273 词；每组术语必须在该章源文件里出现（`check_glossary` 硬校验，`GLOSSARY_CHAPTERS` 顺序固定，含 lmcache / mooncake / kveval 三组），支持跨章搜索，组内「去读这一章」跳到该章探索阅读。
-12. **测试**：`python3 web/tools/build.py` 失败即停；`node web/tools/smoke.mjs` 跑 headless Chrome 34 路由 × 1440/760 + 代码 / Markdown 阅读框互动，检查 active view、console error、横向溢出；CI 跑 build + node --check + smoke。
+12. **测试**：`python3 web/tools/build.py` 失败即停；`node web/tools/smoke.mjs` 跑 headless Chrome 34 路由 × 1440/760/390 + 代码 / Markdown 阅读框互动，检查 active view、console error、横向溢出；CI 跑 build + node --check + smoke。
 
 ### localStorage 与路由
 
@@ -116,7 +119,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 - `whykvc.stepnav`：`{kv,prefix,paged,lmcache,mooncake,kveval,transformer,anatomy,net,train,engine,nccl,cuda,ecn,gpu,npu,opt,eval}` 的章节导航折叠状态。
 - `whykvc.sectionnav`：`{calc, glossary}` 的工具小节导航折叠状态（`anatomy` 已改为章节）。
 - 路由：`#transformer/N`、`#transformer/think|explore|reflect`、`#npu/N`、`#npu/think|explore|reflect`、`#think`、`#kv/N`、`#kv/think|explore|reflect`（旧 `#kv/summary` 兼容到 `#kv/reflect`）（prefix/paged 同理）、`#lmcache/N`、`#lmcache/think|explore|reflect`、`#mooncake/N`、`#mooncake/think|explore|reflect`、`#kveval/N`、`#kveval/think|explore|reflect`、`#net/N`、`#net/think|explore|reflect`、`#train/N`、`#train/think|explore|reflect`、`#nccl/N`、`#nccl/think|explore|reflect`、`#cuda/N`、`#cuda/think|explore|reflect`、`#ecn/N`、`#ecn/think|explore|reflect`、`#gpu/N`、`#gpu/think|explore|reflect`、`#npu/N`、`#npu/think|explore|reflect`、`#opt/N`、`#opt/think|explore|reflect`、`#eval/N`、`#eval/think|explore|reflect`、`#anatomy/N`、`#anatomy/think|explore|reflect`、`#engine/N`、`#engine/think|explore|reflect`、`#calc`、`#glossary`、`#feedback`；旧链接 `#reuse` 重定向到 Prefix 章的多次提问步骤，`#reflect` 重定向到 KV 章我问你答。
-- 所有 `localStorage` 访问必须 try/catch（`file://` 下可能抛错）。
+- 所有 `localStorage` 访问必须 try/catch（`file://` 下可能抛错）。读写失败的学习记录在当前页面改用内存快照并显示提示，后续读取不得覆盖新回答。
 
 ## 5. 新增章节 checklist
 
@@ -128,13 +131,13 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
    ```
 2. 写 trace：在 `collect_traces.py` 中生成可回放的快照（每步状态、统计、来源），并在 `build.py` 的 `traces.js` 里注册。
 3. `build.py` 增加 `data["<chapter>"] = build_chapter("steps.<chapter>.json", think_source=None)`。
-4. `index.html`：nav tab + `<section class="view" id="view-<chapter>">`（代码 pane / doc / viz），加载对应 `assets/viz/<chapter>.js`。
-5. `app.js`：`VIEWS`、元素、`state.<chapter>`、`render<Chapter>Step/Viz/Counters`、hash route、`navStep`、键盘、timeline 显隐。
+4. 在 `chapters.json` 注册 type=code 和 menu，在 `index.html` 添加 `<section class="view" id="view-<chapter>">`（代码 pane / doc / viz），加载对应 `assets/viz/<chapter>.js`。
+5. `app.js`：章节特有元素、`state.<chapter>`、`render<Chapter>Step/Viz/Counters`、hash route、`navStep`、键盘、timeline 显隐。
 6. `style.css`：章节专属样式 + `body[data-view="<chapter>"] .timeline { display:flex }`。
 7. 验收：`build.py` 通过、`node --check` 通过、CDP 遍历无 error、`file://` 可开、760px 布局可用；文档章节还要检查 `#<chapter>/N`、`#<chapter>/<stage>` 深链，以及离开章节时对应渲染器 `stop()` 不留定时器；
 8. 三段式验收：每章左侧导航有 3 个阶段按钮（🤔 猜猜看 / 🔍 探索阅读 / 💬 我问你答）、猜猜看阶段无论答没答完都能进探索、我问你答按「前后对照 → 易错红线 → 归因 → 一句话总结 → 快问快答 → 开放思考 → 折叠参考总结」组织，全部可选且「完成本章」始终可点（写入 `lessons.<chapter>.summary`）；每章 3 题章节测验（覆盖不同小节）可提交/重做并写入 `quizScore`；「导出 Markdown」能下载含本章内容的 `.md`；`transformer`/`anatomy`/`net`/`train`/`engine`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt`/`eval`/`lmcache`/`mooncake`/`kveval` 也要能完成三阶段。
 
-**文档型章节（transformer / anatomy / net / train / engine / nccl / cuda / ecn / gpu / npu / opt / eval / lmcache / mooncake / kveval）不走上面的 steps/viz 流程**：没有 `steps.<chapter>.json`、没有 trace、没有代码 pane；探索步骤由教程的 `h2.sec-title` 派生，lesson（think/reflect/attribution/summary + open）写在对应 `<chapter>.json` 的 `lesson` 字段；`app.js` 用 `DOC_CHAPTERS` + `DOC_SECTIONS` + `DOC_MODULES` + `renderDocStage`，rail 用 `.doc-chapter` / `.doc-main`。各章探索小节数：net 7 / train 6 / engine 10 / nccl 9 / cuda 9 / ecn 10 / gpu 10 / npu 8 / transformer 9 / anatomy 10 / opt 11 / eval 11 / lmcache 9 / mooncake 9 / kveval 11。新增文档章节要同步 `DOC_CHAPTERS` / `DOC_SECTIONS` / `DOC_MODULES` / `DOC_RENDERERS`、`docBody/docMainEl` 的 el、`VIEWS`、`index.html` 视图与 `?v=`、`workshop.js` 的 `LEARNING_VIEWS` / `ROADMAP` / `ALL_CHAPTERS`、`smoke.mjs` 的 `ROUTES` / `knownViews`，以及 `build.py` 的 `build_doc_sim()`、`check_sim_units`、`GLOSSARY_CHAPTERS` / `glossary.json`。文档章节的 lesson 写在各自 JSON（`lmcache` / `mooncake` 各 9 节、`kveval` 11 节：交互在 `calc` 节，仿真代码在 `codeSection` 节，来源链接在 `check.refs`；三章 `think` 都带 `step`、`open` 1 题；`kveval` 的 `model` / `hitCurve` 顶层字段必须与 `example/kveval_sim.py` 的输出一致，计算器 H/PCIe/prefill/TE 公式与 sim 一致，改模型要三处同步）。
+**文档型章节（transformer / anatomy / net / train / engine / nccl / cuda / ecn / gpu / npu / opt / eval / lmcache / mooncake / kveval）不走上面的 steps/viz 流程**：没有 `steps.<chapter>.json`、没有 trace、没有代码 pane；探索步骤由教程的 `h2.sec-title` 派生，lesson（think/reflect/attribution/summary + open）写在对应 `<chapter>.json` 的 `lesson` 字段；`app.js` 用 `DOC_CHAPTERS` + `DOC_SECTIONS` + `LK[ch]` + `renderDocStage`，rail 用 `.doc-chapter` / `.doc-main`。各章探索小节数：net 7 / train 6 / engine 10 / nccl 9 / cuda 9 / ecn 10 / gpu 10 / npu 8 / transformer 9 / anatomy 10 / opt 11 / eval 11 / lmcache 9 / mooncake 9 / kveval 11。新增文档章节在 `web/tools/chapters.json` 注册 view、type=doc、title、note、menu 和 sections。menu 的 section 指向小节键。保持 `LK[view]` 渲染器与 HTML 的 view、stepnav、main、body 命名约定，加载脚本与样式。同步 build.py 的数据构建、check_sim_units、glossary.json 和 smoke.mjs 的 ROUTES。章节顺序、文档小节、路线图、反馈、名词表顺序及 knownViews 都从注册表派生。不要手改 index.html 中 chapters:start 到 chapters:end 之间的导航。文档章节的 lesson 写在各自 JSON（`lmcache` / `mooncake` 各 9 节、`kveval` 11 节：交互在 `calc` 节，仿真代码在 `codeSection` 节，来源链接在 `check.refs`；三章 `think` 都带 `step`、`open` 1 题；`kveval` 的 `model` / `hitCurve` 顶层字段必须与 `example/kveval_sim.py` 的输出一致，计算器 H/PCIe/prefill/TE 公式与 sim 一致，改模型要三处同步）。
 
 ## 6. UI / 设计要求
 
@@ -171,7 +174,7 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 - **零依赖**：不引 React/Vue、npm 包、CDN、外部字体；只用原生 HTML/CSS/JS。
 - **经典 `<script>`**（不是 ES module），保证 `file://` 直接打开可用；数据用 `window.LK_DATA` / `window.LK_TRACES` 注入，不用 `fetch`。
 - 新页面/新脚本保持顺序加载：`data.js → traces.js → codeview.js → codereader.js → viz/*.js → workshop → anatomy/calc/transformer/train/net/nccl/cuda/gpu/npu/opt/engine/eval/lmcache/mooncake/kveval/glossary/ecn → sectionnav.js → app.js`。
-- **静态资源带版本号**：`web/index.html` 里 CSS/data/JS 的 URL 都带 `?v=YYYY-MM-DD`。改 `web/assets/**` 或 `web/data/**` 后必须同步更新这个版本号，否则 GitHub Pages 缓存会让新旧 HTML/JS 混用（例如旧 app.js 把无 `data-view` 的下拉触发器当 tab，点出 `#undefined`）。
+- **静态资源带版本号**：`web/index.html` 里 CSS/data/JS 的 URL 都带 `?v=YYYY-MM-DD-内容摘要`。改 `web/assets/**` 或 `web/data/**` 后必须运行 build.py，由 version_assets 自动更新变动资源的日期和 SHA-256 前 12 位，并提交 index.html，否则 GitHub Pages 缓存会让新旧 HTML/JS 混用（例如旧 app.js 把无 `data-view` 的下拉触发器当 tab，点出 `#undefined`）。
 - 文案中文、代码标识英文；新加的大段说明写进 `web/DESIGN.md` 或 `web/README.md`，不要只藏在代码注释里。
 
 ## 7. 测试与验收（Definition of Done）
@@ -193,6 +196,8 @@ CI（`.github/workflows/ci.yml`）跑 build + `node --check` + smoke。Pages 部
 改动了 web 的目录结构、命令、数据管线、学习闭环或 UI 约定时，**同步更新 AGENTS.md**；它是后续 agent 的入口，不要让它和实际代码脱节。
 
 ## 9. 当前状态与路线
+
+分项进度见 [docs/ROADMAP.md](docs/ROADMAP.md)。`web/tools/learning.mjs` 在临时 Chrome 配置中验证答题、恢复、存储异常、双主题、导出和 18 章交互；`web/tools/check_kveval.py` 提供仿真基准，均由 smoke.mjs 调用。390px 表格在独立容器内横滚。
 
 - 已完成：P0/P1（KV 章、前测/后测/反馈/学习设定）、P2（Prefix 章）、P3（Paged 章）、P4（显存计算器 + 亮色主题 + 响应式 + 无障碍基础）、P5（根 README 入口 + GitHub Pages workflow）、每章三段式、多次提问并入 Prefix 章、我问你答合并、GPU 函数地图、Transformer 与 LLM、LLM 训练与推理网络的三段式章节（NCCL ring 模拟 / RoCE / PD 分离计算器 / 训练计算器 / `net_sim.py` / `train_sim.py` 仿真代码）；推理网络深化两章——NCCL 学习章节（collectives / ring-tree 播放器 / α-β 扫描 / 拓扑 / `nccl_sim.py`，9 节）与 ECN + DCQCN（交换机/服务器配置、leaf-spine/rail-optimized 组网、PFC/ECN 无损、优先级与阈值 / `ecn_sim.py`，10 节）；「认识 GPU」下拉三章——GPU（CPU/GPU/NPU 分工、LLM 适配、显存与 L1/L2 cache、CUDA/ROCm/昇腾/HCU 生态 / `gpu_sim.py`，10 节）、NPU 与国产算力（GPU/NPU/ASIC、厂商地图、软件栈、选型 / `npu_sim.py`，8 节）与 CUDA 执行模型（occupancy / coalescing / roofline / CUDA Graph / `cuda_sim.py`，9 节）；LLM 优化（FlashAttention / PagedAttention / 量化 / 投机解码 / 调度与结构优化 / 选型 / `opt_sim.py`，11 节）；LLM 评测（pass@k / 置信区间 / BigCodeBench / SWE-bench / ClassEval / harness / 成本 / `eval_sim.py`，11 节）；「认识 KVCache」扩到六章——LMCache（KV cache 管理层：分层存储、跨实例复用、CacheGen/CacheBlend / `lmcache_sim.py`，9 节）、Mooncake（KVCache-centric：Transfer Engine / Store / Conductor 演进、PD 配比 / `mooncake_sim.py`，9 节）与 KV 系统评估（host memory 容量/带宽→命中率→TTFT 与 tokens/s、网络 200G/400G 与 PCIe 5/6、TE 87/190、P:D 配比、回本/TCO、评估口径与 A/B 方法 / `kveval_sim.py`，11 节；合成 trace 与典型接入为量级教学模型，非 benchmark）；三章 lesson 均带猜猜看 `step` 映射与 `open` 开放思考；Transformer 与 LLM、LLM 训练归入「认识 LLM」菜单；LLM 结构、推理引擎（vLLM / llama.cpp，10 节：引擎职责、请求生命周期、vLLM、llama.cpp、对比、KV 与 host 二级层、连续批处理、选型、`engine_sim.py`、自查 / `engine_sim.py`）归入「认识 LLM」三段式章节，显存计算器与名词表作为顶栏一级入口（名词表按 18 章 273 词分组、可搜索、build 期校验术语出处；`GLOSSARY_CHAPTERS` 顺序含 lmcache / mooncake / kveval）；每章 3 题章节测验 + 总结页 Markdown 导出 + 移动端代码抽屉；探索阅读代码 / Markdown 阅读框（代码文件名 / 「讲解：」→ 整份文件 + 本节高亮，`assets/codereader.js` + build 期 `docHTML` / `docSections`）。学习路线 5 阶段 / 18 章、进阶 14 章；学习视图 19 个、探索步 184、纯 Python 仿真 15 份、smoke 34 路由。
 - 已知缺口（可继续做）：

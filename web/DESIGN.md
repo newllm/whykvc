@@ -124,7 +124,7 @@
 - **顺序**：反思 → 归因 → 我的总结 → 章节测验 → 参考总结 → 完成/导出；参考总结不再提前出现在测验之前。
 - **路线图**：顶部新增「KV 核心路径」（LLM 结构 → KV → Prefix → Paged → 显存计算器，约 3 小时）以及「进阶选修」说明；18 章不再等价推荐。
 - **数字与单位**：容量内部统一 byte，展示用十进制 GB/MB；`calc.js`、`train.js`、`gpu_sim.py`、`train_sim.py` 一致；CPU 分桌面（2ch ~80 GB/s）与服务器（8ch ~400 GB/s）两档；PD 公式补齐 attention 项；CUDA 的「两个数量级」改为约 17.8×。`build.py` 的 `check_question_bank` / `check_question_numbers` / `check_sim_units` 拦截回归。
-- **测试与交互**：`.github/workflows/ci.yml` 跑 build + `node --check` + `web/tools/smoke.mjs`（34 路由 × 1440/760，active view / console error / 横向溢出）；修复 paged 物理块点击与复用高亮、反馈页 `stage: "summary"` 的跳转。
+- **测试与交互**：`.github/workflows/ci.yml` 跑 build + `node --check` + `web/tools/smoke.mjs`（34 路由 × 1440/760/390，active view / console error / 横向溢出）；修复 paged 物理块点击与复用高亮、反馈页 `stage: "summary"` 的跳转。
 
 ## 3.62 KV 三章改为上下阅读（v3.1）
 
@@ -144,7 +144,7 @@
 - **渲染**：`assets/glossary.js` 生成 `.gloss-group` + `.gloss-term`；左栏复用 `assets/sectionnav.js`（200px 可折叠、滚动高亮、`whykvc.sectionnav` 记忆，key=`glossary`），分组标题用 `h2.sec-title` 供其自动收集。每组右上角「去读这一章 →」派发 `lk:navigate`，直达该章探索阅读。
 - **搜索**：顶部 sticky 搜索框（`#gloss-q`）按「术语 + 展开名 + 解释」做标点/空格无关的过滤（`Q/K/V == QKV == qkv`），逐组显示「命中 / 总数」，全局显示「匹配 M / 全部 N」；无命中的组保留标题与空状态，保证左栏小节数和滚动定位稳定。Esc 清空。
 - **样式**：两列卡片（≤980px 单列），暗/亮主题都用 `--panel/--line/--fg/--dim` 变量；搜索条在桌面 `top:0`、移动端按 `--tool-nav-h` 贴在左栏下方，避免和顶部小节条重叠。
-- **验收**：`#glossary` 在 1440/760 下 active view 唯一、无 console error、无横向溢出；`file://` 可用；搜索「PFC」「KV/token」「昇腾」分别命中不同章节；build 的 `check_glossary` 在术语与源文件脱节时失败。
+- **验收**：`#glossary` 在 1440/760/390 下 active view 唯一、无 console error、无横向溢出；`file://` 可用；搜索「PFC」「KV/token」「昇腾」分别命中不同章节；build 的 `check_glossary` 在术语与源文件脱节时失败。
 
 ## 3.64 猜猜看 / 我问你答：把提问变成可选（v3.3）
 
@@ -343,7 +343,7 @@ LLM 训练是三段式章节（`#train`）：猜猜看 3 题 → 探索 6 节（
 - 没有代码 pane / 可视化 pane / 底部 timeline；切换 stage 时右侧内容整体替换，和 KV 章的三段式节奏一致。
 - 各章的「仿真代码」小节把 `example/<chapter>_sim.py` 用 codeview 嵌入，并内联 `build.py` 运行出的真实 stdout；纯标准库，不依赖 NCCL / torch。
 - LMCache / Mooncake / KV 系统评估 的 `check.refs` 是来源清单（论文 / 官方文档 / GitHub / 评估工具），正文里的历史—现状表述与数字口径要和 refs 对齐（见 §3.68、§3.69）；三章的交互计算器在 `calc` 小节内，不另开可视化 pane；三章 `think` 都带 `step` 映射、`open` 开放思考 1 题，全部可选。
-- `stop`：离开任一文档章节或切出 explore 时调用对应渲染器的 `stop()`，停掉 NCCL 模拟播放与定时器（`DOC_MODULES` 统一分发）。
+- `stop`：离开任一文档章节或切出 explore 时调用对应渲染器的 `stop()`，停掉 NCCL 模拟播放与定时器（按注册表的 view 调用 `LK[view]`）。
 
 ## 4. 页面布局
 
@@ -456,19 +456,25 @@ KV 三章探索：200px 步骤导航 + 右侧连续长页（每节内联代码/�
 - `prefix_cache_demo.py`：实例化 `Simulator`，在每个 `acquire/append/release` 后快照块池（块号、hash、引用计数、LRU 顺序）。
 - `paged_attention.py`：按 `main()` 的序列重放 `feed()`，记录每步的 `block_table`、池占用、paged vs dense 的断言结果。
 
-输出 `web/data/traces.js`（`window.__TRACES__ = {...}`）并提交仓库——查看者不需要 Python，也不需要联网。重新生成需要 PyTorch（第 1、3 章）；第 2 章纯标准库。
+由 build.py 输出 `web/data/traces.js`（`window.LK_TRACES`）。仅缺少 torch 本身时回退到公式，真实运行中的异常和 logits 偏差超限会阻止写入。提交版本用 `python3 -S web/tools/build.py` 在标准库环境生成，独立周检使用 CPU PyTorch 验证真实路径。构建按内容摘要更新 index.html 资源版本，Pages 发布前验证生成物、语法和浏览器行为。
+
+学习进度与笔记各自维护最近一次 JSON 快照。任一键读写失败后，该键在当前页面只读写内存，并显示刷新风险。Chrome 临时配置覆盖正常读写、刷新恢复、写入超额和读取受限，测试 18 章、Markdown 下载和双主题。KV 系统评估按 8 个容量点、2 组带宽和预填充参数核对 Python 与浏览器结果。
+
+性能日志记录首次加载和路由切换至两帧后的时间，排除额外的稳定等待。按视口汇总 P95 和最慢路由。加载超过 3 秒或单路由超过 1 秒只提示排查，避免机器速度影响功能验收。
 
 ### 6.4 讲解解析：构建期把 Markdown 变成卡片
 
 `build.py` 读取三份 `*_READING.md`：
 
 - 按 `##` / `###` 切成 section，记录 heading → anchor；
-- 用一个小型 Markdown 渲染器（标题/段落/列表/代码块/表格/引用/加粗/行内代码/链接）转成 HTML；
+- 用一个小型 Markdown 渲染器（标题/段落/列表/代码块/表格/引用/加粗/行内代码/链接）转成 HTML，宽表格使用独立的横向滚动容器；
 - step 的 `docRefs` 关联到 section；未关联的 section 收进「全文模式」（右侧可滚动全文，点击标题跳到代码）。
 
 不手写讲解文字，正文与仓库文档永远一致。
 
 ## 7. 数据管线
+
+`web/tools/chapters.json` 按学习顺序排列分组和章节。每章以 view 关联路由、lesson、渲染器和页面容器。文档章的 sections 保存小节键，代码章从 steps 读取小节。菜单的 section 在构建时换算成从 1 开始的深链。chapters.py 校验章节、容器、分组和小节后输出静态菜单。workshop.js 从 `LK_DATA.chapterGroups` 派生路线图、反馈表及共享的 `LK.chapters`，app.js 用它确定上一章、下一章和阶段导航。回归测试比对菜单、路线图、反馈顺序和实际渲染的小节数。
 
 ```
 example/*.py ──ast──► 代码文本 + 符号→行号 ─┐
@@ -517,6 +523,8 @@ web/
 │   └── traces.js          # 生成：第 1/2/3 章状态快照 + reuse（提交）
 └── tools/
     ├── build.py           # data.js / traces.js 的唯一生成入口
+    ├── chapters.json / chapters.py  # 章节分组、顺序、菜单与文档小节
+    ├── test_build.py / smoke.mjs / learning.mjs / check_kveval.py  # 构建与浏览器回归
     ├── collect_traces.py  # KV 三章 trace + reuse 账本
     ├── steps.json / steps.prefix.json / steps.paged.json
     ├── pedagogy.json / anatomy.json

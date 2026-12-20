@@ -131,10 +131,14 @@ python3 web/tools/build.py
 
 ## 验证
 
+[开发路线与验收进度](docs/ROADMAP.md) · [构建和发布约定](web/README.md#改内容后重新生成)
+
 ```bash
-python3 web/tools/build.py                       # 生成 data.js / traces.js，含题目/数字/单位断言
-for f in web/assets/*.js web/assets/viz/*.js; do node --check "$f" || exit 1; done
-node web/tools/smoke.mjs                          # headless Chrome：34 路由 × 2 视口
+python3 web/tools/build.py                       # 验证本机环境，使用已安装的 PyTorch
+python3 web/tools/test_build.py                  # 验证缺包回退、错误传播和版本更新
+python3 -S web/tools/build.py                    # 生成与 CI 一致的提交版本，含 index.html 资源版本
+for f in web/assets/*.js web/assets/viz/*.js web/tools/*.mjs; do node --check "$f" || exit 1; done
+node web/tools/smoke.mjs                          # headless Chrome：34 路由 × 3 视口，含学习闭环和双主题
 ```
 
 仓库为纯静态页，`file://` 直接打开即可；所有示例可独立运行且输出确定性。

@@ -73,9 +73,14 @@ python3 -m http.server 8000
 
 ```bash
 python3 web/tools/build.py
+python3 web/tools/test_build.py
+python3 -S web/tools/build.py
 ```
 
-- 静态资源带 `?v=YYYY-MM-DD`（见 `web/index.html`）；改了 `assets/` 或 `data/` 后同步更新版本号，避免 GitHub Pages 缓存混用新旧 JS/HTML（曾因此点出 `#undefined`）。
+第一条命令会使用本机已安装的 PyTorch，只有缺少 torch 本身时自动回退。最后一条与 CI 一致，使用标准库生成提交版本。提交时一起检查 `web/data/*.js` 和 `web/index.html`。CI 重建后检查三份文件无差异，Pages 发布依赖该提交的验证结果。每周一 UTC 03:17 或手动运行 torch.yml，独立验证真实示例和 logits 误差。
+
+- 章节注册表 `web/tools/chapters.json` 统一维护分组、顺序、菜单、标题和文档小节。修改后运行构建，`index.html` 里 `chapters:start` 至 `chapters:end` 的导航会自动更新。代码章的步骤仍来自各自 steps 文件。
+- 静态资源带 `?v=YYYY-MM-DD-内容摘要`。改了 `assets/` 或 `data/` 后运行构建，按文件内容自动更新版本号，避免 GitHub Pages 缓存混用新旧 JS/HTML（曾因此点出 `#undefined`）。
 - 代码：`example/kv_cache.py`（`ast` 解析符号区间）
 - 讲解：`example/KV_CACHE_READING.md`（按 `##` / `###` 切节）
 - 步骤：`web/tools/steps.json`
@@ -100,8 +105,8 @@ python3 web/tools/build.py
 - 章节测验：每章 `lesson.quiz` **3 题**（KV 三章在 `pedagogy.json` 的 lessons，文档章节在各自 `<chapter>.json` 的 lesson；每题带 `section`，覆盖不同小节），总结页提交后计分；`lessons.<chapter>.quizAnswers/quizScore/quizSubmitted` 存 `localStorage`
 - Markdown 导出：总结页「导出 Markdown」把参考总结、我的总结、反思/归因、章节测验与整章内容写成 `.md` 下载；文档章节导出时用渲染器重建一次内容
 - 学习闭环：前测/后测分数、所选 GPU、访问过的视图/步骤都存 `localStorage`（key `whykvc.progress.v1`），
-  学习反馈页据此生成前后对照；视图/步骤的访问由 `app.js` 在切换时通过 `LK.progress` 记录
-- 页面回归：`for f in web/assets/*.js web/assets/viz/*.js; do node --check "$f" || exit 1; done && node web/tools/smoke.mjs`（headless Chrome，34 路由 × 1440/760 + 代码 / Markdown 阅读框互动）
+  读写失败后顶部会提示临时保存，仍可答题、计分和导出。刷新或关闭前请导出本章 Markdown。学习反馈页据此生成前后对照；视图/步骤的访问由 `app.js` 在切换时通过 `LK.progress` 记录
+- 页面回归：`for f in web/assets/*.js web/assets/viz/*.js web/tools/*.mjs; do node --check "$f" || exit 1; done && node web/tools/smoke.mjs`（headless Chrome，34 路由 × 1440/760/390 + 代码 / Markdown 阅读框互动）
 - 状态：`web/tools/collect_traces.py`
   - 装了 PyTorch：跑真实 `generate()` 得到 tokens / logits / 计数
   - 没装：用 README 记录的 token 序列 + `print_summary()` 的断言公式生成解析 trace（文件里会标注 `source: analytic`）
@@ -145,7 +150,11 @@ web/
 └── tools/
     ├── build.py
     ├── collect_traces.py
-    ├── smoke.mjs          # headless Chrome 冒烟（34 路由 × 1440/760 + 代码 / Markdown 阅读框互动）
+    ├── chapters.json / chapters.py  # 章节注册表、校验与顶栏菜单生成
+    ├── test_build.py     # 构建回归
+    ├── learning.mjs      # 学习闭环、主题和存储故障回归
+    ├── check_kveval.py   # 浏览器与 Python 仿真交叉验证
+    ├── smoke.mjs          # headless Chrome 冒烟（34 路由 × 1440/760/390 + 代码 / Markdown 阅读框互动）
     ├── steps.json
     ├── pedagogy.json
     ├── net.json / train.json
