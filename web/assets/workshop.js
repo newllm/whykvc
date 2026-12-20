@@ -18,21 +18,47 @@
 
   const PROGRESS_KEY = "whykvc.progress.v1";
   const LEARNING_VIEWS = ["think", "kv", "prefix", "paged", "lmcache", "mooncake", "kveval", "transformer", "anatomy", "train", "engine", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "eval"];
-  const EMPTY_PROGRESS = { pre: null, post: null, gpu: "rtx4090", views: [], steps: [] };
+  // 按键保留最后一次快照。写入失败后不能再读回磁盘里的旧进度。
+  const snapshots = new Map();
+  const volatileKeys = new Set();
 
-  function loadProgress() {
+  function useMemory(key) {
+    volatileKeys.add(key);
+    const warning = document.getElementById("storage-warning");
+    if (warning) warning.hidden = false;
+  }
+
+  function readRecord(key) {
+    if (!volatileKeys.has(key)) {
+      try {
+        const raw = localStorage.getItem(key);
+        const value = JSON.parse(raw || "{}");
+        if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError(key);
+        snapshots.set(key, raw || "{}");
+        return value;
+      } catch {
+        useMemory(key);
+      }
+    }
+    return JSON.parse(snapshots.get(key) || "{}");
+  }
+
+  function writeRecord(key, value) {
+    const raw = JSON.stringify(value);
+    snapshots.set(key, raw);
+    if (volatileKeys.has(key)) return;
     try {
-      return Object.assign({}, EMPTY_PROGRESS, JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}"));
-    } catch (e) {
-      return Object.assign({}, EMPTY_PROGRESS);
+      localStorage.setItem(key, raw);
+    } catch {
+      useMemory(key);
     }
   }
+
+  function loadProgress() {
+    return Object.assign({ pre: null, post: null, gpu: "rtx4090", views: [], steps: [] }, readRecord(PROGRESS_KEY));
+  }
   function saveProgress(p) {
-    try {
-      localStorage.setItem(PROGRESS_KEY, JSON.stringify(p));
-    } catch (e) {
-      /* file:// / private mode */
-    }
+    writeRecord(PROGRESS_KEY, p);
   }
   LK.progress = {
     load: loadProgress,
@@ -684,21 +710,8 @@
   const attrState = { assign: {}, submitted: false };
   const STORE_KEY = "whykvc.reflect.v1";
 
-  function loadNotes() {
-    try {
-      return JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
-    } catch (e) {
-      return {};
-    }
-  }
-
-  function saveNotes(notes) {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(notes));
-    } catch (e) {
-      /* file:// private mode etc. — ignore */
-    }
-  }
+  const loadNotes = () => readRecord(STORE_KEY);
+  const saveNotes = (notes) => writeRecord(STORE_KEY, notes);
 
   W.renderReflect = function (el, data) {
     const attr = data.attribution;
@@ -814,7 +827,7 @@
     );
     el.querySelector("#notes-save").addEventListener("click", () => {
       const status = el.querySelector("#notes-status");
-      status.textContent = "已保存到本地（localStorage）";
+      status.textContent = volatileKeys.has(STORE_KEY) ? "仅保留在当前页面" : "已保存到本地";
     });
     el.querySelector("#notes-copy").addEventListener("click", () => {
       const text = data.reflect.prompts
@@ -1093,7 +1106,7 @@
       (complete
         ? ""
         : '<div class="reuse-actions"><button class="btn ghost" id="stage-review-skip">不想写，直接完成本章 →</button></div>') +
-      '<div class="qprogress"><span>写下的回答 ' + filled + " / " + promptList.length + '</span><span>全部可选 · 只存本机</span></div>' +
+      '<div class="qprogress"><span>写下的回答 ' + filled + " / " + promptList.length + '</span><span>全部可选 · 可导出</span></div>' +
       guessHTML +
       '<h3 class="sec-title">⚠️ 易错红线（避坑复盘）</h3>' +
       '<p class="hint">这些是初学者最容易混淆的边界；先自己想 3 秒，再展开参考。</p>' +
@@ -1120,7 +1133,7 @@
       '<button class="btn ghost" id="stage-next-chapter">下一章 →</button>' +
       (complete
         ? '<span class="tool-note">完成于 ' + new Date(p.summaryAt).toLocaleString() + "</span>"
-        : '<span class="tool-note" id="stage-gate-note">完成不要求填写任何内容；写下的会保存在本机，可随时补写或导出。</span>') +
+        : '<span class="tool-note" id="stage-gate-note">所有回答均可选。可随时补写或导出 Markdown。</span>') +
       "</div>";
 
     const refreshGate = () => {
