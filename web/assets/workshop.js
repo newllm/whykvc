@@ -17,7 +17,13 @@
   /* ============================================ progress + think tests */
 
   const PROGRESS_KEY = "whykvc.progress.v1";
-  const LEARNING_VIEWS = ["think", "kv", "prefix", "paged", "lmcache", "mooncake", "kveval", "transformer", "anatomy", "train", "engine", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "eval"];
+  const ROADMAP = window.LK_DATA?.chapterGroups || [];
+  const entries = ROADMAP.flatMap(group => group.chapters);
+  const ALL_CHAPTERS = entries.map(ch => ch.view);
+  const CHAPTER_LABELS = Object.fromEntries(entries.map(ch => [ch.view, ch.title]));
+  const LEARNING_VIEWS = ["think", ...ALL_CHAPTERS];
+  LK.chapters = { entries, order: ALL_CHAPTERS, labels: CHAPTER_LABELS };
+
   // 按键保留最后一次快照。写入失败后不能再读回磁盘里的旧进度。
   const snapshots = new Map();
   const volatileKeys = new Set();
@@ -251,39 +257,6 @@
 
   /* ------------------------------------------------------- pre-test view */
 
-  const ROADMAP = [
-    { no: "01", title: "认识 GPU", chapters: [
-      { view: "gpu", label: "GPU", note: "CPU/GPU 分工" },
-      { view: "npu", label: "NPU 与国产算力", note: "异构地图" },
-      { view: "cuda", label: "CUDA 执行模型", note: "kernel / roofline" }
-    ] },
-    { no: "02", title: "认识 LLM", chapters: [
-      { view: "transformer", label: "Transformer 与 LLM", note: "为什么胜出" },
-      { view: "anatomy", label: "LLM 结构", note: "参数 / 层 / 运行时" },
-      { view: "train", label: "LLM 训练", note: "四笔显存账" },
-      { view: "engine", label: "推理引擎", note: "vLLM / llama.cpp" }
-    ], tools: [
-      { view: "calc", label: "显存计算器", note: "工具" }
-    ] },
-    { no: "03", title: "认识 KVCache", chapters: [
-      { view: "kv", label: "单请求 KV cache", note: "重算 vs 缓存" },
-      { view: "prefix", label: "Prefix cache", note: "跨请求共享" },
-      { view: "paged", label: "PagedAttention", note: "逻辑 → 物理块" },
-      { view: "lmcache", label: "LMCache", note: "KV 管理层 / 分层复用" },
-      { view: "mooncake", label: "Mooncake", note: "TE / Store / P:D" },
-      { view: "kveval", label: "KV 系统评估", note: "host memory / 网络 / 回本" }
-    ] },
-    { no: "04", title: "推理网络", chapters: [
-      { view: "net", label: "网络总览", note: "TP / PD 分离" },
-      { view: "nccl", label: "NCCL 深挖", note: "ring / tree / α-β" },
-      { view: "ecn", label: "ECN + DCQCN", note: "RoCE 无损" }
-    ] },
-    { no: "05", title: "LLM 优化", chapters: [
-      { view: "opt", label: "优化总览", note: "先找瓶颈再选技术" },
-      { view: "eval", label: "LLM 评测", note: "benchmark / pass@k" }
-    ] }
-  ];
-
   // 收束定位：先给一条 3 小时的 KV 核心路径，其余章节明确标成进阶选修。
   const CORE_PATH = [
     { view: "anatomy", label: "LLM 结构", time: "40 分钟", href: "#anatomy/think" },
@@ -301,16 +274,16 @@
     const chapterLink = (c) => {
       const ok = done(c.view);
       return '<a class="rm-node' + (ok ? " done" : "") + '" href="#' + esc(c.view) +
-        '/think" aria-label="' + esc(c.label) + (ok ? "（已完成）" : "") + '">' +
-        '<span class="rm-node-top"><b>' + esc(c.label) + "</b>" +
+        '/think" aria-label="' + esc(c.label || c.title) + (ok ? "（已完成）" : "") + '">' +
+        '<span class="rm-node-top"><b>' + esc(c.label || c.title) + "</b>" +
         (ok ? '<span class="rm-check" aria-hidden="true">✓</span>' : "") + "</span>" +
         '<small>' + esc(c.note) + "</small></a>";
     };
-    const phases = ROADMAP.map((p) => {
+    const phases = ROADMAP.map((p, index) => {
       const total = p.chapters.length;
       const ok = p.chapters.filter((c) => done(c.view)).length;
       return '<div class="rm-phase">' +
-        '<div class="rm-phase-head"><span class="rm-no">' + p.no + "</span><b>" + esc(p.title) +
+        '<div class="rm-phase-head"><span class="rm-no">' + String(index + 1).padStart(2, "0") + "</span><b>" + esc(p.title) +
         '</b><span class="rm-progress">' + ok + " / " + total + "</span></div>" +
         '<div class="rm-nodes">' + p.chapters.map(chapterLink).join("") + "</div>" +
         (p.tools ? '<div class="rm-tools"><span>工具</span>' + p.tools.map((t) =>
@@ -319,18 +292,19 @@
         "</div>";
     }).join("");
 
+    const electives = ALL_CHAPTERS.filter(view => !CORE_PATH.some(c => c.view === view)).length;
     const core = CORE_PATH.map((c, i) => {
       const ok = c.view !== "calc" && done(c.view);
       return (i ? '<span class="rm-core-arrow" aria-hidden="true">→</span>' : "") +
         '<a class="rm-core-step' + (ok ? " done" : "") + '" href="' + esc(c.href) + '">' +
         '<span class="n">' + String(i + 1).padStart(2, "0") + "</span>" +
-        "<b>" + esc(c.label) + "</b><small>" + esc(c.time) + (ok ? " · ✓" : "") + "</small></a>";
+        "<b>" + esc(c.label || c.title) + "</b><small>" + esc(c.time) + (ok ? " · ✓" : "") + "</small></a>";
     }).join("");
 
     return '<section class="roadmap" aria-labelledby="roadmap-title">' +
       '<div class="roadmap-head"><div><p class="kicker">学习路线图</p>' +
       '<h2 id="roadmap-title">先走 KV 核心路径，再按需选学</h2></div>' +
-      '<span class="roadmap-meta">核心 5 站 · 约 3 小时 · 进阶 14 章</span></div>' +
+      '<span class="roadmap-meta">核心 5 站 · 约 3 小时 · 进阶 ' + electives + ' 章</span></div>' +
       '<div class="rm-core">' +
       '<div class="rm-core-head"><div><p class="kicker">KV 核心路径</p>' +
       "<h3>从 LLM 结构到显存账本</h3></div><span>约 3 小时 · 5 站</span></div>" +
@@ -342,7 +316,7 @@
       '<div class="rm-route">' +
       '<a class="rm-endpoint rm-start" href="#think"><span class="rm-dot">00</span><span><b>🤔 猜猜看 · 前测</b><small>先猜，再学</small></span></a>' +
       phases +
-      '<a class="rm-endpoint rm-finish" href="#feedback"><span class="rm-dot">06</span><span><b>学习反馈</b><small>后测 / 对照</small></span></a>' +
+      '<a class="rm-endpoint rm-finish" href="#feedback"><span class="rm-dot">' + String(ROADMAP.length + 1).padStart(2, "0") + '</span><span><b>学习反馈</b><small>后测 / 对照</small></span></a>' +
       "</div></details></section>";
   }
 
@@ -646,7 +620,7 @@
       })
       .join("");
     const visitedViews = p.views.filter((v) => LEARNING_VIEWS.includes(v)).length;
-    const totalSteps = data.totalSteps || 155;
+    const totalSteps = data.totalSteps;
     const doneSteps = p.steps.length;
     const when = (t) => (t ? new Date(t).toLocaleString() : "—");
     const lessonsContent = (window.LK_DATA && LK_DATA.lessons) || {};
@@ -727,7 +701,7 @@
           '<div class="bucket-head"><b>' + esc(b.label) + "</b><span>" + esc(b.desc) + "</span></div>" +
           '<div class="bucket-items">' +
           (items.length
-            ? items.map((c) => '<span class="chip small">' + esc(c.label) + "</span>").join("")
+            ? items.map((c) => '<span class="chip small">' + esc(c.label || c.title) + "</span>").join("")
             : '<span class="empty">把卡片分到这里</span>') +
           "</div></div>"
         );
@@ -739,7 +713,7 @@
         const cur = attrState.assign[c.id];
         return (
           '<div class="acard" data-id="' + c.id + '">' +
-          '<span class="alabel">' + esc(c.label) + "</span>" +
+          '<span class="alabel">' + esc(c.label || c.title) + "</span>" +
           '<span class="abtns">' +
           attr.buckets
             .map(
@@ -867,7 +841,7 @@
         const label = attr.buckets.find((b) => b.id === c.bucket).label;
         return (
           '<div class="aresult ' + (ok ? "ok" : "bad") + '">' +
-          "<b>" + esc(c.label) + "</b> → " + esc(label) +
+          "<b>" + esc(c.label || c.title) + "</b> → " + esc(label) +
           (ok ? "" : "（你选了 " + esc(attr.buckets.find((b) => b.id === chosen).label) + "）") +
           '<div class="awhy">' + esc(c.why) + "</div></div>"
         );
@@ -915,9 +889,6 @@
   }
 
   /* =================================================== lesson stages */
-
-  const CHAPTER_LABELS = { transformer: "Transformer 与 LLM", anatomy: "LLM 结构", kv: "单请求 KV cache", prefix: "Prefix cache", paged: "PagedAttention", lmcache: "LMCache", mooncake: "Mooncake", kveval: "KV 系统评估", net: "推理网络", train: "LLM 训练", engine: "推理引擎", nccl: "NCCL 学习章节", cuda: "CUDA 执行模型", ecn: "ECN + DCQCN", gpu: "认识 GPU", npu: "NPU 与国产算力", opt: "LLM 优化", eval: "LLM 评测" };
-  const ALL_CHAPTERS = ["transformer", "anatomy", "gpu", "npu", "cuda", "kv", "prefix", "paged", "lmcache", "mooncake", "kveval", "net", "nccl", "ecn", "train", "engine", "opt", "eval"];
 
   function lessonOf(chapter) {
     const p = loadProgress();
@@ -1259,7 +1230,7 @@
             : "";
           return (
             '<div class="acard"' + (submitted ? ' style="align-items:flex-start"' : "") + ">" +
-            '<span class="alabel">' + esc(c.label) + "</span>" +
+            '<span class="alabel">' + esc(c.label || c.title) + "</span>" +
             '<span class="abtns">' + btns + "</span>" + why + "</div>"
           );
         })

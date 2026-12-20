@@ -30,6 +30,7 @@ WEB = ROOT / "web"
 DATA = WEB / "data"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chapters  # noqa: E402
 import collect_traces  # noqa: E402
 
 
@@ -658,11 +659,7 @@ def check_sim_units(data: dict) -> None:
 # The glossary must cover every exploration chapter, in reading order, and
 # every term must actually appear in that chapter's own sources — this keeps
 # the page a reference for what is taught, not an invented mini-dictionary.
-GLOSSARY_CHAPTERS = [
-    "gpu", "npu", "cuda", "transformer", "anatomy", "train",
-    "engine", "kv", "prefix", "paged", "lmcache", "mooncake", "kveval",
-    "net", "nccl", "ecn", "opt", "eval",
-]
+GLOSSARY_CHAPTERS = chapters.ORDER
 GLOSSARY_MARKDOWN = {
     "kv": ("KV_CACHE_READING.md", "kv_cache.py", "steps.json"),
     "prefix": ("PREFIX_CACHE_READING.md", "prefix_cache_demo.py", "steps.prefix.json"),
@@ -740,6 +737,7 @@ def main() -> None:
     here = Path(__file__).resolve().parent
     pedagogy = json.loads((here / "pedagogy.json").read_text(encoding="utf-8"))
     data = {
+        "chapterGroups": chapters.GROUPS,
         "overview": build_overview(),
         "kv": build_chapter(),
         "prefix": build_chapter("steps.prefix.json", think_source=None),
@@ -765,8 +763,13 @@ def main() -> None:
         "kveval": build_kveval(),
         "glossary": build_glossary(),
     }
-    for ch in ("anatomy", "net", "train", "nccl", "cuda", "ecn", "gpu", "npu", "transformer", "opt", "engine", "eval", "lmcache", "mooncake", "kveval"):
-        data["lessons"][ch] = data[ch]["lesson"]
+    for entry in chapters.CHAPTERS:
+        if entry["type"] == "doc":
+            ch = entry["view"]
+            data["lessons"][ch] = data[ch]["lesson"]
+    page = (WEB / "index.html").read_text(encoding="utf-8")
+    chapters.validate(data, page)
+    page = chapters.navigation(page)
     check_question_bank(data)
     check_question_numbers(data)
     check_sim_units(data)
@@ -783,7 +786,7 @@ def main() -> None:
         + ";\n",
         encoding="utf-8",
     )
-    version_assets(WEB)
+    version_assets(WEB, page)
     kv = data["kv"]
     print(f"data.js   : {len(kv['lines'])} lines, {len(kv['steps'])} steps")
     print(f"traces.js : kv source={trace['source']} steps={len(trace['steps'])} · "

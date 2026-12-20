@@ -1,0 +1,450 @@
+[
+  {
+    "id": "gpu",
+    "title": "认识 GPU",
+    "chapters": [
+      {
+        "view": "gpu",
+        "title": "认识 GPU",
+        "note": "CPU/GPU 分工",
+        "type": "doc",
+        "label": "GPU",
+        "sections": [
+          "why",
+          "compare",
+          "llm",
+          "replace",
+          "memory",
+          "cache",
+          "access",
+          "eco",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "总览",
+            "description": "CPU/GPU 分工、显存与 L1/L2、执行模型",
+            "title": "GPU"
+          }
+        ]
+      },
+      {
+        "view": "npu",
+        "title": "NPU 与国产算力",
+        "note": "异构地图",
+        "type": "doc",
+        "sections": [
+          "why",
+          "compare",
+          "vendors",
+          "stack",
+          "llm",
+          "select",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "NPU",
+            "description": "GPU / NPU / 昇腾 / 寒武纪 / 海光 / 国产 GPU"
+          }
+        ]
+      },
+      {
+        "view": "cuda",
+        "title": "CUDA 执行模型",
+        "note": "kernel / roofline",
+        "type": "doc",
+        "sections": [
+          "why",
+          "exec",
+          "memory",
+          "coalesce",
+          "roofline",
+          "graph",
+          "kv",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "CUDA",
+            "description": "warp / 访存 / occupancy / roofline / graph"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tools",
+    "title": "认识 LLM",
+    "chapters": [
+      {
+        "view": "transformer",
+        "title": "Transformer 与 LLM",
+        "note": "为什么胜出",
+        "type": "doc",
+        "sections": [
+          "why",
+          "attn",
+          "arch",
+          "timeline",
+          "scaling",
+          "win",
+          "limits",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "Transformer",
+            "description": "自注意力 / 缩放定律 / 为什么 LLM 胜出"
+          }
+        ]
+      },
+      {
+        "view": "anatomy",
+        "title": "LLM 结构",
+        "note": "参数 / 层 / 运行时",
+        "type": "doc",
+        "sections": [
+          "composition",
+          "package",
+          "layers",
+          "pipeline",
+          "gpuLoad",
+          "kernels",
+          "gpuFunctionMap",
+          "runtime",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "LLM 结构",
+            "description": "参数 / 层数 / 维度 / 运行时 / 结构仿真"
+          }
+        ]
+      },
+      {
+        "view": "train",
+        "title": "LLM 训练",
+        "note": "四笔显存账",
+        "type": "doc",
+        "sections": [
+          "stepSection",
+          "ledgerSection",
+          "parallelSection",
+          "scriptSection",
+          "codeSection",
+          "checkSection"
+        ],
+        "menu": [
+          {
+            "short": "LLM 训练",
+            "description": "显存账本 / 并行 / 最小训练脚本"
+          }
+        ]
+      },
+      {
+        "view": "engine",
+        "title": "推理引擎",
+        "note": "vLLM / llama.cpp",
+        "type": "doc",
+        "sections": [
+          "why",
+          "lifecycle",
+          "vllm",
+          "llamacpp",
+          "compare",
+          "kv",
+          "batching",
+          "choose",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "推理引擎",
+            "description": "调度 / KV 管理 / GGUF / KV offload",
+            "title": "推理引擎：vLLM 与 llama.cpp"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "view": "calc",
+        "label": "显存计算器"
+      }
+    ]
+  },
+  {
+    "id": "chapters",
+    "title": "认识 KVCache",
+    "chapters": [
+      {
+        "view": "kv",
+        "title": "单请求 KV cache",
+        "note": "重算 vs 缓存",
+        "type": "code",
+        "menu": [
+          {
+            "short": "KV",
+            "description": "一次生成：重算 vs 缓存"
+          }
+        ]
+      },
+      {
+        "view": "prefix",
+        "title": "Prefix cache",
+        "note": "跨请求共享",
+        "type": "code",
+        "menu": [
+          {
+            "short": "Prefix",
+            "description": "多请求共享前缀与块池"
+          }
+        ]
+      },
+      {
+        "view": "paged",
+        "title": "PagedAttention",
+        "note": "逻辑 → 物理块",
+        "type": "code",
+        "menu": [
+          {
+            "short": "Paged",
+            "description": "分页、block table 与 gather"
+          }
+        ]
+      },
+      {
+        "view": "lmcache",
+        "title": "LMCache",
+        "note": "KV 管理层 / 分层复用",
+        "type": "doc",
+        "sections": [
+          "why",
+          "arch",
+          "reuse",
+          "tiers",
+          "transfer",
+          "blend",
+          "calc",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "LMCache",
+            "description": "KV 管理层、分层复用、CacheGen / CacheBlend"
+          }
+        ]
+      },
+      {
+        "view": "mooncake",
+        "title": "Mooncake",
+        "note": "TE / Store / P:D",
+        "type": "doc",
+        "sections": [
+          "why",
+          "arch",
+          "store",
+          "transfer",
+          "schedule",
+          "reuse",
+          "calc",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "Mooncake",
+            "description": "Transfer Engine、Store、P:D 配比"
+          }
+        ]
+      },
+      {
+        "view": "kveval",
+        "title": "KV 系统评估",
+        "note": "host memory / 网络 / 回本",
+        "type": "doc",
+        "sections": [
+          "why",
+          "metrics",
+          "workload",
+          "capacity",
+          "bandwidth",
+          "tokens",
+          "breakeven",
+          "method",
+          "calc",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "评估",
+            "description": "host memory × PCIe × 200G/400G 网络"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "network",
+    "title": "推理网络",
+    "chapters": [
+      {
+        "view": "net",
+        "title": "推理网络",
+        "note": "TP / PD 分离",
+        "type": "doc",
+        "label": "网络总览",
+        "sections": [
+          "why",
+          "nccl",
+          "sim",
+          "roce",
+          "pd",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "总览",
+            "description": "NCCL / RoCE / PD 分离",
+            "title": "总览"
+          }
+        ]
+      },
+      {
+        "view": "nccl",
+        "title": "NCCL 学习章节",
+        "note": "ring / tree / α-β",
+        "type": "doc",
+        "label": "NCCL 深挖",
+        "sections": [
+          "why",
+          "collectives",
+          "ring",
+          "tree",
+          "model",
+          "topology",
+          "measure",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "NCCL",
+            "description": "集合通信 / ring tree / 拓扑 / busbw"
+          }
+        ]
+      },
+      {
+        "view": "ecn",
+        "title": "ECN + DCQCN",
+        "note": "RoCE 无损",
+        "type": "doc",
+        "sections": [
+          "why",
+          "layers",
+          "switch",
+          "server",
+          "lossless",
+          "priority",
+          "ecn",
+          "tuning",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "ECN",
+            "description": "无损网络 / PFC / 优先级与阈值"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "opt",
+    "title": "LLM 优化",
+    "chapters": [
+      {
+        "view": "opt",
+        "title": "LLM 优化",
+        "note": "先找瓶颈再选技术",
+        "type": "doc",
+        "label": "优化总览",
+        "sections": [
+          "why",
+          "map",
+          "flash",
+          "paged",
+          "quant",
+          "decode",
+          "schedule",
+          "model",
+          "choose",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "总览",
+            "description": "先找瓶颈，再选技术",
+            "title": "总览",
+            "section": "why"
+          },
+          {
+            "short": "FlashAttention",
+            "description": "IO-aware tiling / HBM 流量",
+            "title": "FlashAttention",
+            "section": "flash"
+          },
+          {
+            "short": "量化",
+            "description": "W4A16 / FP8 / KV 量化",
+            "title": "LLM 量化",
+            "section": "quant"
+          },
+          {
+            "short": "投机解码",
+            "description": "draft + verify / 加速比",
+            "title": "投机解码",
+            "section": "decode"
+          }
+        ]
+      },
+      {
+        "view": "eval",
+        "title": "LLM 评测",
+        "note": "benchmark / pass@k",
+        "type": "doc",
+        "sections": [
+          "why",
+          "map",
+          "bigcode",
+          "swebench",
+          "classeval",
+          "metrics",
+          "harness",
+          "plan",
+          "cost",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "评测",
+            "description": "benchmark / pass@k / harness"
+          }
+        ]
+      }
+    ]
+  }
+]

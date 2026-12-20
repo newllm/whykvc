@@ -34,33 +34,17 @@
 
   const kv = D.kv;
   const MAX_GEN = TR.generated.length;
-  const VIEWS = ["think", "kv", "prefix", "paged", "lmcache", "mooncake", "kveval", "transformer", "anatomy", "calc", "train", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "eval", "engine", "glossary", "feedback"];
+  const { entries, order: ALL_CHAPTERS, labels: CHAPTER_LABELS } = LK.chapters;
+  const CHAPTERS = entries.filter(ch => ch.type === "code").map(ch => ch.view);
+  const docEntries = entries.filter(ch => ch.type === "doc");
+  const DOC_CHAPTERS = docEntries.map(ch => ch.view);
+  const DOC_SECTIONS = Object.fromEntries(docEntries.map(ch => [ch.view, ch.sections]));
+  const VIEWS = ["think", ...ALL_CHAPTERS, "calc", "glossary", "feedback"];
   const state = { view: "think", step: 0, genStep: MAX_GEN, playing: false, timer: null };
 
   const $ = (sel) => document.querySelector(sel);
   const el = {
-    think: $("#view-think"),
-    kv: $("#view-kv"),
-    prefix: $("#view-prefix"),
-    paged: $("#view-paged"),
-    lmcache: $("#view-lmcache"),
-    mooncake: $("#view-mooncake"),
-    kveval: $("#view-kveval"),
-    transformer: $("#view-transformer"),
-    anatomy: $("#view-anatomy"),
-    calc: $("#view-calc"),
-    train: $("#view-train"),
-    net: $("#view-net"),
-    nccl: $("#view-nccl"),
-    cuda: $("#view-cuda"),
-    ecn: $("#view-ecn"),
-    gpu: $("#view-gpu"),
-    npu: $("#view-npu"),
-    opt: $("#view-opt"),
-    eval: $("#view-eval"),
-    engine: $("#view-engine"),
-    glossary: $("#view-glossary"),
-    feedback: $("#view-feedback"),
+    ...Object.fromEntries(VIEWS.map(view => [view, $("#view-" + view)])),
     tabs: Array.from(document.querySelectorAll("#tabs [data-view]")),
     code: $("#code"),
     codeMeta: $("#code-meta"),
@@ -74,26 +58,7 @@
     pagedDoc: $("#paged-doc"),
     pagedViz: $("#paged-viz"),
     pagedStepNext: $("#paged-step-next"),
-    stepNavs: {
-      kv: $("#stepnav-kv"),
-      prefix: $("#stepnav-prefix"),
-      paged: $("#stepnav-paged"),
-      lmcache: $("#stepnav-lmcache"),
-      mooncake: $("#stepnav-mooncake"),
-      kveval: $("#stepnav-kveval"),
-      train: $("#stepnav-train"),
-      net: $("#stepnav-net"),
-      nccl: $("#stepnav-nccl"),
-      cuda: $("#stepnav-cuda"),
-      ecn: $("#stepnav-ecn"),
-      transformer: $("#stepnav-transformer"),
-      anatomy: $("#stepnav-anatomy"),
-    gpu: $("#stepnav-gpu"),
-      npu: $("#stepnav-npu"),
-      opt: $("#stepnav-opt"),
-      eval: $("#stepnav-eval"),
-      engine: $("#stepnav-engine"),
-    },
+    stepNavs: Object.fromEntries(ALL_CHAPTERS.map(ch => [ch, $("#stepnav-" + ch)])),
     doc: $("#doc-card"),
     viz: $("#viz"),
     kvStepNext: $("#kv-step-next"),
@@ -102,38 +67,8 @@
     prev: $("#prev"),
     next: $("#next"),
     quiz: $("#quiz"),
-    anatomyBody: $("#anatomy-body"),
-    anatomyMain: $("#anatomy-main"),
     calcBody: $("#calc"),
     glossaryBody: $("#glossary-body"),
-    trainBody: $("#train-body"),
-    netBody: $("#net-body"),
-    ncclBody: $("#nccl-body"),
-    cudaBody: $("#cuda-body"),
-    ecnBody: $("#ecn-body"),
-    transformerBody: $("#transformer-body"),
-    gpuBody: $("#gpu-body"),
-    npuBody: $("#npu-body"),
-    optBody: $("#opt-body"),
-    evalBody: $("#eval-body"),
-    engineBody: $("#engine-body"),
-    lmcacheBody: $("#lmcache-body"),
-    mooncakeBody: $("#mooncake-body"),
-    kvevalBody: $("#kveval-body"),
-    trainMain: $("#train-main"),
-    netMain: $("#net-main"),
-    ncclMain: $("#nccl-main"),
-    cudaMain: $("#cuda-main"),
-    ecnMain: $("#ecn-main"),
-    transformerMain: $("#transformer-main"),
-    gpuMain: $("#gpu-main"),
-    npuMain: $("#npu-main"),
-    optMain: $("#opt-main"),
-    evalMain: $("#eval-main"),
-    engineMain: $("#engine-main"),
-    lmcacheMain: $("#lmcache-main"),
-    mooncakeMain: $("#mooncake-main"),
-    kvevalMain: $("#kveval-main"),
     feedbackBody: $("#feedback"),
     ovWhy: $("#ov-why"),
   };
@@ -155,58 +90,11 @@
 
   state.prefix = { step: 0, scenario: "shared", snap: 0, playing: false, timer: null };
   state.paged = { step: 0, snap: 0, sel: "seq-b", block: null, playing: false, timer: null };
-  const CHAPTERS = ["kv", "prefix", "paged"];
-  // 按路线图的完整地图顺序串起所有章节；最后一章读完去学习反馈。
-  const LEARNING_ORDER = [
-    "gpu", "npu", "cuda", "transformer", "anatomy", "train", "engine",
-    "kv", "prefix", "paged", "lmcache", "mooncake", "kveval", "net", "nccl", "ecn", "opt", "eval",
-  ];
-  const CHAPTER_LABELS = {
-    transformer: "Transformer 与 LLM",
-    anatomy: "LLM 结构",
-    gpu: "认识 GPU",
-    npu: "NPU 与国产算力",
-    cuda: "CUDA 执行模型",
-    kv: "单请求 KV cache",
-    prefix: "Prefix cache",
-    paged: "PagedAttention",
-    lmcache: "LMCache",
-    mooncake: "Mooncake",
-    kveval: "KV 系统评估",
-    net: "推理网络",
-    nccl: "NCCL 学习章节",
-    ecn: "ECN + DCQCN",
-    train: "LLM 训练",
-    opt: "LLM 优化",
-    eval: "LLM 评测",
-    engine: "推理引擎",
-  };
-  const DOC_CHAPTERS = ["transformer", "anatomy", "net", "train", "engine", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "eval", "lmcache", "mooncake", "kveval"];
-  const ALL_CHAPTERS = CHAPTERS.concat(DOC_CHAPTERS);
-  const DOC_SECTIONS = {
-    transformer: ["why", "attn", "arch", "timeline", "scaling", "win", "limits", "codeSection", "check"],
-    anatomy: ["composition", "package", "layers", "pipeline", "gpuLoad", "kernels", "gpuFunctionMap", "runtime", "codeSection", "check"],
-    net: ["why", "nccl", "sim", "roce", "pd", "codeSection", "check"],
-    train: ["stepSection", "ledgerSection", "parallelSection", "scriptSection", "codeSection", "checkSection"],
-    nccl: ["why", "collectives", "ring", "tree", "model", "topology", "measure", "codeSection", "check"],
-    cuda: ["why", "exec", "memory", "coalesce", "roofline", "graph", "kv", "codeSection", "check"],
-    ecn: ["why", "layers", "switch", "server", "lossless", "priority", "ecn", "tuning", "codeSection", "check"],
-    gpu: ["why", "compare", "llm", "replace", "memory", "cache", "access", "eco", "codeSection", "check"],
-    npu: ["why", "compare", "vendors", "stack", "llm", "select", "codeSection", "check"],
-    opt: ["why", "map", "flash", "paged", "quant", "decode", "schedule", "model", "choose", "codeSection", "check"],
-    eval: ["why", "map", "bigcode", "swebench", "classeval", "metrics", "harness", "plan", "cost", "codeSection", "check"],
-    engine: ["why", "lifecycle", "vllm", "llamacpp", "compare", "kv", "batching", "choose", "codeSection", "check"],
-    lmcache: ["why", "arch", "reuse", "tiers", "transfer", "blend", "calc", "codeSection", "check"],
-    mooncake: ["why", "arch", "store", "transfer", "schedule", "reuse", "calc", "codeSection", "check"],
-    kveval: ["why", "metrics", "workload", "capacity", "bandwidth", "tokens", "breakeven", "method", "calc", "codeSection", "check"],
-  };
-  const DOC_RENDERERS = { transformer: "transformer", anatomy: "anatomy", net: "net", train: "train", nccl: "nccl", cuda: "cuda", ecn: "ecn", gpu: "gpu", npu: "npu", opt: "opt", eval: "eval", engine: "engine", lmcache: "lmcache", mooncake: "mooncake", kveval: "kveval" };
-  const DOC_MODULES = { transformer: () => LK.transformer, anatomy: () => LK.anatomy, net: () => LK.net, train: () => LK.train, nccl: () => LK.nccl, cuda: () => LK.cuda, ecn: () => LK.ecn, gpu: () => LK.gpu, npu: () => LK.npu, opt: () => LK.opt, eval: () => LK.eval, engine: () => LK.engine, lmcache: () => LK.lmcache, mooncake: () => LK.mooncake, kveval: () => LK.kveval };
   const STAGE_NAMES = ["think", "explore", "reflect"];
   state.stages = {};
-  state.docStep = { transformer: 0, anatomy: 0, net: 0, train: 0, engine: 0, nccl: 0, cuda: 0, ecn: 0, gpu: 0, npu: 0, opt: 0, eval: 0, lmcache: 0, mooncake: 0, kveval: 0 };
-  state.docLock = { transformer: 0, anatomy: 0, net: 0, train: 0, engine: 0, nccl: 0, cuda: 0, ecn: 0, gpu: 0, npu: 0, opt: 0, eval: 0, lmcache: 0, mooncake: 0, kveval: 0 };
-  state.navCollapsed = { kv: false, prefix: false, paged: false, lmcache: false, mooncake: false, kveval: false, transformer: false, anatomy: false, net: false, train: false, engine: false, nccl: false, cuda: false, ecn: false, gpu: false, npu: false, opt: false, eval: false };
+  state.docStep = Object.fromEntries(DOC_CHAPTERS.map(ch => [ch, 0]));
+  state.docLock = Object.fromEntries(DOC_CHAPTERS.map(ch => [ch, 0]));
+  state.navCollapsed = Object.fromEntries(ALL_CHAPTERS.map(ch => [ch, false]));
   const world = { presets: D.anatomy.presets, gpus: D.anatomy.context.gpus };
 
   const esc = (s) =>
@@ -1208,11 +1096,11 @@
   /* ------------------------------------------------------- doc chapters */
 
   function docBody(ch) {
-    return el[ch + "Body"];
+    return document.getElementById(ch + "-body");
   }
 
   function docMainEl(ch) {
-    return el[ch + "Main"];
+    return document.getElementById(ch + "-main");
   }
 
   function docPosText(ch, idx, total) {
@@ -1301,8 +1189,7 @@
   }
 
   function docModule(ch) {
-    const get = DOC_MODULES[ch];
-    return get ? get() : null;
+    return DOC_CHAPTERS.includes(ch) ? LK[ch] : null;
   }
 
   function stopDocChapter(ch) {
@@ -1314,7 +1201,7 @@
   function renderDocChapter(ch, body) {
     const mod = docModule(ch);
     if (!mod || typeof mod.render !== "function") {
-      body.innerHTML = '<p class="note">章节渲染器未加载：检查 assets/' + DOC_RENDERERS[ch] + '.js。</p>';
+      body.innerHTML = '<p class="note">章节渲染器未加载：检查 assets/' + ch + '.js。</p>';
       return;
     }
     mod.render(body, D[ch], world);
@@ -1476,9 +1363,9 @@
   /* ---------------------------------------------------------- dots/hash */
 
   function goPrevChapter(ch) {
-    const i = LEARNING_ORDER.indexOf(ch);
+    const i = ALL_CHAPTERS.indexOf(ch);
     if (i <= 0) return;
-    const prev = LEARNING_ORDER[i - 1];
+    const prev = ALL_CHAPTERS[i - 1];
     state.stages[prev] = "explore";
     setChapterStep(prev, chapterSteps(prev).length - 1);
     setView(prev);
@@ -1679,9 +1566,7 @@
         postTest: D.think.postTest,
         takeaway: D.reflect.takeaway,
         summary: D.reflect.feedbackSummary,
-        totalSteps:
-          kv.steps.length + D.prefix.steps.length + D.paged.steps.length +
-          DOC_CHAPTERS.reduce((n, ch) => n + docSectionSteps(ch).length, 0),
+        totalSteps: ALL_CHAPTERS.reduce((n, ch) => n + chapterSteps(ch).length, 0),
       });
     }
   }
@@ -1888,8 +1773,8 @@
   /* ------------------------------------------------------ next buttons */
 
   function nextChapterId(ch) {
-    const i = LEARNING_ORDER.indexOf(ch);
-    return i >= 0 ? LEARNING_ORDER[i + 1] || null : null;
+    const i = ALL_CHAPTERS.indexOf(ch);
+    return i >= 0 ? ALL_CHAPTERS[i + 1] || null : null;
   }
 
   function stepNextHost(ch) {
@@ -1922,9 +1807,9 @@
   /* ------------------------------------------------------ auto advance */
 
   function goNextChapter(ch) {
-    const i = LEARNING_ORDER.indexOf(ch);
+    const i = ALL_CHAPTERS.indexOf(ch);
     if (i < 0) return;
-    const next = LEARNING_ORDER[i + 1];
+    const next = ALL_CHAPTERS[i + 1];
     if (!next) {
       // 最后一章读完进入学习反馈，形成闭环。
       setView("feedback");
