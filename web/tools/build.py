@@ -183,7 +183,7 @@ def render_md(lines: list[str]) -> str:
                 "<tr>" + "".join(f"<td>{inline_md(cell)}</td>" for cell in row) + "</tr>"
                 for row in rows
             )
-            out.append(f"<table><thead><tr>{cells}</tr></thead><tbody>{body}</tbody></table>")
+            out.append(f'<div class="table-wrap"><table><thead><tr>{cells}</tr></thead><tbody>{body}</tbody></table></div>')
             continue
 
         if stripped.startswith(">"):
