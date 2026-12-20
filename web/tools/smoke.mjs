@@ -3,7 +3,7 @@
  * whykvc headless smoke test — zero npm dependencies.
  *
  * Launches a local Chrome with the DevTools protocol, opens web/index.html via
- * file://, walks the hash routes below at two viewports, and asserts:
+ * file://, walks the hash routes below at three viewports, and asserts:
  *   - exactly one `section.view.active`
  *   - `body[data-view]` matches the route's first segment
  *   - no Runtime.exceptionThrown / Log error / console.error
@@ -16,7 +16,8 @@
  *   CHROME_PATH="/path/to/chrome" node web/tools/smoke.mjs
  */
 
-import { spawn } from "node:child_process";
+import { checkLearning } from "./learning.mjs";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -70,6 +71,7 @@ const ROUTES = [
 ];
 
 const VIEWPORTS = [
+  { name: "390x844", width: 390, height: 844 },
   { name: "1440x900", width: 1440, height: 900 },
   { name: "760x900", width: 760, height: 900 },
 ];
@@ -584,6 +586,7 @@ async function loadPage(cdp, collector, viewport) {
       const active = document.querySelectorAll("section.view.active");
       return {
         ok: true,
+        loadMs: performance.getEntriesByType("navigation")[0].loadEventEnd,
         view: document.body.dataset.view || null,
         hash: location.hash,
         activeCount: active.length,
@@ -599,6 +602,7 @@ async function loadPage(cdp, collector, viewport) {
 async function runRoute(cdp, route, viewport) {
   const expectedView = route.slice(1).split("/")[0];
   const expression = `(async () => {
+    const start = performance.now();
     const targetHash = ${JSON.stringify(route)};
     const expectedView = ${JSON.stringify(expectedView)};
     if (location.hash !== targetHash) {
@@ -623,10 +627,15 @@ async function runRoute(cdp, route, viewport) {
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const renderMs = performance.now() - start;
     await new Promise((resolve) => setTimeout(resolve, ${SETTLE_MS}));
     const active = Array.from(document.querySelectorAll("section.view.active"));
     return {
       ok: true,
+      renderMs,
+      overflowing: [...document.querySelectorAll(".view.active, .view.active .doc-main, .view.active .kv-main, .topbar")]
+        .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
+        .map(el => el.className + "+" + (el.scrollWidth - el.clientWidth)),
       expectedView,
       view: document.body.dataset.view,
       hash: location.hash,
@@ -672,6 +681,7 @@ async function checkCodeReader(cdp, viewport, collector) {
           await sleep(150);
           const modal = document.getElementById("code-reader");
           if (!modal || modal.hidden) return { ok: false, reason: "reader did not open for " + hash };
+          if (modal.scrollWidth > modal.clientWidth + 1) return { ok: false, reason: "reader overflow" };
           const info = {
             lines: modal.querySelectorAll(".ln").length,
             title: document.getElementById("code-reader-title").textContent,
@@ -823,6 +833,8 @@ async function runViewport(cdp, viewport, collector) {
 
   try {
     const initial = await loadPage(cdp, collector, viewport);
+    log("[" + viewport.name + "] initial load " + Math.round(initial.loadMs) + "ms");
+    if (initial.loadMs > 3000) log("Performance warning: initial load exceeded 3000ms");
     const initialErrors = collector.errors;
     if (!initial?.ok) {
       throw new Error(
@@ -878,6 +890,7 @@ async function runViewport(cdp, viewport, collector) {
       if (state.readyState !== "complete") {
         problems.push(`document.readyState="${state.readyState}" (expected "complete")`);
       }
+      if (state.overflowing.length) problems.push("container overflow " + state.overflowing.join(", "));
       const overflow = state.scrollWidth - state.innerWidth;
       if (overflow > 1) {
         problems.push(
@@ -898,9 +911,18 @@ async function runViewport(cdp, viewport, collector) {
       const overflowPx = Math.max(0, state.scrollWidth - state.innerWidth);
       log(
         `[${viewport.name}] ${route.padEnd(14)} view=${String(state.view).padEnd(11)} ` +
-          `active=${state.activeCount} errors=0 overflow=${overflowPx}px`,
+          `active=${state.activeCount} render=${Math.round(state.renderMs)}ms errors=0 overflow=${overflowPx}px`,
       );
     }
+  }
+
+  const timings = results.filter(r => Number.isFinite(r.state?.renderMs))
+    .sort((a, b) => a.state.renderMs - b.state.renderMs);
+  if (timings.length) {
+    const p95 = timings[Math.ceil(timings.length * .95) - 1].state.renderMs;
+    const worst = timings.at(-1);
+    log(`[${viewport.name}] render p95=${Math.round(p95)}ms slowest=${worst.route} ${Math.round(worst.state.renderMs)}ms`);
+    if (worst.state.renderMs > 1000) log("Performance warning: route exceeded 1000ms");
   }
 
   if (!cdp.closed) {
@@ -926,10 +948,13 @@ function expectedViewFor(route) {
 }
 
 function validateRoutes() {
-  const knownViews = new Set([
-    "think", "kv", "prefix", "paged", "lmcache", "mooncake", "kveval", "transformer", "anatomy", "calc",
-    "train", "engine", "net", "nccl", "cuda", "ecn", "gpu", "npu", "opt", "eval", "glossary", "feedback",
-  ]);
+  const groups = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "web/tools/chapters.json"), "utf8"));
+  const chapters = groups.flatMap(group => group.chapters.map(ch => ch.view));
+  const knownViews = new Set(["think", "calc", "glossary", "feedback", ...chapters]);
+  const covered = new Set(ROUTES.map(expectedViewFor));
+  for (const view of knownViews) {
+    if (!covered.has(view)) throw new Error("Missing smoke route for " + view);
+  }
   for (const route of ROUTES) {
     const view = expectedViewFor(route);
     if (!knownViews.has(view)) {
@@ -1019,6 +1044,19 @@ async function main() {
     const collector = createErrorCollector();
     installErrorListeners(cdp, collector);
 
+    const cases = JSON.parse(execFileSync("python3", [path.join(REPO_ROOT, "web/tools/check_kveval.py")], { encoding: "utf8" }));
+    for (const mode of ["normal", "reload", "quota", "blocked"]) {
+      const initial = await loadPage(cdp, collector, VIEWPORTS[0]);
+      if (!initial.ok) throw new Error("Learning page did not load");
+      if (mode === "normal") log("Cold load " + Math.round(initial.loadMs) + "ms");
+      await evaluate(cdp, `(${checkLearning})(${JSON.stringify(cases)}, "${mode}")`, 45000);
+      if (collector.errors.length) {
+        printErrors(collector.errors);
+        throw new Error("Learning checks logged errors");
+      }
+      log("PASS learning · " + mode);
+    }
+    await evaluate(cdp, 'localStorage.clear()');
     const allFailures = [];
     for (const viewport of VIEWPORTS) {
       const { results, failures } = await runViewport(cdp, viewport, collector);
