@@ -2,14 +2,19 @@
   const { LK } = window;
   const { esc } = LK.ui;
   const { calc } = LK;
-  const configLabel = c => c.presetId === LK.deepseek.id ? LK.deepseek.label(c) : [c.presetId, c.gpu, c.quant, "KV " + c.kv, c.ctx + " tok × " + c.batch,
-    "主存 " + c.hostGb + " GB"].join(" · ");
+  function configLabel(config) {
+    const c = calc.normalize(config);
+    if (c.presetId === LK.deepseek.id) return LK.deepseek.label(c);
+    return [c.presetId, c.gpu, c.quant, "KV " + c.kv, c.ctx + " tok × " + c.batch,
+      "新增 " + c.turn + " tok", "历史命中 " + c.hit + "%", "主存 " + c.hostGb + " GB"].join(" · ");
+  }
   function metrics(e) {
     const r = calc.compare(e);
     return [
       ["每卡显存 GB", r.totalBytes / 1e9],
       ["每机跨机发送 GB/s", r.required ?? null],
-      ["单请求 prefill 下限 s", r.fits && r.prefillSec ? r.prefillSec : null],
+      ["一次性加载 prefill 下限 s", r.fits && r.prefillSec ? r.prefillSec : null],
+      ["多轮续聊 prefill 下限 ms", r.fits && r.chat ? r.chat.sec * 1000 : null],
       ["整批 decode 上限 tok/s", r.throughput || null],
       ["每百万输出 token 元", r.cost],
     ];
@@ -19,7 +24,7 @@
     return configLabel(e.config) + " · " + e.price + " 元/卡时\n\n" +
       (calc.compare(e).fits ? "" : "显存不足。") + metrics(e).map(([name, n]) => name + " " + fmt(n)).join("，");
   }
-  const assumption = "DeepSeek 比较每卡显存与模型通信发送量，独立副本按 0 计，速度和成本需按实际部署测量。其余模型为理论估算。整批共享一次权重读取，每个请求独占 KV。成本按卡时单价 × 10⁶ ÷ 3600 ÷ 整批 decode 吞吐计算，忽略排队、主存租金、预填充和空闲时间。显存不足或算力未知的指标显示 —。";
+  const assumption = "DeepSeek 比较每卡显存与模型通信发送量，独立副本按 0 计，速度和成本需按实际部署测量。其余模型按单请求估算首字等待，续聊假设命中前缀已在 GPU 上。整批共享一次权重读取，每个请求独占 KV。成本按卡时单价 × 10⁶ ÷ 3600 ÷ 整批 decode 吞吐计算，忽略排队、主存租金、预填充和空闲时间。显存不足或算力未知的指标显示 —。";
   function render(p) {
     const { A, B } = p.experiments || {};
     const saved = p.savedConfigs || [];

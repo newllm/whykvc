@@ -20,6 +20,11 @@
   function validateExperiment(e) {
     check(record(e) && record(e.config) && nonnegative(e.price) && e.price <= 1e6);
     const expected = calc.normalize(e.config);
+    // Generic presets saved before per-turn controls have neither field.
+    if ("turn" in expected && !("turn" in e.config) && !("hit" in e.config)) {
+      e.config.turn = expected.turn;
+      e.config.hit = expected.hit;
+    }
     check(Object.entries(expected).every(([k, v]) => e.config[k] === v));
     e.config = expected;
     return true;

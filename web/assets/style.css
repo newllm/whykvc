@@ -1338,7 +1338,24 @@ body[data-view="paged"] .timeline { display: flex; }
 .ctx-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .calc-hint { margin: 0; font-size: 11px; line-height: 1.55; color: var(--faint); }
 .calc-hint.alert { color: var(--red); }
+.calc-chat {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.calc-chat legend { padding: 0 5px; color: var(--accent); font-size: 13px; }
+.calc-chat p { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.6; }
+.calc-chat b, .calc-chat p:last-child { color: var(--fg); }
+.calc-chat button:disabled { color: var(--dim); opacity: 1; }
 .calc-result { min-width: 0; }
+.calc-scenarios .stat-sub, .calc-decode .stat-sub { color: var(--dim); font-size: 12px; line-height: 1.7; }
+.calc-scenarios b { color: var(--fg); }
+.calc-scenarios .stat-value, .calc-decode .stat-value { font-size: 18px; }
 .calc-result .stat-value.bad { color: var(--red); }
 .calc-result .stat-value.warn { color: var(--accent-2); }
 .calc-result .stat-value.ok { color: var(--green); }

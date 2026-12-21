@@ -81,7 +81,7 @@ python3 web/tools/build.py
 | 推理网络 | 总览 / NCCL / ECN + DCQCN | TP/EP 怎么通信、ring/tree、RoCE 怎么做到无损 | `net_sim.py`、`nccl_sim.py`、`ecn_sim.py` |
 | LLM 优化 | 优化地图（FlashAttention / 量化 / 投机解码 / 调度 / 选型） | 先找瓶颈，再选 2–3 个高杠杆技术 | `opt_sim.py` |
 | LLM 评测 | pass@k / 置信区间 / BigCodeBench / SWE-bench / ClassEval / harness | 怎么测代码模型：能力、统计与成本 | `eval_sim.py` |
-| 显存计算器 | 工具页：权重 + KV + 运行时是否放得下 | 从「工具」进入，不进三段式 | `anatomy.json`、`deepseek.json` |
+| 显存计算器 | 估算显存，比较一次性加载和多轮续聊的首字等待与出字速度 | 从「工具」进入，不进三段式 | `anatomy.json`、`deepseek.json` |
 | 名词表 | 工具页：18 章 273 词专有名词/缩写（含 LMCache / Mooncake / KV 系统评估 三组），按阅读顺序分组、可跨章搜索 | 从「工具」进入，不进三段式 | `glossary.json` |
 
 - 核心路径（约 3 小时）：LLM 结构 → 单请求 KV cache → Prefix cache → PagedAttention → 显存计算器；完整路线图 5 阶段 / 18 章，GPU / NPU / CUDA / 训练 / 推理引擎 / 网络 / 优化 / 评测 / LMCache / Mooncake / KV 系统评估 为进阶选修（共 14 章）。

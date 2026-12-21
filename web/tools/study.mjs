@@ -135,6 +135,9 @@ export async function checkStudy() {
   click("#study-close");
   await go("#calc?presetId=qwen30b&quant=q4&kv=q8&gpu=a100&ctx=8192&batch=2&hostGb=32&notes=private");
   check(calc.config().batch === 2 && calc.config().ctx === 8192 && !location.hash.includes("private"), "share sanitization");
+  change($('.view.active [data-field="turn"]'), 256);
+  change($('.view.active [data-field="hit"]'), 75);
+  click(".view.active [data-next-turn]");
   click('[data-study="实验"]');
   const first = $("#share-link").value;
   check(!first.includes("file:") && !first.includes("private"), "no local file paths or unknown parameters");
@@ -160,7 +163,8 @@ export async function checkStudy() {
   check(!Object.keys(progress.load().notebook).length, "undo");
   click("#study-close");
   await go(first);
-  check(calc.config().batch === 2, "share replay");
+  check(calc.config().batch === 2 && calc.config().turn === 256 && calc.config().hit === 75 &&
+    calc.config().ctx === 8448, "share replay");
   const ds = window.LK.deepseek;
   const set = (key, value) => change($('[data-ds="' + key + '"]'), value);
   change($('.view.active [data-field="preset"]'), ds.id);

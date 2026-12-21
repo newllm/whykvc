@@ -113,6 +113,29 @@ assert.equal(calc.compare({ config: bad, price: 9 }).cost, null);
   assert.equal(ep.weightsBytes, base.weightsBytes - 40 * 384 * 3 * 5120 * 2304 / 2 / 2 / 8);
   console.log("PASS Flash-1017 KV, Engram, GPU capacity, replicas, PD and EP");
 }
+{
+  const config = calc.normalize({ ctx: 32832, hit: 50, turn: 64, gpu: "a100" });
+  calc.restore(calc.hash(config).split("?")[1]);
+  assert.deepEqual(calc.config(), config);
+  const run = hit => calc.compare({ config: { ...config, hit }, price: 9 });
+  const full = run(100), partial = run(50), miss = run(0);
+  assert.equal(full.chat.tokens, 64);
+  assert.equal(partial.chat.tokens, 16448);
+  assert.equal(miss.chat.sec, miss.prefillSec);
+  assert.equal(full.chat.flops, 64 * (2 * preset.math.active +
+    4 * preset.layers * preset.q_heads * preset.head_dim * config.ctx));
+  assert.equal(full.kvBytes, miss.kvBytes);
+  assert.equal(full.decodeTok, miss.decodeTok);
+  assert.equal(calc.normalize({ hit: 101, turn: 123 }).turn, 512);
+  assert.equal(calc.normalize({ hit: -1 }).hit, 100);
+  const legacy = JSON.parse(backup.snapshot());
+  const { turn, hit, ...previous } = bad;
+  legacy.progress.experiments = { A: { config: previous, price: 1 } };
+  assert.deepEqual(backup.parse(JSON.stringify(legacy)).progress.experiments.A.config, bad);
+  legacy.progress.experiments.A.config = { ...config, hit: 150 };
+  assert.throws(() => backup.parse(JSON.stringify(legacy)));
+  console.log("PASS cached prefill, share replay and legacy experiment backups");
+}
 const valid = backup.snapshot();
 assert.ok(backup.parse(valid));
 for (const patch of [{ version: 3 }, { pre: { score: 10, answers: {} } },

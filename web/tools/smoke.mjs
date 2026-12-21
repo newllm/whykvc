@@ -322,6 +322,7 @@ async function launchChrome(chromePath, userDataDir) {
     "--no-default-browser-check",
     "--disable-extensions",
     "--disable-background-networking",
+    "--disable-backgrounding-occluded-windows",
     "--disable-component-update",
     "--disable-sync",
     "--mute-audio",
@@ -657,6 +658,67 @@ async function runRoute(cdp, route, viewport) {
   return evaluate(cdp, expression, ROUTE_TIMEOUT_MS + 4000);
 }
 
+// Run in the page so the checks exercise the real controls and re-renders.
+function checkCalcScenarios() {
+  const root = document.getElementById("calc");
+  const field = (key) => root.querySelector('[data-field="' + key + '"]');
+  function change(key, value) {
+    const input = field(key);
+    input.value = value;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function snapshot() {
+    const cards = root.querySelectorAll(".calc-scenarios .stat");
+    return {
+      cold: cards[0].innerText,
+      warm: cards[1].innerText,
+      memory: root.querySelector(".membars").innerText,
+      decode: root.querySelector(".calc-decode").innerText,
+    };
+  }
+  const assert = (pass, why) => { if (!pass) throw new Error("calc: " + why); };
+  assert(root.querySelector("h1").innerText.includes("显存"), "missing title");
+  if (innerWidth <= 980) {
+    assert(root.querySelector(".calc-result").offsetTop >= root.querySelector(".calc-controls").offsetTop +
+      root.querySelector(".calc-controls").offsetHeight, "controls and results must stack");
+  }
+  root.querySelector('[data-ctx="32768"]').click();
+  change("turn", 512);
+  change("hit", 100);
+  const times = () => Array.from(root.querySelectorAll(".calc-scenarios .stat-value"), el => el.innerText);
+  const full = snapshot();
+  const fullTime = times()[1];
+  assert(full.warm.includes("32,256") && full.warm.includes("512 tok"), "full history hit");
+  change("hit", 50);
+  const partial = snapshot();
+  assert(partial.warm.includes("16,128") && partial.warm.includes("16,640 tok"), "partial history hit");
+  change("hit", 0);
+  const miss = snapshot();
+  assert(miss.warm.includes("32,768 tok"), "miss must prefill all tokens");
+  assert(times()[0] === times()[1], "miss must match cold start");
+  assert(full.cold === partial.cold && full.cold === miss.cold, "hit changed cold start");
+  assert(full.memory === miss.memory && full.decode === miss.decode, "hit changed KV or decode");
+  change("hit", 100);
+  root.querySelector("[data-next-turn]").click();
+  assert(snapshot().warm.includes("32,768") && snapshot().memory !== full.memory, "next turn did not grow history");
+  root.querySelector('[data-ctx="131072"]').click();
+  const longer = snapshot();
+  assert(longer.warm.includes("512 tok") && longer.decode !== full.decode, "context growth changed suffix or ignored KV");
+  assert(times()[0].includes("卡") && times()[1].includes("即时"), "expected different TTFT grades");
+  assert(times()[1] !== fullTime, "new queries must attend to longer history");
+  assert(root.scrollWidth <= root.clientWidth + 1, "scenario overflow");
+  change("turn", 8192);
+  root.querySelector('[data-ctx="2048"]').click();
+  assert(field("turn").value === "2048" && times()[0] === times()[1], "empty history must match cold start");
+  root.querySelector('[data-ctx="2097152"]').click();
+  assert(root.querySelector("[data-next-turn]").disabled, "next turn exceeds 2M");
+  change("turn", 64);
+  assert(snapshot().warm.includes("出字卡") && times()[1].includes("即时"), "decode bottleneck hidden by cache hit");
+  root.querySelector('[data-ctx="32768"]').click();
+  change("turn", 512);
+  return true;
+}
+
 async function checkCodeReader(cdp, viewport, collector) {
   collector.reset();
   const problems = [];
@@ -868,6 +930,9 @@ async function runViewport(cdp, viewport, collector) {
     let state = null;
     try {
       state = await runRoute(cdp, route, viewport);
+      if (route === "#calc" && state.ok) {
+        await evaluate(cdp, `(${checkCalcScenarios.toString()})()`, 8000);
+      }
     } catch (error) {
       failures.push({ route, viewport, errors: collector.errors, error });
       fail(`FAIL · ${viewport.name} ${route}: ${error.message}`);

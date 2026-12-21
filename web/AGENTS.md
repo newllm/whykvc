@@ -10,6 +10,7 @@
 - glossary.json 的 groups 为主线，advancedGroups 为专题。两者分别按注册顺序验证，术语必须出现在实际内容中。改章节、步骤、术语数要更新三个说明文档的 course-stats 行。
 - 每章 lesson.quiz 首轮三题，extraQuiz 为补充题，quizSteps 对应合并后各题的探索序号（从 1 开始）。预测题 think.step 仍从 0 开始。换题、错题回看、导出和恢复统一经 LK.progress.questions。综合题写在 pedagogy.json 的 synthesis。
 - 保持 whykvc.progress.v1 键名。记录内的 version、bankVersions 分别管理结构和题组修订。新增学习字段要同步 backup.js 格式检查与回归。读写失败应提示，导入前必须校验并留副本。URL 只允许分享计算器白名单参数。
+- 显存计算器通用预设（`assets/calc.js`）在同一总上下文下并排比较一次性加载和多轮续聊。新增量只计本轮，命中比例只作用于历史连续前缀。首字等待按未命中 token 对完整上下文做注意力估算，KV 容量和 decode 仍按全长计算。改动后用 smoke 核对全命中、部分命中、未命中和逐轮增长。
 - 显存计算器通过 calc.js 分派预设。DeepSeek-V4.1-Flash-1017 的数据和参考链接维护在 web/tools/deepseek.json，经 build.py 注入 LK_DATA.deepseek。由 assets/deepseek.js 计算压缩 KV、滑窗、Engram、工作区和多机流量。修改参数同步核对分享、实验对比、备份与 unit.mjs。
 - 学习工具用原生 dialog。术语首见标记不得改变代码、题目和原有控件。专注模式保留设置入口。实验结果须列出单位、假设和局限，实验室模型以 lab-model.js 为准。
 
