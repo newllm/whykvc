@@ -12,7 +12,7 @@
         "class:BlockPool"
       ],
       "viz": "paged",
-      "hint": "连续布局要预留 max_len、无法共享、会碎片化；分页把 KV 切成固定块，用一张表把逻辑位置映射到物理块。 【本章重点】block table 如何映射逻辑位置到物理块、gather 如何还原顺序、内部碎片从哪里来。"
+      "hint": "图中模拟独显推理。点块表中的一行，找到 GPU 显存中对应的 K/V。把 KV 保存到主机内存还需另行配置卸载。"
     },
     {
       "id": "image",
@@ -118,7 +118,7 @@
       "section": "和 vLLM 的对应关系",
       "code": [],
       "viz": "paged",
-      "hint": "vLLM 的 block manager 就是 BlockPool + block table；kernel 按块表读取，block_size 与碎片/吞吐有关。"
+      "hint": "CPU 侧跟踪块号，GPU 按表读取显存中的 K/V。只增加主机内存不会增加显存块数。"
     },
     {
       "id": "order",

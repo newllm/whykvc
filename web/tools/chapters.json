@@ -341,12 +341,12 @@
       {
         "view": "paged",
         "title": "PagedAttention",
-        "note": "逻辑 → 物理块",
+        "note": "块表 → GPU 显存块",
         "type": "code",
         "menu": [
           {
             "short": "Paged",
-            "description": "分页、block table 与 gather"
+            "description": "GPU 显存中的 KV 块、块表与主机内存卸载"
           }
         ],
         "level": "进阶",

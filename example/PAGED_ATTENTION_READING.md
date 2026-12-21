@@ -37,6 +37,16 @@ PAGED_DEVICE=cuda python3 example/paged_attention.py   # 有 CUDA 时也可以�
 
 ## 为什么需要 PagedAttention
 
+**PagedAttention 管的是显存还是主机内存？** 在本章讨论的 vLLM 独显推理中，引擎按块管理 **GPU 显存中的 KV cache**，GPU 上的 attention 算子按块表读取 K/V。这里的“分页”借用了操作系统的地址映射思路，显存用满时不会因此自动把 KV 换到主机内存。
+
+| 你看到的对象 | 放在哪里 | 里面有什么 |
+| --- | --- | --- |
+| KV 物理块池 | GPU 显存 | 活跃请求用于计算注意力的 K/V 张量 |
+| 块表与分配记录 | CPU 侧维护分配记录，GPU 侧读取计算所需的块表 | 块号、映射等元数据 |
+| 可选的 KV 卸载缓存 | 主机内存（RAM） | 额外保存的 K/V 数据，命中后可搬回显存 |
+
+**先猜一下**，只给服务器加一倍主机内存，显卡和引擎配置都不变，GPU 块池能多放一倍 KV 吗？带着这个问题看下面的分配过程。
+
 如果按最大长度给每个请求预留连续显存：
 
 ```text
@@ -51,7 +61,7 @@ seq-a 预留 4096 token 的 KV： [########################################]
 2. **外部碎片**：不同长度的请求交替分配/释放，连续大块越来越难找；
 3. **无法共享**：两个请求共享一段前缀时，连续布局没法让它们指向同一段显存。
 
-PagedAttention 把 KV 显存切成固定大小的块（vLLM 默认 16 个 token 一块），请求按需拿块，块之间不需要物理连续。每个请求维护一张 **block table**，记录“我的第 i 个逻辑块放在哪个物理块”。
+PagedAttention 把用于 KV 的显存切成固定大小的块（本例每块 4 个 token），请求按需拿块，块之间不需要物理连续。每个请求维护一张 **block table**，记录“我的第 i 个逻辑块放在哪个物理块”。
 
 ## 整体图像
 
@@ -63,7 +73,7 @@ block_table[0]=5 ─────────┘         │         │
 block_table[1]=1 ───────────────────┘         │
 block_table[2]=3 ─────────────────────────────┘
 
-物理块池：
+GPU 显存中的 KV 物理块池：
   b0: seq-b 的 token 0-3
   b1: seq-a 的 token 4-7
   b2: 空闲 / 之后给 seq-a 的第 4 块
@@ -91,7 +101,9 @@ v: (num_blocks, block_size, kv_heads, head_dim)
 free_blocks: 空闲物理块编号的列表（本示例用随机顺序，故意让表不连续）
 ```
 
-真实引擎里这两块张量在 GPU 显存上，用显存分配器管理；这里就是一个 `torch.zeros`，但形状和访问方式与真实引擎一致。
+**看代码时，先找 `device=DEVICE`。** 本例用 `torch.zeros` 创建 `k` 和 `v`。默认有 CUDA 时放在显存，没有 CUDA 时用主机内存模拟同样的块布局。也可以用 `PAGED_DEVICE=cpu` 指定 CPU。此时整个示例在 CPU 上运行，没有发生 GPU 与主机之间的 KV 卸载。
+
+`free_blocks` 是主机内存里的 Python 列表，只存空闲块号。即使 `k` 和 `v` 在 GPU 上，CPU 也能用这个列表决定下一次分配哪个块。
 
 `allocate()` 从空闲列表弹出一个块，`release()` 放回去。注意：**物理块号本身没有顺序含义**，b5 完全可能排在 b1 前面。
 
@@ -102,7 +114,9 @@ block_table: [5, 1, 3]   # 逻辑块 0/1/2 的物理位置
 length: 10               # 已经写了多少 token
 ```
 
-`block_table` 是每个请求私有的，长度随请求增长；块池是所有请求共享的。
+每个请求各有一张 `block_table`，所有请求共用一个块池。以上表为例，每块 4 个 token，从 0 开始计数。逻辑位置 9 落在逻辑块 2，块内偏移是 1。查表得到 `block_table[2] = 3`，于是读取物理块 b3 的第 1 号槽位。
+
+在 CUDA 模式下，Python 列表中的 `3` 是主机内存里的块号，真正的 K/V 仍在显存里的 `pool.k[3, 1]` 和 `pool.v[3, 1]`。
 
 ### `PagedKVCache`：写入与读取
 
@@ -210,23 +224,25 @@ cache.feed(seq_c, ...)     # 立刻复用其中两块
 
 ## 和 vLLM 的对应关系
 
+**只增加主机内存，GPU 块池不会随之变大。** vLLM 的缓存管理器分配和回收块号，GPU 上的 attention 算子拿到映射后直接读取显存中的 KV 块。即使启用了主机缓存，恢复的 KV 也要有可用的显存块才能参与这里的 GPU 计算。
+
 | 本文件 | vLLM |
 | --- | --- |
-| `BlockPool` | vLLM v1 的 `BlockPool` + `KVCacheBlock`（GPU 上的 block 张量） |
-| `block_table` | 每个序列的 `block_table`，存在 GPU 上 |
+| `BlockPool` | 缓存管理器跟踪物理块的分配状态，GPU worker 持有实际的 KV 张量 |
+| `block_table` | 引擎维护每个请求的映射，GPU 算子读取设备侧块表 |
 | `PagedKVCache.gather()` | `csrc/attention/attention_kernels.cu` 里的按块读取（不 materialize 整段 K/V） |
 | `append()` | KV cache manager（v0 的 `BlockSpaceManager`，v1 的 `KVCacheManager`）+ `reshape_and_cache` |
 | `free()` | 调度器释放块、回收进 free queue |
-| `block_size=4` | 默认 16（`--block-size` 可调） |
-| 内部碎片统计 | vLLM 日志里的 “GPU KV cache size / Maximum concurrency” |
+| `block_size=4` | 每块的 token 数由后端和 `--block-size` 配置决定 |
+| 块池容量 | 启动日志中的 GPU KV cache size 给出能容纳的 token 数，Maximum concurrency 给出指定长度下的并发估计 |
 
 结合 vLLM 的参数看：
 
 - `--gpu-memory-utilization`：允许 vLLM 用多少显存，启动时按剩余显存算出能放多少块，日志会打印 `GPU KV cache size: N tokens`；
 - `--max-model-len`：单请求最大上下文，决定一个请求最多需要多少块，也影响并发数；
 - `--block-size`：块越大，block table 越短、kernel 越高效，但最后一块的内部碎片越多；
-- `/metrics` 里的 `vllm:gpu_cache_usage_perc`：块池使用率，接近 1 时调度器会开始抢占；
-- `--kv-offloading-size <GiB>` + `--kv-offloading-backend native`：把已算完的 KV 块 offload 到 pinned host memory（默认关闭），host 命中时再异步搬回 GPU；`store_trigger=on_preemption` 可在请求被抢占时整体换出。
+- 在 `/metrics` 中同时看 KV 块池使用率、等待请求数和抢占次数。
+- [vLLM 的 KV 卸载参数](https://docs.vllm.ai/en/latest/configuration/engine_args/#kv-offloading-size)中，`--kv-offloading-size` 指定主机缓冲区大小（GiB），默认未启用。使用 `native` 后端时，可把已计算的 KV 保存在主机内存中。
 
 ## 代码阅读顺序
 
@@ -254,13 +270,13 @@ cache.feed(seq_c, ...)     # 立刻复用其中两块
 - **GPU 上的 block table**、多序列 batch、chunked prefill、KV 量化、多卡并行与显存池化。
 - **调度策略**：块分配与请求调度（FCFS、优先级）耦合在一起。
 
-**显存不够时，host memory 可以当 KV 的二级层**：GPU 只留活跃请求的 KV，其余请求或已完成前缀的块放到 pinned host memory，需要时再异步搬回。vLLM 里对应 `--kv-offloading-size <GiB>` + `--kv-offloading-backend native`（默认关闭；native 后端用 pinned host memory 扩展 prefix cache，默认只 offload prompt 块）。以锚点模型 Qwen3-Coder-30B-A3B（fp16 KV 96 KiB/token）和 RTX 6000D 84GB（FP8 权重 30.5 GB、KV 预算 ≈ 52 GB）为例：
+**主机内存可以作为可选的 KV 二级缓存。** 假设续聊所需的历史 KV 已从显存中淘汰，主机内存仍保留完整副本。取回这些数据需要多久？以锚点模型 Qwen3-Coder-30B-A3B（fp16 KV 96 KiB/token）和 RTX 6000D 84GB（FP8 权重 30.5 GB、KV 预算 ≈ 52 GB）为例：
 
 | 上下文/请求 | 每请求 KV | 84 GB 卡能驻留 | 从 host 搬回（PCIe 5.0 x16 64 GB/s） |
 | --- | --- | --- | --- |
 | 32,768 | 3.2 GB | ~16 个并发 | ~0.05 s |
 | 262,144 | 25.8 GB | **2 个并发** | ~0.4 s |
 
-若 decode 每一步都从 host 读 KV，带宽变成 64 GB/s ÷ (25.8 GB KV + 3.4 GB 激活权重) ≈ **2.2 tok/s**，而同卡从 HBM 读约 **54 tok/s**——所以 host memory 扩展的是「能驻留多少请求」（容量），不是「同时能全速 decode 多少请求」（带宽）；这块内存是 pinned（mlock）的，要占真实 RAM。
+以表中第二行为例，搬回 25.8 GB 的理想耗时约为 `25.8 ÷ 64 ≈ 0.40` 秒。实际耗时还受有效带宽和排队影响。恢复完成后，后续 decode 可继续从显存读这些块。评估卸载收益时，把这次恢复的时间与重算同一段前缀的时间比较。
 
 因此它适合理解“逻辑位置 → 物理块”的映射和 attention 的读取方式；生产系统会在同样的映射上换上 CUDA kernel、共享与调度策略。

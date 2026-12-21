@@ -29,7 +29,7 @@
     "points": [
       {
         "name": "PagedAttention",
-        "detail": "KV 按固定 token 块分配，block table 把逻辑位置映射到物理块；按需分配、减少碎片，多个请求的 block table 还能指向同一块。"
+        "detail": "在独显部署中，引擎按块分配 GPU 显存中的 KV cache。CPU 侧管理块号，GPU 按 block table 找到实际的 K/V。多个请求可以引用同一个前缀块。"
       },
       {
         "name": "Continuous batching",
@@ -45,11 +45,11 @@
       },
       {
         "name": "KV offloading",
-        "detail": "配置 --kv-offloading-size 后，可将部分 KV 块放入主机内存。命中后要计入回传成本，支持的后端和参数以对应版本为准。"
+        "detail": "默认关闭。可用 --kv-offloading-size 另设主机内存缓冲区，保存部分 KV。主机命中后要把数据搬回显存，计入恢复时间。"
       },
       {
         "name": "并行与多卡",
-        "detail": "--tensor-parallel-size 控制张量并行，另有流水并行、数据并行与 PD 分离；block table 本身也在 GPU 上。"
+        "detail": "--tensor-parallel-size 控制张量并行，另有流水并行、数据并行与 PD 分离。"
       }
     ],
     "cmd": "vllm serve /path/to/model --max-model-len 8192 --enable-prefix-caching",
@@ -214,7 +214,7 @@
     ],
     "summary": {
       "brief": "先数公共整块，再数每条请求自己的尾块。",
-      "detail": "PagedAttention 提供逻辑到物理的映射。APC 复用已就绪的完整前缀，减少重复预填充和块占用。连续批处理会改变同时在场的请求，验证时还需观察排队与输出增长。"
+      "detail": "PagedAttention 将逻辑块映射到 GPU 显存中的 KV 块。主机内存可通过 KV 卸载另作缓存。APC 复用已就绪的完整前缀，减少重复预填充和块占用。连续批处理会改变同时在场的请求，验证时还需观察排队与输出增长。"
     },
     "quizSteps": [
       2,

@@ -551,7 +551,7 @@
         {
           "term": "PagedAttention",
           "en": "分页注意力",
-          "desc": "KV 按 token 块分配，block table 把逻辑位置映射到物理块，减少碎片。"
+          "desc": "在独显推理中按块管理 GPU 显存里的 KV，按块表读取，减少显存碎片。"
         },
         {
           "term": "连续批处理",
@@ -907,17 +907,17 @@
       "chapter": "paged",
       "title": "PagedAttention",
       "kicker": "认识 KVCache · 第 3 章",
-      "intro": "把 KV 当虚拟内存分页：block table、碎片和 gather 是这一章的三个关键词。",
+      "intro": "从块表找到 GPU 显存中的 KV，区分显存分页和可选的主机内存卸载。",
       "terms": [
         {
           "term": "PagedAttention",
           "en": "分页注意力",
-          "desc": "把 KV 切成固定块、用 block table 映射的显存管理与 attention 方案。"
+          "desc": "独显推理时，按块管理 GPU 显存中的 KV cache。把 KV 保存到主机内存需另行启用卸载。"
         },
         {
           "term": "block table",
           "en": "块表",
-          "desc": "每个请求的「逻辑块 i → 物理块号」映射表；attention 按它取数。"
+          "desc": "每个请求的逻辑块到物理块号的映射表，只记录位置。K/V 张量放在块池里。"
         },
         {
           "term": "逻辑块",
@@ -951,7 +951,7 @@
         {
           "term": "gather",
           "en": "按块取数",
-          "desc": "按 block table 取块拼回逻辑顺序；GPU 上就是 gather kernel。"
+          "desc": "示例按块表取出 K/V 并恢复逻辑顺序。实际 GPU 算子可以直接按表读块。"
         },
         {
           "term": "append",
@@ -1612,7 +1612,7 @@
         {
           "term": "PagedAttention",
           "en": "分页注意力",
-          "desc": "引擎层把 KV 分块 + block table 管理，降碎片、支持前缀共享。"
+          "desc": "按块分配 GPU 显存中的 KV，用块表定位数据，减少碎片并支持前缀共享。"
         },
         {
           "term": "量化",

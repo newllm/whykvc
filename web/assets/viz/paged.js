@@ -89,7 +89,7 @@
       .join("");
 
     el.innerHTML =
-      '<div class="viz-head"><h3>逻辑 token → block table → 物理块池</h3>' +
+      '<div class="viz-head"><h3>逻辑 token → block table → GPU 显存块</h3>' +
       '<span class="sub">block_size=' + tr.block_size + " · " + tr.num_blocks + " 块 · 事件 " + esc(snap.label) + "</span></div>" +
       '<div class="reuse-toolbar"><div class="controls">' +
       '<button class="btn ghost" data-nav="-1">←</button>' +
@@ -99,13 +99,13 @@
       '" value="' + idx + '">' +
       '<span class="tool-note">' + (idx + 1) + " / " + snaps.length + "</span></div></div>" +
       '<div class="compare">' +
-      '<div class="stat"><div class="stat-label">池占用</div><div class="stat-value">' +
+      '<div class="stat"><div class="stat-label">显存块池占用</div><div class="stat-value">' +
       used + " / " + tr.num_blocks + '</div><div class="stat-sub">空闲块 ' + snap.free.length + "</div></div>" +
       '<div class="stat"><div class="stat-label">' + esc(sel) + " 长度</div><div class=\"stat-value\">" +
       length + " tok</div><div class=\"stat-sub\">" + table.length + " 块 · 内部浪费 " + waste + " slot</div></div>" +
       '<div class="stat"><div class="stat-label">块表（物理块号）</div><div class="stat-value">' +
       (table.length ? table.map((b) => "b" + b).join(" → ") : "—") +
-      '</div><div class="stat-sub">逻辑连续，物理可以不连续</div></div>' +
+      '</div><div class="stat-sub">块表记录块号，K/V 存在显存块中</div></div>' +
       "</div>" +
       '<div class="paged-grid">' +
       '<div class="pane"><h4 class="mini-title">逻辑 token（' + esc(sel) + "）</h4>" +
@@ -113,7 +113,7 @@
       '<p class="note">每个 chip 是一个逻辑位置；按 ' + tr.block_size + " 个一组落进块。</p></div>" +
       '<div class="pane"><h4 class="mini-title">block table（点行高亮物理块）</h4>' +
       '<div class="seqcards">' + seqCards + "</div></div>" +
-      '<div class="pane"><h4 class="mini-title">物理块池（8 块）</h4>' +
+      '<div class="pane"><h4 class="mini-title">GPU 显存中的 KV 块池（' + tr.num_blocks + ' 块）</h4>' +
       '<div class="blockpool" style="grid-template-columns: repeat(4, 1fr)">' + pool + "</div>" +
       '<p class="note">绿色 = 被请求占用；灰 = 空闲；黄 = 本事件新分配；蓝框 = 当前选中序列的块' +
       (reused.size ? "；橙框 = 本次复用的块 b" + [...reused].join("/b") : "") + "。</p></div>" +

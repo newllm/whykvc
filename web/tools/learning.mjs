@@ -90,6 +90,11 @@ export async function checkLearning(cases, mode) {
     const sections = main.querySelectorAll(".kv-sec, h2.sec-title").length;
     const expected = entries.find(entry => entry.view === ch).sections || data[ch].steps;
     check(sections === expected.length, ch + " expected " + expected.length + " sections, rendered " + sections);
+    if (ch === "paged") {
+      const intro = main.querySelector(".kv-sec").textContent;
+      check(["GPU 显存", "主机内存", "KV 卸载"].every(term => intro.includes(term)), "paged memory tiers");
+      check(main.querySelector(".paged-grid").textContent.includes("GPU 显存"), "paged pool location");
+    }
     if (ch === "engine") {
       const headers = [...main.querySelectorAll(".engine-compare th")].map(el => el.textContent);
       check(["vLLM", "SGLang", "llama.cpp"].every(name => headers.includes(name)), "engine columns");

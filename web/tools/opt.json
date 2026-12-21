@@ -276,7 +276,7 @@
   },
   "paged": {
     "title": "4 · PagedAttention：把 KV 当成虚拟内存来管",
-    "lead": "PagedAttention 不是单个 attention kernel 的优化，而是引擎层的显存管理：KV 按 block 分配、用 block table 做逻辑到物理映射，从而消除外部碎片、支持跨请求共享，并让 different-length 请求可以连续批处理。",
+    "lead": "以独显推理为例，PagedAttention 借用虚拟内存的分页思路，按块管理 GPU 显存中的 KV cache。引擎维护映射，attention 算子按表读块。若希望把 KV 保存到主机内存，还需另行启用卸载。",
     "points": [
       {
         "name": "block table",

@@ -79,7 +79,7 @@ python3 -m http.server 8000
 | [llama.cpp](index.html#llamacpp/think) | 六节，从 GGUF 和启动参数检查设备放置与等分槽位余量 |
 | ① KV cache 章 | **三段式**（猜猜看 → 探索 → 我问你答）：14 步代码高亮 + 双栏生成播放 + 缓存网格 + 掩码；猜猜看 3 题 + 前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考 |
 | ② Prefix cache 章 | **三段式**：16 步探索 + 三场景（共享前缀 / 池子不足 LRU / 相同 token 不同位置）请求时间线、块池、哈希链、引用计数与淘汰；第 11 步内嵌「多次提问」多轮/多请求模拟器 |
-| ③ PagedAttention 章 | **三段式**：15 步 + 逻辑 token → block table → 物理块池，可播放 append/free/reuse，块内 slot 与内部碎片；猜猜看/探索/我问你答 |
+| ③ PagedAttention 章 | **三段式**：15 步 + 逻辑 token → block table → GPU 显存块池，区分主机侧分配记录与可选的 KV 卸载，可播放 append/free/reuse，块内 slot 与内部碎片；猜猜看/探索/我问你答 |
 | ④ LMCache 章 | 三段式章节：猜猜看 3 题 → 探索 9 节（为什么 KV 需要外置缓存、**KV cache 管理层**而非推理引擎、与 vLLM prefix cache 的区别、**L1/L2 分层存储**（L1→GPU 走 CUDA IPC/PCIe）、KV 传输与 PD 分离、**CacheGen（MP 尚 coming soon）/ CacheBlend**、**KV 复用回本计算器**、仿真代码、自查与来源）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠）；`example/lmcache_sim.py` 在 build 期运行并内嵌真实输出；现状按 2026 v0.5.x MP 架构（RequestServer 默认 gRPC；SGLang 走 LMCacheUnifiedRadixCache）讲，论文期与来源在 `check.refs` |
 | ⑤ Mooncake 章 | 三段式章节：猜猜看 3 题 → 探索 9 节（为什么把 KVCache 当一等公民、**FAST'25 论文 → 2026 基础设施**的 Conductor 角色演进、**Mooncake Store**（Master 管目录、客户端直传）、**Transfer Engine**（多 NIC 聚合与拓扑感知）、调度（PD 配比 / cache-aware 路由 / early rejection）、复用的账（命中率、KV 字节）、**P/D 配比 × 命中率计算器**、仿真代码、自查与来源）→ 我问你答：前后对照 + 易错红线 + 归因 + 一句话总结 + 快问快答 + 开放思考（参考默认折叠）；`example/mooncake_sim.py` 在 build 期运行并内嵌真实输出；论文数字与 2026 口径分开标注，来源在 `check.refs` |
 | ⑥ [SGLang HiCache](index.html#hicache/think) | 先猜换实例能否复用，再读 8 节。第 3 节介绍 Mooncake Store 接入，第 5 节比较六种分布、四档带宽下的取回和重算耗时。实验由 `example/hicache_sim.py` 生成，附自测与参考资料。 |

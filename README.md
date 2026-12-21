@@ -15,7 +15,7 @@
 
 自回归生成时，第 `t` 个 token 的 attention 需要前 `t-1` 个 token 的 K/V。不缓存，每生成一个 token 都要把整段前缀的 K/V 重算一遍，总计算量随生成长度平方增长；缓存后每步只算新 token，总计算量线性增长。
 
-再往上一层：多个请求常常共享同一段 prompt 前缀。每个请求都重新 prefill 这段前缀，同样的计算就会重复很多次——这是 prefix cache 要消除的浪费；PagedAttention 再把 KV 切成固定块，用 block table 管理物理显存。
+再往上一层：多个请求常常共享同一段 prompt 前缀。每个请求都重新 prefill 这段前缀，同样的计算就会重复很多次——这是 prefix cache 要消除的浪费；在独显推理中，PagedAttention 把 GPU 显存里的 KV 切成固定大小的块，用块表定位。引擎可以在 CPU 侧维护块号。要把实际的 K/V 缓存在主机内存中，还需另行配置 KV 卸载。
 
 ## 快速开始
 

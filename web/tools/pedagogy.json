@@ -876,7 +876,7 @@
             "LLM 权重"
           ],
           "answer": 0,
-          "why": "block table 是 per-sequence 的索引：第 i 个逻辑块放在哪个物理块。K/V 本身在物理块池里。",
+          "why": "block table 记录逻辑块对应的物理块号。在独显推理中，GPU 根据块号读取显存里的 K/V。CPU 侧也能维护这些编号，无需在主机内存中保存对应的 K/V。",
           "step": 3
         },
         {
@@ -902,12 +902,16 @@
         },
         {
           "q": "内部碎片从哪里来？怎么减少？",
-          "ref": "最后一块常常用不满（length % block_size 个空 slot）；换更小的 block_size 能减少浪费，但块表/管理开销变大。"
+          "ref": "最后一块常常用不满（空 slot 数为 (block_size − length % block_size) % block_size）；换更小的 block_size 能减少浪费，但块表/管理开销变大。"
+        },
+        {
+          "q": "服务器只加了主机内存，GPU 显存和配置都没变。为什么能同时解码的长请求没有变多？",
+          "ref": "PagedAttention 按块管理显存中的 KV。加主机内存不会扩大 GPU 块池。另行启用 KV 卸载后，主机内存可保留更多历史，恢复时仍需要显存空间和传输时间。"
         }
       ],
       "summary": {
-        "brief": "PagedAttention：物理块池 + 每请求 block table。逻辑连续、物理乱序；append 按 length 落块，gather 按块表收集，释放回池复用。",
-        "detail": "BlockPool 用空闲列表分配；Sequence 维护 block_table 和 length；append 写块内 slot，gather 按表取块拼回 token 顺序；碎片来自最后一块的未用 slot。"
+        "brief": "在独显推理中，PagedAttention 用每个请求的块表定位 GPU 显存中的 KV 块，逻辑连续的 token 可以分散存放。",
+        "detail": "主机内存里的分配记录只需保存块号等元数据。示例中 append 写入块内槽位，gather 按块表还原顺序，释放的块可以复用。若启用 KV 卸载，还可以在主机内存中保存实际的 K/V，命中后再恢复到显存。"
       },
       "attribution": [
         {
