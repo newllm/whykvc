@@ -182,8 +182,8 @@
       },
       {
         "view": "engine",
-        "title": "推理引擎",
-        "note": "vLLM / SGLang / llama.cpp",
+        "title": "推理引擎总览",
+        "note": "请求生命周期与三款引擎对比",
         "type": "doc",
         "sections": [
           "why",
@@ -200,9 +200,8 @@
         ],
         "menu": [
           {
-            "short": "推理引擎",
-            "description": "连续批处理、RadixAttention、HiCache 与 GGUF",
-            "title": "推理引擎：vLLM / SGLang / llama.cpp"
+            "short": "引擎总览",
+            "description": "调度、KV 容量与引擎选型"
           }
         ],
         "level": "进阶",
@@ -212,6 +211,84 @@
           "gpu"
         ],
         "goal": "对照三款引擎的请求调度、前缀复用和部署条件，解释一次选型。"
+      },
+      {
+        "view": "vllm",
+        "title": "vLLM",
+        "note": "分页分配与前缀复用",
+        "type": "doc",
+        "sections": [
+          "why",
+          "runtime",
+          "mechanism",
+          "calc",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "vLLM",
+            "description": "分页分配与前缀复用"
+          }
+        ],
+        "level": "进阶",
+        "minutes": 25,
+        "requires": [
+          "engine"
+        ],
+        "goal": "从多个请求的块表算出物理 KV 占用，解释前缀复用对排队和首字的影响。"
+      },
+      {
+        "view": "sglang",
+        "title": "SGLang",
+        "note": "RadixAttention 与多轮会话",
+        "type": "doc",
+        "sections": [
+          "why",
+          "runtime",
+          "mechanism",
+          "calc",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "SGLang",
+            "description": "RadixAttention 与多轮会话"
+          }
+        ],
+        "level": "进阶",
+        "minutes": 25,
+        "requires": [
+          "engine"
+        ],
+        "goal": "找出两次请求的分叉点，判断续聊命中受输入还是缓存位置限制。"
+      },
+      {
+        "view": "llamacpp",
+        "title": "llama.cpp",
+        "note": "GGUF 与单机部署",
+        "type": "doc",
+        "sections": [
+          "why",
+          "runtime",
+          "mechanism",
+          "calc",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "llama.cpp",
+            "description": "GGUF 与单机部署"
+          }
+        ],
+        "level": "进阶",
+        "minutes": 25,
+        "requires": [
+          "engine"
+        ],
+        "goal": "拆分权重和 KV 预算，判断给定并发下输入和输出能否装入单个槽位。"
       }
     ],
     "tools": [
@@ -364,7 +441,8 @@
         "minutes": 30,
         "requires": [
           "prefix",
-          "mooncake"
+          "mooncake",
+          "sglang"
         ],
         "goal": "比较保留本地命中时，等待 Mooncake Store 和重算剩余前缀各需多久。"
       },

@@ -1,8 +1,8 @@
 {
-  "kicker": "术语参考 · 19 章",
-  "title": "名词表：一次查完 19 章的专有名词与缩写",
-  "lead": "按探索阅读的顺序，把 19 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
-  "note": "术语按「最相关的那一章」归类；同一个词在别的章出现时，只解释本章语境下的含义。想回到上下文，点每组右上角的「去读这一章」。",
+  "kicker": "主线课程 · 22 章",
+  "title": "名词表",
+  "lead": "按名称、缩写或解释搜索。点「去读这一章」回到对应课程。",
+  "note": "",
   "groups": [
     {
       "id": "gpu",
@@ -519,7 +519,7 @@
     {
       "id": "engine",
       "chapter": "engine",
-      "title": "推理引擎",
+      "title": "推理引擎总览",
       "kicker": "认识 LLM · 第 4 章",
       "intro": "vLLM 与 SGLang 常用于 GPU 推理服务，llama.cpp 面向单机 / 端侧的 CPU+GPU 混合；KV 容量与带宽是共同约束。",
       "terms": [
@@ -597,6 +597,153 @@
           "term": "slots",
           "en": "槽位",
           "desc": "llama.cpp 的并发槽位（-np）；-kvu 让所有槽共享统一 KV buffer。"
+        }
+      ]
+    },
+    {
+      "id": "vllm",
+      "chapter": "vllm",
+      "title": "vLLM",
+      "kicker": "认识 LLM · 第 5 章",
+      "intro": "从多个请求的块表算出物理 KV 占用，解释前缀复用对排队和首字的影响。",
+      "terms": [
+        {
+          "term": "APC",
+          "en": "Automatic Prefix Caching",
+          "desc": "自动查找可复用的完整前缀块。"
+        },
+        {
+          "term": "block table",
+          "en": "块表",
+          "desc": "逐请求记录逻辑块到物理块的映射。"
+        },
+        {
+          "term": "物理块",
+          "en": "Physical block",
+          "desc": "块池中的实际存储单元，可以被多个请求引用。"
+        },
+        {
+          "term": "尾块",
+          "en": "Tail block",
+          "desc": "序列的最后一块，未写满时还有可写位置。"
+        },
+        {
+          "term": "活跃引用",
+          "en": "Active reference",
+          "desc": "在场请求仍依赖某个块的记录。"
+        },
+        {
+          "term": "抢占",
+          "en": "Preemption",
+          "desc": "资源紧张时暂停部分请求，之后恢复或重算。"
+        },
+        {
+          "term": "vllm serve",
+          "en": "服务命令",
+          "desc": "从指定模型启动推理服务。"
+        },
+        {
+          "term": "Maximum concurrency",
+          "en": "最大并发估计",
+          "desc": "按给定序列长度和 KV 容量估计的并发数。"
+        }
+      ]
+    },
+    {
+      "id": "sglang",
+      "chapter": "sglang",
+      "title": "SGLang",
+      "kicker": "认识 LLM · 第 6 章",
+      "intro": "找出两次请求的分叉点，判断续聊命中受输入还是缓存位置限制。",
+      "terms": [
+        {
+          "term": "RadixAttention",
+          "en": "前缀复用机制",
+          "desc": "沿基数树匹配公共 token 路径，复用已经保存的 KV。"
+        },
+        {
+          "term": "基数树",
+          "en": "Radix tree",
+          "desc": "一条边可保存多个 token 的压缩前缀树。"
+        },
+        {
+          "term": "分叉",
+          "en": "Branch",
+          "desc": "两个请求开始沿不同路径继续的地方。"
+        },
+        {
+          "term": "token ID",
+          "en": "词元编号",
+          "desc": "实际送入模型的离散编号，包含模板中的特殊标记。"
+        },
+        {
+          "term": "--page-size",
+          "en": "Page size",
+          "desc": "SGLang 单页对应的 token 数。"
+        },
+        {
+          "term": "副本",
+          "en": "Replica",
+          "desc": "分担推理请求的一个服务实例，拥有自己的本地缓存。"
+        },
+        {
+          "term": "路由",
+          "en": "Routing",
+          "desc": "决定新请求交给哪个实例处理。"
+        },
+        {
+          "term": "HiCache",
+          "en": "Hierarchical cache",
+          "desc": "让前缀复用扩展到主存和可选存储后端的机制。"
+        }
+      ]
+    },
+    {
+      "id": "llamacpp",
+      "chapter": "llamacpp",
+      "title": "llama.cpp",
+      "kicker": "认识 LLM · 第 7 章",
+      "intro": "拆分权重和 KV 预算，判断给定并发下输入和输出能否装入单个槽位。",
+      "terms": [
+        {
+          "term": "GGUF",
+          "en": "模型文件格式",
+          "desc": "封装模型张量及元数据，支持多种量化格式。"
+        },
+        {
+          "term": "Q4_K_M",
+          "en": "权重量化方案",
+          "desc": "常见的混合量化方案，文件尺寸还包含量化参数与元数据。"
+        },
+        {
+          "term": "llama-server",
+          "en": "本地推理服务",
+          "desc": "llama.cpp 提供的 HTTP 推理服务器。"
+        },
+        {
+          "term": "-ngl",
+          "en": "GPU layers",
+          "desc": "控制放到 GPU 的模型层数。"
+        },
+        {
+          "term": "-np",
+          "en": "Parallel slots",
+          "desc": "指定并行处理请求的槽位数。"
+        },
+        {
+          "term": "n_ctx_per_seq",
+          "en": "每序列上下文",
+          "desc": "核对单个序列可使用的上下文长度。"
+        },
+        {
+          "term": "--no-kv-unified",
+          "en": "独立缓冲区",
+          "desc": "关闭跨序列共享统一 KV 缓冲区。"
+        },
+        {
+          "term": "统一内存",
+          "en": "Unified memory",
+          "desc": "本章指 CPU 和 GPU 共用物理内存的设备架构。"
         }
       ]
     },

@@ -80,6 +80,7 @@ export async function checkLearning(cases, mode) {
   if (find("#pre-reset")) click("#pre-reset");
   test("pre", data.think.quiz);
   check(warning.hidden === (mode === "normal"), "storage warning");
+  const engines = ["vllm", "sglang", "llamacpp"];
   let totalSteps = 0;
   for (const ch of mode === "normal" ? order : ["kv"]) {
     await go(ch + "/think");
@@ -93,6 +94,23 @@ export async function checkLearning(cases, mode) {
       const headers = [...main.querySelectorAll(".engine-compare th")].map(el => el.textContent);
       check(["vLLM", "SGLang", "llama.cpp"].every(name => headers.includes(name)), "engine columns");
       check(main.querySelector('a[href="#hicache/5"]'), "SGLang experiment link");
+      for (const key of engines) check(main.querySelector('a[href="#' + key + '/think"]'), key + " chapter");
+    }
+    if (engines.includes(ch)) {
+      const controls = [...main.querySelectorAll(".engine-lab select")];
+      const output = find(".engine-lab output");
+      check(controls.length === 2 && find(".code-file-btn"), ch + " controls and reader");
+      for (const row of data[ch].calc.samples) {
+        controls.forEach((field, i) => {
+          field.value = row[i];
+          field.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        check(row.slice(2).every(v => output.textContent.includes(v)), ch + " sample " + row);
+      }
+      for (const expected of ["dark", "light"]) {
+        if (document.documentElement.dataset.theme !== expected) theme.click();
+        [...controls, output].forEach(contrast);
+      }
     }
     if (ch === "hicache") {
       const result = find(".hc-lab output");
@@ -144,7 +162,7 @@ export async function checkLearning(cases, mode) {
     const next = progress.questions(ch, progress.lesson(ch));
     check(next.length === 3 && new Set(next.map(q => q.reviewStep)).size === 3, ch + " unique quiz steps");
     check(find("[data-cq]").textContent.includes(next[0].options[0]), ch + " next question");
-    if (["kv", "hicache", "engine"].includes(ch)) {
+    if (["kv", "hicache", "engine", ...engines].includes(ch)) {
       const field = find("#stage-summary");
       field.value = "学习验证";
       field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -162,6 +180,7 @@ export async function checkLearning(cases, mode) {
         const text = await (await fetch(download.href)).text();
         check(text.includes("学习验证") && text.includes("## 本章内容"), "Markdown content");
         if (ch === "hicache") check(text.includes("Mooncake Store") && text.includes("hicache_sim.py"), "HiCache export");
+        if (engines.includes(ch)) check(text.includes(ch + "_sim.py") && text.includes(data[ch].calc.title), ch + " export");
         if (ch === "engine") check(text.includes("RadixAttention") && text.includes("llama.cpp"), "engine export");
       } finally {
         document.removeEventListener("click", capture, true);

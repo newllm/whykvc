@@ -3,7 +3,7 @@
   const { catalog, chapterLink, guide } = LK.library;
   const paths = [
     ["AI 初学者", "gpu transformer anatomy kv"],
-    ["推理引擎开发", "kv prefix paged engine opt"],
+    ["推理引擎开发", "kv prefix paged engine vllm sglang llamacpp opt"],
     ["AI 基础设施", "gpu npu cuda nccl ecn"],
     ["KVCache 系统", "prefix paged lmcache mooncake hicache kveval"],
     ["模型部署", "calc opt engine kveval cost"],

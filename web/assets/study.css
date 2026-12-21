@@ -61,6 +61,7 @@
 .topic-experiment { background: var(--panel); padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
 .topic-experiment select { background: var(--bg); color: var(--fg); border: 1px solid var(--dim); padding: 6px; border-radius: 5px; }
 .topic-experiment output { display: block; color: var(--green); font-weight: 600; }
+.engine-lab output { display: flex; flex-wrap: wrap; gap: 4px 20px; font-variant-numeric: tabular-nums; }
 .topic-terms { display: grid; grid-template-columns: minmax(25%,max-content) 1fr; gap: 8px 18px; }
 .topic-terms dt { color: var(--accent); overflow-wrap: anywhere; }
 .topic-terms dd { margin: 0; }

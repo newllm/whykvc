@@ -1,6 +1,6 @@
 # whykvc 交互式阅读器 · 设计稿
 
-<!-- course-stats --> 共 37 章 · 301 个探索小节 · 428 个术语
+<!-- course-stats --> 共 40 章 · 319 个探索小节 · 452 个术语
 
 把「阅读导图」和「示例代码」合并成同一个页面：**左侧步骤导航（可收缩）、右侧上代码 / 下讲解（上下阅读），底部保留前后步与计数器**，每一步都能看到「代码执行到哪一行、内部状态变成什么样」，还能改参数、看计数器、回放动画。
 
@@ -35,7 +35,7 @@
 
 ## 3. 信息架构
 
-当前入口顺序是「猜猜看 → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎） → 显存计算器 / 名词表（顶栏「工具」） → 认识 KVCache（七章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / HiCache / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 反馈」；多次提问与归因不再单独成页：
+当前入口顺序是「猜猜看 → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎总览 / vLLM / SGLang / llama.cpp） → 工具 → 显存计算器 / 顶栏名词表 → 认识 KVCache（七章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / HiCache / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 反馈」；多次提问与归因不再单独成页：
 
 | 视图 | 作用 | 内容来源 |
 | --- | --- | --- |
@@ -91,7 +91,7 @@
 用户需要先知道「这次学的是哪个 LLM、跑在什么 GPU 上」，否则后面的显存/带宽数字没有着力点。
 
 - **本次学习设定**（猜猜看页顶部）：锚点 LLM Qwen3-Coder-30B-A3B 的规格卡（30.53B / 3.35B 激活、48 层、hidden 2048、32/4 头、128 expert、256K 上下文、96 KiB/token、Q4 18.5 GB）；GPU 可选 RTX 4090/RTX PRO 6000 96GB/RTX 6000D 84GB/5090、A100 80GB、Apple M2 16GB，展示显存/带宽/BF16 算力/PCIe，并实时给出「Q4 + 32K KV + 运行时 ≈ 23 GB → 能否跑、decode 理论上限、prefill 计算下限」。
-- **学习路线图**（猜猜看页）：5 个阶段（GPU → LLM → KVCache → 推理网络 → 优化）的纵向路线，19 个章节节点直接跳到 `#<chapter>/think`（KVCache 阶段七章：单请求 / Prefix / Paged / LMCache / Mooncake / HiCache / KV 系统评估；路线图标「核心 5 站 · 约 3 小时 · 进阶 15 章」），显存计算器作为工具链接；节点按 `lessons.<ch>.summary` 显示 ✓，阶段显示完成数；放在学习设定之后、前测之前。
+- **学习路线图**（猜猜看页）：5 个阶段（GPU → LLM → KVCache → 推理网络 → 优化）的纵向路线，22 个章节节点直接跳到 `#<chapter>/think`（KVCache 阶段七章：单请求 / Prefix / Paged / LMCache / Mooncake / HiCache / KV 系统评估；路线图标「核心 5 站 · 约 3 小时 · 进阶 15 章」），显存计算器作为工具链接；节点按 `lessons.<ch>.summary` 显示 ✓，阶段显示完成数；放在学习设定之后、前测之前。
 - **前测（评分）**：10 题，选完点提交才显示对错和解释；分数存 `localStorage`，作为基线。避免「边做边看答案」。
 - **后测（评分）**：同概念换问法的 10 题，提交后生成反馈。
 - **问题两层**：每题都有「考什么」一句话概要 + 可展开的「背景 / 怎么想」详细描述，帮助理解题意但不泄露答案。
@@ -124,9 +124,9 @@
 - **测评**：修正后测 b2（8-token prompt + 7 个新 token → 8 + 6 = 14）；前/后测的 `detail` 改写为「背景 / 怎么想」，不出现正确选项原文；选项在题库中打散，避免答案集中在 A/B；每章章节测验扩到 3 题并新增 `section` 字段，覆盖不同小节，删掉与 think 题重复的题目。
 - **完成门槛（v3.3 已取消）**：v2.9 曾要求归因已提交、至少 2 条反思、自己的总结、章节测验提交后才能完成；v3.3 改为全部可选（见 3.64），避免把「读完一章」变成填表任务。
 - **顺序**：反思 → 归因 → 我的总结 → 章节测验 → 参考总结 → 完成/导出；参考总结不再提前出现在测验之前。
-- **路线图**：顶部新增「KV 核心路径」（LLM 结构 → KV → Prefix → Paged → 显存计算器，约 3 小时）以及「进阶选修」说明；19 章不再等价推荐。
+- **路线图**：顶部新增「KV 核心路径」（LLM 结构 → KV → Prefix → Paged → 显存计算器，约 3 小时）以及「进阶选修」说明；22 章不再等价推荐。
 - **数字与单位**：容量内部统一 byte，展示用十进制 GB/MB；`calc.js`、`train.js`、`gpu_sim.py`、`train_sim.py` 一致；CPU 分桌面（2ch ~80 GB/s）与服务器（8ch ~400 GB/s）两档；PD 公式补齐 attention 项；CUDA 的「两个数量级」改为约 17.8×。`build.py` 的 `check_question_bank` / `check_question_numbers` / `check_sim_units` 拦截回归。
-- **测试与交互**：`.github/workflows/ci.yml` 跑 build + `node --check` + `web/tools/smoke.mjs`（59 路由 × 1440/760/390，active view / console error / 横向溢出）；修复 paged 物理块点击与复用高亮、反馈页 `stage: "summary"` 的跳转。
+- **测试与交互**：`.github/workflows/ci.yml` 跑 build + `node --check` + `web/tools/smoke.mjs`（68 路由 × 1440/760/390，active view / console error / 横向溢出）；修复 paged 物理块点击与复用高亮、反馈页 `stage: "summary"` 的跳转。
 
 ## 3.62 KV 三章改为上下阅读（v3.1）
 
@@ -135,14 +135,14 @@
 - 代码片段只保留该 step 的 `codeRanges` 行（行号沿用源文件，多个 range 按源码顺序合并）；没有代码的 step 不渲染代码块。每个 step 的交互可视化使用独立局部状态，互不共享播放位置。
 - 猜猜看底部始终有可点的「进入探索阅读」按钮（未答完为「先跳过」）；我问你答底部有「下一章」按钮；两处都不要求先作答；探索阅读的小节不放导航按钮，只显示序号和 sticky 当前进度。
 - 不做滚到底/下滑自动跳转，避免误操作；前进必须点击按钮、上一步/下一步或左侧导航。文档章节的底部上一步/下一步也能切小节；首节上一步回猜猜看，末节下一步进下一章。跳转后顶部章节菜单、左侧导航、URL hash 同步更新。
-- 按钮顺序按完整地图：GPU → NPU → CUDA → Transformer → LLM 结构 → 训练 → 推理引擎 → KV → Prefix → Paged → LMCache → Mooncake → HiCache → KV 系统评估 → 网络 → NCCL → ECN → 优化 → 评测；最后 eval 进入学习反馈。
+- 按钮顺序按完整地图：GPU → NPU → CUDA → Transformer → LLM 结构 → 训练 → 推理引擎总览 → vLLM → SGLang → llama.cpp → KV → Prefix → Paged → LMCache → Mooncake → HiCache → KV 系统评估 → 网络 → NCCL → ECN → 优化 → 评测；最后 eval 进入学习反馈。
 - ≤980px：左侧步骤导航在顶部，连续长页继续；代码片段横向可滚，不出现代码区内部纵向滚动条。
 - 验收：1440px 下 KV 探索只有一个 `.kv-main` 纵向滚动条；左侧步骤点击/滚动定位到对应 `.kv-sec`；760px 下导航折叠、长页仍可滚动；无横向溢出。
 
-## 3.63 名词表：19 章 284 词术语与缩写（v3.2）
+## 3.63 名词表：22 章 308 词术语与缩写（v3.2）
 
-- **定位**：「工具」中的「名词表」（`#glossary`），是工具页，不进入三段式；它把 19 个探索章节的专有名词、缩写和型号名收在一页（当前 19 章 284 词，含 LMCache / Mooncake / HiCache / KV 系统评估 四组），每条一句话，尽量点到该章的数字/机制。
-- **单一事实来源**：`web/tools/glossary.json` 按阅读顺序分 19 组，每组 `chapter` 指向对应章节；`build.py` 的 `build_glossary()` 注入 `data.glossary`，`check_glossary()` 硬校验：组顺序固定（`GLOSSARY_CHAPTERS`：gpu → npu → cuda → transformer → anatomy → train → engine → kv → prefix → paged → lmcache → mooncake → hicache → kveval → net → nccl → ecn → opt → eval）、覆盖全部 19 章、每组 8–18 条、术语不重复、`term/desc` 长度上限，并且每条术语（或 `aliases`）必须在该章源文件里出现过——避免名词表写成脱离教程的「小词典」。
+- **定位**：顶栏「名词表」（`#glossary`），是工具页，不进入三段式；它把 22 个探索章节的专有名词、缩写和型号名收在一页（当前 22 章 308 词，含 LMCache / Mooncake / HiCache / KV 系统评估 四组），每条一句话，尽量点到该章的数字/机制。
+- **单一事实来源**：`web/tools/glossary.json` 按阅读顺序分 22 组，每组 `chapter` 指向对应章节；`build.py` 的 `build_glossary()` 注入 `data.glossary`，`check_glossary()` 硬校验：组顺序固定（`GLOSSARY_CHAPTERS`：gpu → npu → cuda → transformer → anatomy → train → engine → vllm → sglang → llamacpp → kv → prefix → paged → lmcache → mooncake → hicache → kveval → net → nccl → ecn → opt → eval）、覆盖全部 22 章、每组 8–18 条、术语不重复、`term/desc` 长度上限，并且每条术语（或 `aliases`）必须在该章源文件里出现过——避免名词表写成脱离教程的「小词典」。
 - **渲染**：`assets/glossary.js` 生成 `.gloss-group` + `.gloss-term`；左栏复用 `assets/sectionnav.js`（200px 可折叠、滚动高亮、`whykvc.sectionnav` 记忆，key=`glossary`），分组标题用 `h2.sec-title` 供其自动收集。每组右上角「去读这一章 →」派发 `lk:navigate`，直达该章探索阅读。
 - **搜索**：顶部 sticky 搜索框（`#gloss-q`）按「术语 + 展开名 + 解释」做标点/空格无关的过滤（`Q/K/V == QKV == qkv`），逐组显示「命中 / 总数」，全局显示「匹配 M / 全部 N」；无命中的组保留标题与空状态，保证左栏小节数和滚动定位稳定。Esc 清空。
 - **样式**：两列卡片（≤980px 单列），暗/亮主题都用 `--panel/--line/--fg/--dim` 变量；搜索条在桌面 `top:0`、移动端按 `--tool-nav-h` 贴在左栏下方，避免和顶部小节条重叠。
@@ -164,7 +164,7 @@
 - **前后对照**：我问你答开头回看 3 道猜猜看题，显示你当时的选择与对错；正确答案和解释放在 `<details>` 里默认折叠，形成「学之前以为是 A，学完后知道是 B」的对照。
 - **分区收口**：前后对照 → ⚠️ 易错红线（原 2–4 个反思问题，参考折叠）→ 🧩 归因（可选）→ 📝 一句话总结（可选）→ ⚡ 快问快答（章节测验，提交后计分）→ 🧠 开放思考（每章 `lesson.open`，无标准答案，写 `openText`）→ 📚 参考总结（整块折叠）。
 - **答案默认隐藏**：前后对照答案、易错红线参考、参考总结都不是一进页面就能扫到；章节测验仍是提交后显示对错。写下的内容只在本机，完成本章不校验任何一项。
-- **完整地图默认折叠**：猜猜看页的学习路线图保留「KV 核心路径」，5 阶段 / 19 章的「完整地图 · 进阶选修」收进 `<details>`，默认不展开，避免首屏被地图占满。
+- **完整地图默认折叠**：猜猜看页的学习路线图保留「KV 核心路径」，5 阶段 / 22 章的「完整地图 · 进阶选修」收进 `<details>`，默认不展开，避免首屏被地图占满。
 - **章节导航头部**：左栏顶部显示「当前章节名 / 章节导航 / 当前 / 总数」，折叠到 36px 时只留箭头；章节名过长省略并用 `title` 保留全文。
 - **探索 → 复盘导航**：探索阅读顶部 sticky 进度条右侧、以及全部小节末尾的卡片，都提供「💬 我问你答 →」链接（`#<chapter>/reflect`）；前者随时可见，后者避免滚到底后没有出口。
 - **题库精修**：把 18 道偏定义/背诵的题改成场景或估算题（如「block table 存什么」→「block table [5,1,3] 读下标 9 去哪个块/slot」、「O(N²) 代价」→「4K→32K 分数矩阵涨几倍」），选项顺序保持分散。
@@ -181,7 +181,7 @@
 
 ## 3.67 LLM 评测：benchmark、pass@k 与 harness（v3.6）
 
-- **定位**：新增文档型三段式章节 `eval`，放在「LLM 优化」之后（同一导航组内），把「跑得多快」和「写得对不对」分开；学习路线当时变为 5 阶段 / 15 章（历史；后续加入 LMCache / Mooncake / HiCache / KV 系统评估 后为 19 章，见 §3.68–§3.69），最后 eval 进入学习反馈。
+- **定位**：新增文档型三段式章节 `eval`，放在「LLM 优化」之后（同一导航组内），把「跑得多快」和「写得对不对」分开；学习路线当时变为 5 阶段 / 15 章（历史；后续加入 LMCache / Mooncake / HiCache / KV 系统评估 及三个独立引擎章节后为 22 章，见 §3.68–§3.69），最后 eval 进入学习反馈。
 - **内容（11 节）**：性能 vs 能力 → 评测地图（函数级 / 库级 / 类级 / 仓库级 / 时间戳 / 编辑 / Agent / 通用 / 私有）→ BigCodeBench → SWE-bench → ClassEval → pass@k / resolved / Wilson 置信区间 → harness 与命令 → Qwen3-Coder-30B-A3B 分层方案 → 评测成本 → `eval_sim.py` 仿真 → 自查。
 - **三个重点 benchmark**：BigCodeBench（1,140 题 / 139 库 / 5.6 测试 / Hard 148）、SWE-bench（2,294 / 12 repo；Verified 500、Lite 300、Multilingual 300、Pro 1,865；resolved 口径；scaffold/轮数）、ClassEval（100 类 / 410 方法 / 33.1 测试；holistic/incremental/compositional）。
 - **统计与反污染**：pass@k 无偏估计 `1−C(n−c,k)/C(n,k)`（n≥k）；100 / 300 / 500 / 1,140 / 2,294 题的 95% Wilson 半宽分别为 9.6 / 5.6 / 4.4 / 2.9 / 2.0pp；LiveCodeBench / SWE-bench Live / 私有题用于降低背题效应。
@@ -189,7 +189,7 @@
 - **仿真**：`example/eval_sim.py` 纯标准库，输出 pass@k 表、Wilson 半宽、Verified vs Live 案例、评测 token/小时成本；build 期注入 `simOutput`，`check_sim_units` 校验 GB 单位，`check_question_numbers` 校验 100 题 ±9.6pp 的断言。
 - **交互**：`assets/eval.js` 渲染全部 section；`metrics` 内置 pass@k / Wilson 实验台（n / c / k 三个滑杆，pass@1、pass@k、95% CI 半宽实时更新），其余为表格与卡片；代码阅读框复用 `.train-code-head`。
 - **三段式**：`lesson.think` 3 题（pass@1 vs pass@10、Verified vs Live、100 题的置信区间）、`reflect` 3 题、`attribution` 3 卡（model / engine）、`summary` 概要 + 详细、`quiz` 3 题、`open` 1 题；quiz section 互不相同且不与 think 重复。
-- **导航与计数**：`DOC_CHAPTERS` / `DOC_SECTIONS` / `DOC_MODULES` / `DOC_RENDERERS` 加 `eval`；顶栏「LLM 优化」下拉加「LLM 评测」；`LEARNING_ORDER` 在 `opt` 后加 `eval`；`learning_views` 15 → 16；总步数 144 → 155；glossary 14 → 15 章；smoke 路由 22 → 24（`#eval`、`#eval/9`）。（以上为 v3.6 当时的计数；加入 LMCache / Mooncake / HiCache / KV 系统评估 后为 20 视图 / 193 步 / 名词表 19 章 284 词 / 59 路由 / 主线 16 份仿真，见 §3.68–§3.69。）
+- **导航与计数**：`DOC_CHAPTERS` / `DOC_SECTIONS` / `DOC_MODULES` / `DOC_RENDERERS` 加 `eval`；顶栏「LLM 优化」下拉加「LLM 评测」；`LEARNING_ORDER` 在 `opt` 后加 `eval`；`learning_views` 15 → 16；总步数 144 → 155；glossary 14 → 15 章；smoke 路由 22 → 24（`#eval`、`#eval/9`）。（以上为 v3.6 当时的计数；加入 LMCache / Mooncake / HiCache / KV 系统评估 及三个独立引擎章节后为 23 视图 / 211 步 / 名词表 22 章 308 词 / 68 路由 / 主线 19 份仿真，见 §3.68–§3.69。）
 - **验收**：`build.py`、`node --check`、smoke 的 `#eval` / `#eval/9`、`#eval/think|explore|reflect`、`#eval/2`；1440 下无 console error / 横向溢出，760 下表格横滚、卡片单列；`file://` 可开。
 
 ## 3.68 LMCache / Mooncake（认识 KVCache 第 4、5 章）
@@ -323,9 +323,17 @@ LLM 训练是三段式章节（`#train`）：猜猜看 3 题 → 探索 6 节（
 
 `#transformer` 回答「LLM 从哪来、为什么是它胜出」：RNN/LSTM 的串行与长距离限制 → 自注意力 → Transformer 块与三种架构 → 2017 至今的时间线 → 缩放定律 → 为什么 LLM 成为通用入口（统一 token 接口、自监督数据、上下文学习、硬件友好、缩放经济学、生态飞轮）→ 边界（幻觉、O(n²)、成本、专用模型仍最优）。探索 9 节 + 序列长度滑杆（注意力 N² / KV 线性）+ `example/transformer_sim.py` 账本；三段式：猜猜看 → 探索阅读 → 我问你答。
 
-### 3.9.6 推理引擎（vLLM / SGLang / llama.cpp，认识 LLM 第 4 章）
+### 3.9.6 推理引擎总览与独立章节（认识 LLM 第 4–7 章）
 
-`#engine` 回答「LLM 训练好之后，怎么变成一个能服务多请求的系统」：推理引擎的四项职责（加载与精度、KV 管理、调度与批处理、并行与分发）、一次请求的旅程（tokenize → 排队 → prefill → decode → KV 回收 → 采样返回）、vLLM（PagedAttention / 连续批处理 / prefix caching / chunked prefill / KV offloading / 张量并行与 PD 分离）、SGLang（RadixAttention / HiCache / 调度）、llama.cpp（GGUF 量化 / `-ngl` 混合执行 / slots 与连续批处理 / `-ctk/-ctv` KV 量化 / `-nkvo`、`--cache-ram`、`/slots` save/restore）、一张对比表、KV 内存账本（84 GB 卡 + host 128 GB 的驻留并发、搬运耗时、从 host 读 KV 的 decode 上限）、连续批处理 vs 静态 batch（`engine_sim.py`：40 → 28 步、48 → 68.6 tok/s）、选型、`example/engine_sim.py` 源码与输出、自查。三段式：猜猜看 3 题 → 探索 11 节 → 我问你答。
+`#engine` 保留原有 11 节及测验进度。第 3–5 节分别给出三款引擎的应用场景和独立课程入口。第 6 节对照选型，第 8 节比较连续与静态批处理，第 10 节展示 `engine_sim.py`。
+
+| 章节 | 第 4 节实验 | 适用边界 |
+| --- | --- | --- |
+| [vLLM](index.html#vllm/4) | 调整请求数与公共前缀，比较物理块数和节省的 KV | 请求错峰到达，完整块已经就绪 |
+| [SGLang](index.html#sglang/4) | 调整路径分叉点和本地可用前缀，计算剩余 prefill | 只模拟本地整页命中，远端恢复另见 HiCache |
+| [llama.cpp](index.html#llamacpp/4) | 调整总上下文与槽位数，估算每槽余量和 KV 总量 | 显式关闭统一 KV 缓冲区，按槽等分 |
+
+每章六节，各自维护预测题、反思、测验和进度。`build_engine_lab` 运行对应的 `example/*_sim.py`，解析输出前两列为实验变量，后续列为观测值。共用的 `assets/engine.js` 按所选参数查表，页面和代码阅读框共用同一次运行结果。
 
 ## 3.10 LLM 优化（下拉）
 
@@ -346,12 +354,12 @@ LLM 训练是三段式章节（`#train`）：猜猜看 3 题 → 探索 6 节（
 
 互动：瓶颈→方向选择器、FlashAttention HBM 流量对比、量化计算器（LLM/权重 bits/KV bits → 显存与 decode 加速比）、投机解码加速比滑杆。
 
-### 3.11 文档型章节（net / train / engine / nccl / cuda / ecn / gpu / npu / transformer / anatomy / opt / eval / lmcache / mooncake / hicache / kveval）
+### 3.11 文档型章节（net / train / engine / vllm / sglang / llamacpp / nccl / cuda / ecn / gpu / npu / transformer / anatomy / opt / eval / lmcache / mooncake / hicache / kveval）
 
-`net`/`train`/`engine`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`transformer`/`anatomy`/`opt`/`eval`/`lmcache`/`mooncake`/`hicache`/`kveval` 不套代码章节的上下布局 DOM，而是 `.chapter.doc-chapter` 两栏：左侧章节导航（三阶段 + 教程小节），右侧 `.doc-main > .workshop` 整篇教程。
+`net`/`train`/`engine`/`vllm`/`sglang`/`llamacpp`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`transformer`/`anatomy`/`opt`/`eval`/`lmcache`/`mooncake`/`hicache`/`kveval` 不套代码章节的上下布局 DOM，而是 `.chapter.doc-chapter` 两栏：左侧章节导航（三阶段 + 教程小节），右侧 `.doc-main > .workshop` 整篇教程。
 
-- 三阶段复用 `workshop.js` 的 `renderStageThink` 与 `renderStageReview`，lesson 存在各章 JSON（`net.json` / `train.json` / `engine.json` / `nccl.json` / `cuda.json` / `ecn.json` / `gpu.json` / `npu.json` / `transformer.json` / `anatomy.json` / `opt.json` / `eval.json` / `lmcache.json` / `mooncake.json` / `hicache.json` / `kveval.json`）的 `lesson` 字段，`build.py` 合并进 `data.lessons`。
-- 探索阶段渲染整篇教程；左栏步骤来自教程的 `h2.sec-title`（net 7 / train 6 / engine 10 / nccl 9 / cuda 9 / ecn 10 / gpu 10 / npu 8 / transformer 9 / anatomy 10 / opt 11 / eval 11 / lmcache 9 / mooncake 9 / kveval 11 节），点击滚到对应 `h2`，滚动时用 `currentDocIndex` 同步 active、计数和 `exploreMax`；URL 用 `#<chapter>/N` 记录当前小节。
+- 三阶段复用 `workshop.js` 的 `renderStageThink` 与 `renderStageReview`，lesson 存在各章 JSON（`net.json` / `train.json` / `engine.json` / `vllm.json` / `sglang.json` / `llamacpp.json` / `nccl.json` / `cuda.json` / `ecn.json` / `gpu.json` / `npu.json` / `transformer.json` / `anatomy.json` / `opt.json` / `eval.json` / `lmcache.json` / `mooncake.json` / `hicache.json` / `kveval.json`）的 `lesson` 字段，`build.py` 合并进 `data.lessons`。
+- 探索阶段渲染整篇教程；左栏步骤来自教程的 `h2.sec-title`（net 7 / train 6 / engine 11 / vllm 6 / sglang 6 / llamacpp 6 / nccl 9 / cuda 9 / ecn 10 / gpu 10 / npu 8 / transformer 9 / anatomy 10 / opt 11 / eval 11 / lmcache 9 / mooncake 9 / kveval 11 节），点击滚到对应 `h2`，滚动时用 `currentDocIndex` 同步 active、计数和 `exploreMax`；URL 用 `#<chapter>/N` 记录当前小节。
 - 没有代码 pane / 可视化 pane / 底部 timeline；切换 stage 时右侧内容整体替换，和 KV 章的三段式节奏一致。
 - 各章的「仿真代码」小节把 `example/<chapter>_sim.py` 用 codeview 嵌入，并内联 `build.py` 运行出的真实 stdout；纯标准库，不依赖 NCCL / torch。
 - LMCache / Mooncake / HiCache / KV 系统评估 的 `check.refs` 是来源清单（论文 / 官方文档 / GitHub / 评估工具），正文里的历史—现状表述与数字口径要和 refs 对齐（见 §3.68、§3.69）；三章的交互计算器在 `calc` 小节内，不另开可视化 pane；三章 `think` 都带 `step` 映射、`open` 开放思考 1 题，全部可选。
@@ -377,11 +385,11 @@ LLM 训练是三段式章节（`#train`）：猜猜看 3 题 → 探索 6 节（
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「工具」包含显存计算器、名词表、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。桌面触发按钮带当前项，≤760px 隐藏附加文字，课程分组由三列改为两列。菜单同步 aria-current、aria-expanded，支持方向键和 Home/End，按 Esc 返回触发按钮，选中或点击外部关闭。
+顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「名词表」是独立的顶栏按钮。「工具」包含显存计算器、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。桌面触发按钮带当前项，≤760px 隐藏附加文字，课程分组由三列改为两列。菜单同步 aria-current、aria-expanded，支持方向键和 Home/End，按 Esc 返回触发按钮，选中或点击外部关闭。
 
 移动端（< 980px）：左侧导航默认收起成 38px 轨道；展开后章节排成 3 列、三阶段排成 3 列（隐藏进度文字、保留完成打勾），步骤列表限高滚动；KV 代码区默认折叠成抽屉（header 45px，展开 42vh），可视化与讲解上下堆叠；`net`/`train` 是导航在上、教程内容占剩余高度（`auto minmax(0,1fr)`），底部无 timeline。
 
-KV 三章探索：200px 步骤导航 + 右侧连续长页（每节内联代码/讲解/可视化）；`transformer`/`anatomy`/`net`/`train`/`engine`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt`/`eval`/`lmcache`/`mooncake`/`hicache`/`kveval`：200px 章节导航 + 整篇教程两栏（无代码 pane）；显存计算器仍是工具，200px 小节导航 + 正文。导航 sticky 且可折叠到 36px（同宽、同底色、同折叠按钮）；≤980px 默认收起成正文顶部条，展开后列表限高滚动，正文表格可横向滚动。
+KV 三章探索：200px 步骤导航 + 右侧连续长页（每节内联代码/讲解/可视化）；`transformer`/`anatomy`/`net`/`train`/`engine`/`vllm`/`sglang`/`llamacpp`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt`/`eval`/`lmcache`/`mooncake`/`hicache`/`kveval`：200px 章节导航 + 整篇教程两栏（无代码 pane）；显存计算器仍是工具，200px 小节导航 + 正文。导航 sticky 且可折叠到 36px（同宽、同底色、同折叠按钮）；≤980px 默认收起成正文顶部条，展开后列表限高滚动，正文表格可横向滚动。
 
 ## 5. 交互设计（逐章）
 
@@ -475,7 +483,7 @@ KV 三章探索：200px 步骤导航 + 右侧连续长页（每节内联代码/�
 
 由 build.py 输出 `web/data/traces.js`（`window.LK_TRACES`）。仅缺少 torch 本身时回退到公式，真实运行中的异常和 logits 偏差超限会阻止写入。提交版本用 `python3 -S web/tools/build.py` 在标准库环境生成，独立周检使用 CPU PyTorch 验证真实路径。构建按内容摘要更新 index.html 资源版本，Pages 发布前验证生成物、语法和浏览器行为。
 
-学习进度与笔记各自维护最近一次 JSON 快照。任一键读写失败后，该键在当前页面只读写内存，并显示刷新风险。Chrome 临时配置覆盖正常读写、刷新恢复、写入超额和读取受限，测试全部 37 章、Markdown 下载和双主题。KV 系统评估按 8 个容量点、2 组带宽和预填充参数核对 Python 与浏览器结果。
+学习进度与笔记各自维护最近一次 JSON 快照。任一键读写失败后，该键在当前页面只读写内存，并显示刷新风险。Chrome 临时配置覆盖正常读写、刷新恢复、写入超额和读取受限，测试全部 40 章、Markdown 下载和双主题。KV 系统评估按 8 个容量点、2 组带宽和预填充参数核对 Python 与浏览器结果。
 
 性能日志记录首次加载和路由切换至两帧后的时间，排除额外的稳定等待。按视口汇总 P95 和最慢路由。加载超过 3 秒或单路由超过 1 秒只提示排查，避免机器速度影响功能验收。
 
@@ -514,7 +522,7 @@ example/*.py ──collect_traces.py──► traces ──┘
 
 - `data.js` 是生成物，提交进仓库；`index.html` 双击可用。
 - 构建时做校验：每个 `codeRef` 能解析、每个 `docRef` 有对应标题、trace 的 step id 与 `steps.json` 一一对齐、第 1 章计数器与 `print_summary` 的断言值一致。
-- 文档型章节（`transformer` / `anatomy` / `net` / `train` / `engine` / `nccl` / `cuda` / `ecn` / `gpu` / `npu` / `opt` / `eval` / `lmcache` / `mooncake` / `hicache` / `kveval`）：`build_doc_sim(<chapter>)` 读取 `web/tools/<chapter>.json`，运行 `example/<chapter>_sim.py` 把 stdout 注入 `simOutput`，并把 JSON 的 `lesson` 合并进 `data.lessons`；LMCache / Mooncake / HiCache / KV 系统评估 的来源与模型清单留在各自 `check.refs` / `model`（`kveval` 的 `hitCurve` 与 sim 一致），构建期不抓网；`build_glossary()` 读取 `glossary.json`，`check_glossary()` 按 `GLOSSARY_CHAPTERS` 校验 19 章分组顺序与术语出处（19 章 284 词）。
+- 文档型章节（`transformer` / `anatomy` / `net` / `train` / `engine` / `vllm` / `sglang` / `llamacpp` / `nccl` / `cuda` / `ecn` / `gpu` / `npu` / `opt` / `eval` / `lmcache` / `mooncake` / `hicache` / `kveval`）：`build_doc_sim(<chapter>)` 读取 `web/tools/<chapter>.json`，运行 `example/<chapter>_sim.py` 把 stdout 注入 `simOutput`，并把 JSON 的 `lesson` 合并进 `data.lessons`；LMCache / Mooncake / HiCache / KV 系统评估 的来源与模型清单留在各自 `check.refs` / `model`（`kveval` 的 `hitCurve` 与 sim 一致），构建期不抓网；`build_glossary()` 读取 `glossary.json`，`check_glossary()` 按 `GLOSSARY_CHAPTERS` 校验 22 章分组顺序与术语出处（22 章 308 词）。
 - 文档改动后重跑 `python3 web/tools/build.py`；CI 加 `--check` 可防漂移。
 
 ## 8. 技术栈与目录
@@ -543,7 +551,7 @@ web/
 │   ├── npu.js / npu.css   # NPU 与国产算力
 │   ├── transformer.js / transformer.css  # Transformer 与 LLM
 │   ├── opt.js / opt.css   # LLM 优化
-│   ├── engine.js          # 推理引擎：vLLM / SGLang / llama.cpp 对比、KV 账本、连续批处理
+│   ├── engine.js          # 推理引擎总览与三款引擎独立章节、KV 账本、连续批处理
 │   ├── eval.js            # LLM 评测：benchmark 地图、pass@k / Wilson、harness 与成本
 │   ├── lmcache.js / lmcache.css  # LMCache：KV cache 管理层、分层复用、回本计算器
 │   ├── mooncake.js / mooncake.css # Mooncake：Transfer Engine / Store / Conductor 演进、P/D 配比
@@ -563,7 +571,7 @@ web/
     ├── steps.json / steps.prefix.json / steps.paged.json
     ├── pedagogy.json / anatomy.json
     ├── net.json / train.json
-    ├── engine.json / eval.json
+    ├── engine.json / vllm.json / sglang.json / llamacpp.json / eval.json
     ├── nccl.json / cuda.json / ecn.json / gpu.json / npu.json / transformer.json / opt.json
     ├── lmcache.json / mooncake.json / hicache.json / kveval.json
     └── glossary.json      # 主线与专题术语（构建校验出处）
@@ -633,4 +641,4 @@ web/
 5. 960px 以下布局可用，键盘可完成全部步进操作；KV 代码抽屉可展开/收起。
 6. 每章总结页的章节测验可提交、计分、重做；学习反馈显示各章得分。
 7. 「导出 Markdown」下载的文件包含参考总结、我的总结、反思/归因、测验与整章内容。
-8. LMCache / Mooncake 各 9 节、HiCache 8 节、KV 系统评估 11 节；四章的 `calc` 交互、sim 输出、`think` 的 `step` 映射与 `open` 开放思考可用，`check.refs` / `model` 标明来源与边界；`#lmcache/6`、`#mooncake/7`、`#hicache/5`、`#kveval/9` 深链、章节测验与完成本章可走通；学习反馈显示 193 步 / 20 个学习视图；名词表 19 章 284 词（`GLOSSARY_CHAPTERS` 含四章）。
+8. LMCache / Mooncake 各 9 节、HiCache 8 节、KV 系统评估 11 节；四章的 `calc` 交互、sim 输出、`think` 的 `step` 映射与 `open` 开放思考可用，`check.refs` / `model` 标明来源与边界；`#lmcache/6`、`#mooncake/7`、`#hicache/5`、`#kveval/9` 深链、章节测验与完成本章可走通；学习反馈显示 211 步 / 23 个学习视图；名词表 22 章 308 词（`GLOSSARY_CHAPTERS` 含四章）。

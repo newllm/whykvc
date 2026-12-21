@@ -40,12 +40,23 @@ export async function checkStudy() {
   await go("#eval/reflect");
   click(".view.active #stage-next-chapter");
   check(location.hash === "#feedback", "core ends at feedback");
-  await go("#glossary");
+  const glossaryTab = '#tabs > [data-view="glossary"]';
+  click(glossaryTab);
+  await settle();
+  check(location.hash === "#glossary" && $(glossaryTab).getAttribute("aria-current") === "true" &&
+    !$('#menu-tools [data-view="glossary"]'), "standalone glossary");
+  check($(glossaryTab).getBoundingClientRect().right <= $("#study-open").getBoundingClientRect().left, "glossary overlap");
   const core = document.querySelectorAll(".view.active .gloss-term").length;
   check(core === window.LK_DATA.glossary.groups.reduce((n, g) => n + g.terms.length, 0), "core glossary");
   click("#gloss-scope");
   check(document.querySelectorAll(".view.active .gloss-term").length === window.LK_DATA.courseStats.terms, "extended glossary");
   click("#gloss-scope");
+  change($("#gloss-q"), "RadixAttention");
+  check($("#gloss-sglang .gloss-term:not([hidden])"), "engine glossary search");
+  change($("#gloss-q"), "");
+  click("#gloss-sglang .gloss-go");
+  await settle();
+  check($("#view-sglang.active.stage-explore") && !$(glossaryTab).classList.contains("active"), "glossary to SGLang");
   await go("#kv/4");
   const box = $(".view.active .kv-main");
   box.scrollTop += 132;

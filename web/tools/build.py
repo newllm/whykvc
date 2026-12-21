@@ -406,8 +406,15 @@ def build_opt() -> dict:
     return build_doc_sim("opt")
 
 
-def build_engine() -> dict:
-    return build_doc_sim("engine")
+def build_engine_lab(key: str) -> dict:
+    """The first two output columns are controls, the rest are displayed results."""
+    spec = build_doc_sim(key)
+    headers, *rows = [line.split(" | ") for line in spec["simOutput"].splitlines()]
+    assert len(headers) > 2 and all(len(row) == len(headers) for row in rows), key
+    axes = [set(row[i] for row in rows) for i in (0, 1)]
+    assert all(len(axis) == 3 for axis in axes) and len(rows) == len({tuple(r[:2]) for r in rows}) == 9, key
+    spec["calc"].update(headers=headers, samples=rows)
+    return spec
 
 
 def build_eval() -> dict:
@@ -660,7 +667,7 @@ def check_question_numbers(data: dict) -> None:
 
 def check_sim_units(data: dict) -> None:
     """The generated sim stdout must use decimal GB, not mislabeled GiB."""
-    for ch in ("gpu", "train", "transformer", "engine", "eval", "lmcache", "mooncake", "hicache", "kveval"):
+    for ch in ("gpu", "train", "transformer", "engine", "vllm", "llamacpp", "eval", "lmcache", "mooncake", "hicache", "kveval"):
         out = data[ch].get("simOutput", "")
         assert "GB" in out, f"{ch}: simOutput should use GB"
         assert "GiB" not in out, f"{ch}: simOutput still contains GiB"
@@ -774,7 +781,10 @@ def main() -> None:
         "npu": build_npu(),
         "transformer": build_transformer(),
         "opt": build_opt(),
-        "engine": build_engine(),
+        "engine": build_doc_sim("engine"),
+        "vllm": build_engine_lab("vllm"),
+        "sglang": build_engine_lab("sglang"),
+        "llamacpp": build_engine_lab("llamacpp"),
         "eval": build_eval(),
         "lmcache": build_lmcache(),
         "mooncake": build_mooncake(),

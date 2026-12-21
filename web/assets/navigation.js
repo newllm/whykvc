@@ -1,4 +1,5 @@
 window.LK.createMenus = function ({ ALL_CHAPTERS, chapterStepIndex }) {
+  const directTabs = document.querySelectorAll("#tabs > [data-view]");
   const navGroups = Array.from(document.querySelectorAll("#tabs [data-nav-group]")).map((root) => {
     const trigger = root.querySelector("[data-nav-trigger]");
     const label = root.querySelector("[data-nav-label]");
@@ -63,6 +64,11 @@ window.LK.createMenus = function ({ ALL_CHAPTERS, chapterStepIndex }) {
   }
 
   function syncNavGroups(view) {
+    directTabs.forEach(tab => {
+      const active = tab.dataset.view === view;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-current", String(active));
+    });
     let stepNo = null;
     if (ALL_CHAPTERS.includes(view)) {
       stepNo = chapterStepIndex(view) + 1;

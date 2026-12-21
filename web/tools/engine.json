@@ -1,6 +1,6 @@
 {
   "kicker": "学习章节 · 认识 LLM · 推理引擎",
-  "title": "推理引擎：vLLM、SGLang 与 llama.cpp",
+  "title": "推理引擎总览",
   "lead": "一份代码库要回答一百个问题。你会在笔记本上运行，还是给团队提供 GPU 服务？把首个请求、重复前缀和多个用户同时提问分开看，再选引擎。",
   "why": {
     "title": "推理引擎：LLM 与 GPU 之间的调度层",
@@ -9,7 +9,7 @@
       {
         "name": "加载与精度",
         "tag": "权重 → 显存",
-        "does": "把权重从磁盘读进显存 / 内存，决定用 BF16、FP8 还是 GGUF 量化格式；量化同时省容量和带宽。"
+        "does": "加载权重和元数据，按设备能力选择 BF16、FP8 等精度或合适的量化版本。GGUF 文件也能保存不同精度的权重。"
       },
       {
         "name": "KV 管理",
@@ -52,156 +52,37 @@
         "fail": "上下文越长，attention 是 n²，KV 线性增长"
       },
       {
-        "stage": "4 · decode 循环",
-        "what": "每步生成 1 个 token，要读激活权重 + 全部历史 KV",
+        "stage": "4 · 采样与 decode",
+        "what": "先从 prefill 的结果采样首个 token，随后逐步解码并采样，使用已有的历史 KV。",
         "owner": "GPU（带宽受限）",
         "fail": "KV 在 host memory → 每一步都过 PCIe"
       },
       {
-        "stage": "5 · KV 回收与复用",
+        "stage": "5 · 返回与停止",
+        "what": "将 token 转成文本，按需流式返回，遇到停止条件后结束生成。",
+        "owner": "引擎",
+        "fail": "采样参数与停止条件不对 → 结果不像预期"
+      },
+      {
+        "stage": "6 · KV 回收与复用",
         "what": "请求结束释放块；前缀命中直接复用已有 KV",
         "owner": "引擎（KV manager）",
         "fail": "没有 prefix caching → 重复 prefill"
-      },
-      {
-        "stage": "6 · 采样与返回",
-        "what": "按 stop / 采样参数结束，detokenize 后返回",
-        "owner": "引擎",
-        "fail": "采样参数与停止条件不对 → 结果不像预期"
       }
     ],
     "note": "试着在一次续聊里找出三处等待。请求先排队，再恢复已有 KV 或重算缺失内容，随后逐个生成 token。分别记录排队时间、首字时间和出字间隔。"
   },
   "vllm": {
     "title": "vLLM：为 GPU 多并发服务设计",
-    "lead": "vLLM 以块为单位分配 KV。观察很多长短请求交替进出时，块能否及时释放给下一批请求，以及相同前缀能否复用。",
-    "points": [
-      {
-        "name": "PagedAttention",
-        "detail": "KV 按固定 token 块分配，block table 把逻辑位置映射到物理块；按需分配、减少碎片，多个请求的 block table 还能指向同一块。"
-      },
-      {
-        "name": "Continuous batching",
-        "detail": "每个调度步都能加入新请求、移走完成的请求，不用等整批结束。"
-      },
-      {
-        "name": "prefix caching",
-        "detail": "相同前缀按块哈希复用；V1 默认开启（--enable-prefix-caching）。"
-      },
-      {
-        "name": "chunked prefill",
-        "detail": "长 prompt 切成小段，和 decode 混排，避免一个长 prefill 卡住所有 decode。"
-      },
-      {
-        "name": "KV offloading",
-        "detail": "--kv-offloading-size <GiB> + --kv-offloading-backend native：把已算完的 KV 块放到 pinned host memory，命中再异步搬回；默认只 offload prompt 块，store_trigger=on_preemption 可整体换出。"
-      },
-      {
-        "name": "并行与多卡",
-        "detail": "--tensor-parallel-size 控制张量并行，另有流水并行、数据并行与 PD 分离；block table 本身也在 GPU 上。"
-      }
-    ],
-    "cmd": "vllm serve Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8 \\\n  --max-model-len 262144 --gpu-memory-utilization 0.92 \\\n  --enable-prefix-caching",
-    "table": [
-      {
-        "metric": "GPU KV cache size: N tokens",
-        "meaning": "启动时按剩余显存算出的 KV 总 token 容量",
-        "use": "并发上限 ≈ N / max_model_len"
-      },
-      {
-        "metric": "Maximum concurrency",
-        "meaning": "按 max_model_len 估算的最大并发请求数",
-        "use": "启动日志直接看"
-      },
-      {
-        "metric": "vllm:gpu_cache_usage_perc",
-        "meaning": "KV 块池使用率",
-        "use": "/metrics，接近 1 时开始抢占"
-      }
-    ],
-    "note": "把相同的代码库放在问题之前，连续发两次。对照命中块数与首字等待，再改变开头的一行代码。"
+    "lead": "一批长短请求同时在场。PagedAttention 用 block table 把逻辑位置映射到物理块，前缀缓存让多个请求引用同一份 KV。长输入可用 chunked prefill 分段参与调度。先估算能放下几条请求，再看队列如何变化。"
   },
   "sglang": {
     "title": "SGLang：多轮会话如何复用前缀",
-    "lead": "两个请求都带着同一份代码库，但一个问性能，一个问测试。把输入看成一棵树，先沿公共路径找已经算过的 KV，再从分叉处开始新计算。",
-    "points": [
-      {
-        "name": "RadixAttention",
-        "detail": "对照两次请求的 token 序列。系统提示和代码库构成共享路径，两个问题形成分支。把时间戳插入开头，后面相同的代码也可能无法沿原路径复用。"
-      },
-      {
-        "name": "连续批处理",
-        "detail": "调度器把等待中的请求与正在生成的请求组织成批次。长输入可以分块预填充。峰值并发下同时看排队时间、首字延迟和生成间隔。"
-      },
-      {
-        "name": "HiCache",
-        "detail": "显存里的热前缀被淘汰后，启用分层缓存的实例还可能从本机主存恢复。要让另一实例读取，可接入共享的 Mooncake Store。"
-      },
-      {
-        "name": "多卡与服务",
-        "detail": "可按模型和硬件配置张量并行，也可让多个副本分担请求。先测单实例，再观察路由变化对前缀命中和负载均衡的影响。"
-      }
-    ],
-    "cmd": "python3 -m sglang.launch_server --model-path /path/to/model --enable-hierarchical-cache",
-    "note": "将路径替换为本机支持的模型。这个示例只开启分层缓存。接入 Mooncake 还需指定 L3 后端，并配置已有的 Store。"
+    "lead": "RadixAttention 沿前缀树匹配相同开头。把时间戳插到文档前，两个请求就会过早分叉。即使输入完全稳定，切换到没有缓存的副本也会丢失本地命中。"
   },
   "llamacpp": {
     "title": "llama.cpp：把 LLM 塞进单机 / 端侧",
-    "lead": "llama.cpp 从纯 C/C++ 的 LLaMA 推理起步：GGUF 量化权重 + CPU/GPU 混合执行（Metal / CUDA / Vulkan），一条命令起 OpenAI 兼容服务。",
-    "points": [
-      {
-        "name": "GGUF + 量化",
-        "detail": "权重压成 Q4_K_M / Q5_K_M / Q8_0 等格式，一个文件包含权重、tokenizer 和元数据；-m / -hf 直接加载。"
-      },
-      {
-        "name": "CPU/GPU 混合",
-        "detail": "-ngl N|auto|all 决定多少层卸载到 GPU，剩余层留在 CPU；-kvo / -nkvo 决定 KV cache 是否 offload 到 GPU（默认 enabled）。"
-      },
-      {
-        "name": "slots 与连续批处理",
-        "detail": "-np 是并发槽位数；连续批处理默认开启（--no-cont-batching 可关）；-kvu 让所有槽共享同一个 KV buffer。"
-      },
-      {
-        "name": "KV 量化",
-        "detail": "-ctk / -ctv 选 K/V 的数据类型（f16 / bf16 / q8_0 / q4_0…）；量化 V 需要 -fa on（FlashAttention）。"
-      },
-      {
-        "name": "Host memory 缓存",
-        "detail": "--cache-ram（默认 8192 MiB）+ --ctx-checkpoints 把空闲 slot 的上下文 checkpoint 缓存在 host RAM；--slot-save-path + /slots 的 save / restore 可以落盘。"
-      },
-      {
-        "name": "没有块级自动二级层",
-        "detail": "-nkvo 是静态选择（KV 全放 host），没有 vLLM 那种块级自动换入换出；--cache-reuse 复用相似 prompt 的 KV。"
-      }
-    ],
-    "cmd": "llama-server -m qwen3-coder-30b-a3b-q4_k_m.gguf \\\n  -c 32768 -ngl all -fa auto -ctk q8_0 -ctv q8_0 -np 2",
-    "flags": [
-      {
-        "flag": "-ngl N | auto | all",
-        "does": "卸载到 GPU 的层数；0 = 纯 CPU"
-      },
-      {
-        "flag": "-c N",
-        "does": "上下文长度，也是 KV pool 的总预算（0 = 模型训练长度，慎用）"
-      },
-      {
-        "flag": "-np N",
-        "does": "并发槽位数；-kvu 让所有槽共享统一 KV buffer"
-      },
-      {
-        "flag": "-ctk / -ctv TYPE",
-        "does": "K/V cache 的数据类型；量化需要 -fa on"
-      },
-      {
-        "flag": "-nkvo",
-        "does": "不把 KV offload 到 GPU，KV 留在 host memory"
-      },
-      {
-        "flag": "--cache-ram N",
-        "does": "空闲 slot 的上下文缓存上限（MiB）"
-      }
-    ],
-    "note": "Ollama 底层也用 llama.cpp；llama.cpp 的 -c 直接决定 KV 总量，调并发前先算总内存。"
+    "lead": "一台 Mac 或一张小显存独显可以从 GGUF 权重起步。-ngl 控制放在 GPU 上的层数，-nkvo 让 KV 留在主存。再看并发 slots 如何分配上下文，以及 --cache-ram 能保留多少空闲会话。"
   },
   "compare": {
     "title": "三款引擎怎么选？",
@@ -480,7 +361,7 @@
     ],
     "summary": {
       "brief": "vLLM 用分页块管理 KV，SGLang 用前缀树组织多轮复用，llama.cpp 可用 GGUF 在 CPU 与 GPU 间分配计算。选型要同时核对硬件与请求轨迹。",
-      "detail": "一次请求依次经过 tokenize、排队、prefill、decode、KV 回收、采样返回。vLLM 的核心是 PagedAttention（块 + block table）+ 连续批处理 + prefix caching + KV offloading。SGLang 可用 RadixAttention 复用相同前缀，用 HiCache 扩展可命中的层级。llama.cpp 的核心是 GGUF 量化权重 + -ngl 混合执行 + 槽位 / 连续批处理 + -ctk/-ctv KV 量化，并有 --cache-ram 缓存空闲 slot 的上下文。-nkvo 把 KV 留在 host memory；vLLM --kv-offloading-size 把已算完的块放到 pinned host memory。三者在本例都受同一张账约束：KV = 2 × 层 × KV 头 × head_dim × 字节；96 KiB/token 下 262,144 tok 要 25.8 GB，84 GB 卡（FP8 权重 30.5 GB）只能驻留 2 个并发；加 128 GB host 扩到 6 个驻留，但活跃 decode 仍 2 个，因为从 host 读 KV 受 PCIe 64 GB/s 限制（约 2.2 tok/s vs HBM 约 54 tok/s）。"
+      "detail": "一次请求依次经过 tokenize、排队、prefill、采样与 decode、返回、KV 回收。vLLM 的核心是 PagedAttention（块 + block table）+ 连续批处理 + prefix caching + KV offloading。SGLang 可用 RadixAttention 复用相同前缀，用 HiCache 扩展可命中的层级。llama.cpp 的核心是 GGUF 量化权重 + -ngl 混合执行 + 槽位 / 连续批处理 + -ctk/-ctv KV 量化，并有 --cache-ram 缓存空闲 slot 的上下文。-nkvo 把 KV 留在 host memory；vLLM --kv-offloading-size 把已算完的块放到 pinned host memory。三者在本例都受同一张账约束：KV = 2 × 层 × KV 头 × head_dim × 字节；96 KiB/token 下 262,144 tok 要 25.8 GB，84 GB 卡（FP8 权重 30.5 GB）只能驻留 2 个并发；加 128 GB host 扩到 6 个驻留，但活跃 decode 仍 2 个，因为从 host 读 KV 受 PCIe 64 GB/s 限制（约 2.2 tok/s vs HBM 约 54 tok/s）。"
     },
     "quizSteps": [
       3,

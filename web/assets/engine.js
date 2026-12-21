@@ -1,11 +1,7 @@
-/* Document chapter: inference engines (vLLM / SGLang / llama.cpp).
- * Content lives in web/tools/engine.json; example/engine_sim.py is injected
- * by build.py as data.simCode + data.simOutput. */
+/* Shared renderer for the comparison chapter and three independent engine labs. */
 (function () {
-  const LK = (window.LK = window.LK || {});
-  const E = (LK.engine = LK.engine || {});
-  const esc = (s) =>
-    String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const { LK } = window;
+  const { esc, option, codeHTML } = LK.ui;
   const arr = (x) => (Array.isArray(x) ? x : []);
 
   function sectionHead(sec) {
@@ -127,17 +123,6 @@
       (sec.conclusion ? '<p class="note">' + esc(sec.conclusion) + "</p>" : "");
   }
 
-  function codeHTML(sec, simOutput) {
-    sec = sec || {};
-    return sectionHead(sec) +
-      '<pre class="train-run"><code>' + esc(sec.run) + "</code></pre>" +
-      '<ul class="train-rules">' + arr(sec.notes).map((n) => "<li>" + esc(n) + "</li>").join("") + "</ul>" +
-      '<div class="train-code-head"><span>' + esc(sec.file) + "</span><span>纯 Python · 可运行</span></div>" +
-      '<div class="train-code" id="engine-sim-code"></div>' +
-      '<h3 class="sec-sub">示例输出</h3>' +
-      '<pre class="train-run"><code>' + esc(simOutput) + "</code></pre>";
-  }
-
   function checkHTML(sec) {
     sec = sec || {};
     return sectionHead(sec) +
@@ -148,23 +133,59 @@
       ).join("");
   }
 
-  E.render = function (el, data) {
-    if (!el) return;
-    data = data || {};
+  const runtimes = { vllm: vllmHTML, sglang: pointsHTML, llamacpp: llamacppHTML };
+  const hicacheLink = '<p><a href="#hicache/5">做实验 · 从 Mooncake 取回 KV 和直接重算，哪个更快？</a></p>';
+
+  function overview(data) {
+    const gateways = Object.keys(runtimes).map(key =>
+      sectionHead(data[key]) + '<p><a href="#' + key + '/think">进入 ' + esc(LK.chapters.labels[key]) +
+      ' 独立章节 →</a>　<a href="#' + key + '/4">直接做实验</a></p>' +
+      (key === "sglang" ? hicacheLink : "")
+    );
+    return lifecycleHTML(data.lifecycle) + gateways.join("") + compareHTML(data.compare) +
+      kvHTML(data.kv) + batchingHTML(data.batching) + chooseHTML(data.choose);
+  }
+
+  function lab(key, data) {
+    const { headers, samples } = data.calc;
+    const controls = headers.slice(0, 2).map((label, i) =>
+      '<label>' + esc(label) + ' <select>' + [...new Set(samples.map(row => row[i]))].sort((a, b) => a - b)
+        .map(value => option(value, value, samples[0][i])).join("") + '</select></label>'
+    );
+    return runtimes[key](data.runtime) + pointsHTML(data.mechanism) +
+      (key === "sglang" ? hicacheLink : "") + sectionHead(data.calc) +
+      '<div class="topic-experiment engine-lab"><div class="study-actions">' + controls.join("") +
+      '</div><output aria-live="polite"></output></div><p class="note">' + esc(data.calc.note) + '</p>';
+  }
+
+  function bindLab(el, calc) {
+    const fields = [...el.querySelectorAll(".engine-lab select")];
+    const result = el.querySelector(".engine-lab output");
+    const update = () => {
+      const row = calc.samples.find(r => fields.every((field, i) => field.value === r[i]));
+      result.innerHTML = row.slice(2).map((value, i) =>
+        "<span>" + esc(calc.headers[i + 2]) + " " + esc(value) + "</span>"
+      ).join(" ");
+    };
+    fields.forEach(field => field.addEventListener("change", update));
+    update();
+  }
+
+  function render(el, key, data) {
     el.innerHTML =
       '<p class="kicker">' + esc(data.kicker) + "</p>" +
       '<h1 class="page-title">' + esc(data.title) + "</h1>" +
       '<p class="page-lead">' + esc(data.lead) + "</p>" +
-      whyHTML(data.why) + lifecycleHTML(data.lifecycle) + vllmHTML(data.vllm) +
-      pointsHTML(data.sglang) +
-      '<p><a href="#hicache/5">做实验 · 从 Mooncake 取回 KV 和直接重算，哪个更快？</a></p>' +
-      llamacppHTML(data.llamacpp) + compareHTML(data.compare) + kvHTML(data.kv) +
-      batchingHTML(data.batching) + chooseHTML(data.choose) +
-      codeHTML(data.codeSection, data.simOutput) + checkHTML(data.check) +
+      whyHTML(data.why) + (key === "engine" ? overview(data) : lab(key, data)) +
+      sectionHead(data.codeSection) + codeHTML(data.codeSection, data.simOutput, key + "-sim-code") +
+      checkHTML(data.check) +
       '<p>官方资料　' + data.check.refs.map(r => '<a target="_blank" rel="noopener noreferrer" href="' +
         esc(r.url) + '">' + esc(r.label) + ' ↗</a>').join("、") + '</p>';
+    LK.codeview.mount(el.querySelector(".train-code"), data.simCode.lines);
+    if (data.calc) bindLab(el, data.calc);
+  }
 
-    const codeEl = el.querySelector("#engine-sim-code");
-    if (codeEl && LK.codeview && data.simCode) LK.codeview.mount(codeEl, data.simCode.lines);
-  };
+  for (const key of ["engine", ...Object.keys(runtimes)]) {
+    LK[key] = { render: (el, data) => render(el, key, data) };
+  }
 })();

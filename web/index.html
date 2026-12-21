@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>whykvc · 启发式阅读器</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/style.css?v=2026-12-21-3d4782844c8b">
+<link rel="stylesheet" href="assets/style.css?v=2026-12-21-13e8c65afc5c">
 <link rel="stylesheet" href="assets/nccl.css?v=2026-12-20-98d31c37e39b">
 <link rel="stylesheet" href="assets/cuda.css?v=2026-12-20-6b0871d28d22">
 <link rel="stylesheet" href="assets/gpu.css?v=2026-12-20-7369c9755cdf">
@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="assets/lmcache.css?v=2026-12-20-a340c8e4251e">
 <link rel="stylesheet" href="assets/mooncake.css?v=2026-12-20-8b63063c4507">
 <link rel="stylesheet" href="assets/kveval.css?v=2026-12-20-8006d1d10a1d">
-<link rel="stylesheet" href="assets/study.css?v=2026-12-21-442ae78751e0">
+<link rel="stylesheet" href="assets/study.css?v=2026-12-21-a729a2856266">
 </head>
 <body data-view="think">
 <a class="skip" href="#main">跳到正文</a>
@@ -50,7 +50,10 @@
           <button type="button" role="menuitem" data-view="transformer" data-short="Transformer" title="自注意力 / 缩放定律 / 为什么 LLM 胜出" aria-current="false">Transformer 与 LLM</button>
           <button type="button" role="menuitem" data-view="anatomy" data-short="LLM 结构" title="参数 / 层数 / 维度 / 运行时 / 结构仿真" aria-current="false">LLM 结构</button>
           <button type="button" role="menuitem" data-view="train" data-short="LLM 训练" title="显存账本 / 并行 / 最小训练脚本" aria-current="false">LLM 训练</button>
-          <button type="button" role="menuitem" data-view="engine" data-short="推理引擎" title="连续批处理、RadixAttention、HiCache 与 GGUF" aria-current="false">推理引擎：vLLM / SGLang / llama.cpp</button>
+          <button type="button" role="menuitem" data-view="engine" data-short="引擎总览" title="调度、KV 容量与引擎选型" aria-current="false">推理引擎总览</button>
+          <button type="button" role="menuitem" data-view="vllm" data-short="vLLM" title="分页分配与前缀复用" aria-current="false">vLLM</button>
+          <button type="button" role="menuitem" data-view="sglang" data-short="SGLang" title="RadixAttention 与多轮会话" aria-current="false">SGLang</button>
+          <button type="button" role="menuitem" data-view="llamacpp" data-short="llama.cpp" title="GGUF 与单机部署" aria-current="false">llama.cpp</button>
         </div>
         <div role="group" aria-label="认识 KVCache" data-course>
           <span class="nav-heading">认识 KVCache</span>
@@ -85,12 +88,12 @@
       </button>
       <div class="nav-menu" id="menu-tools" role="menu" aria-label="工具" hidden>
         <button role="menuitem" data-view="calc" data-short="显存计算器">显存计算器</button>
-        <button role="menuitem" data-view="glossary" data-short="名词表">名词表</button>
         <button role="menuitem" data-study="搜索" aria-haspopup="dialog">全站搜索</button>
         <button role="menuitem" data-study="公式" aria-haspopup="dialog">公式手册</button>
         <button role="menuitem" data-study="实验室" aria-haspopup="dialog">推理实验室</button>
       </div>
     </div>
+    <button type="button" data-view="glossary" aria-current="false">名词表</button>
   </nav>
   <button class="theme-btn" id="study-open" aria-haspopup="dialog" aria-controls="study">我的学习</button>
   <button class="theme-btn" id="theme-toggle" aria-pressed="false" title="切换亮/暗主题">☀ 亮色</button>
@@ -258,11 +261,32 @@
     </div>
   </section>
 
-  <!-- 4c2. 推理引擎：vLLM 与 llama.cpp（三段式章节） -->
+  <!-- 4c2. 推理引擎总览、vLLM、SGLang 与 llama.cpp（三段式章节） -->
   <section class="view" id="view-engine">
     <div class="chapter doc-chapter">
       <aside class="stepnav" id="stepnav-engine"></aside>
       <div class="doc-main" id="engine-main"><div class="workshop" id="engine-body"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-vllm">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-vllm"></aside>
+      <div class="doc-main" id="vllm-main"><div class="workshop" id="vllm-body"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-sglang">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-sglang"></aside>
+      <div class="doc-main" id="sglang-main"><div class="workshop" id="sglang-body"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-llamacpp">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-llamacpp"></aside>
+      <div class="doc-main" id="llamacpp-main"><div class="workshop" id="llamacpp-body"></div></div>
     </div>
   </section>
 
@@ -495,7 +519,7 @@
 </noscript>
 
 <!-- build.py versions local scripts and styles by content -->
-<script src="data/data.js?v=2026-12-21-03ea6fbe744e"></script>
+<script src="data/data.js?v=2026-12-21-9320a2c32c58"></script>
 <script src="data/traces.js?v=2026-12-20-cc4aeae5fe25"></script>
 <script src="assets/codeview.js?v=2026-12-20-bfc3446df932"></script>
 <script src="assets/codereader.js?v=2026-12-20-bb41b047f7f3"></script>
@@ -519,7 +543,7 @@
 <script src="assets/gpu.js?v=2026-12-20-b91735bbc6cc"></script>
 <script src="assets/npu.js?v=2026-12-20-0b53f469dc3f"></script>
 <script src="assets/opt.js?v=2026-12-20-174e037a95cf"></script>
-<script src="assets/engine.js?v=2026-12-21-b1779a8aa813"></script>
+<script src="assets/engine.js?v=2026-12-21-7248b5fdea6e"></script>
 <script src="assets/eval.js?v=2026-12-20-709398c1b2b3"></script>
 <script src="assets/lmcache.js?v=2026-12-20-ee37b90ad2c9"></script>
 <script src="assets/mooncake.js?v=2026-12-20-ae2fb5f3b4ef"></script>
@@ -529,13 +553,13 @@
 <script src="assets/ecn.js?v=2026-12-20-25bbf4765858"></script>
 <script src="assets/sectionnav.js?v=2026-12-20-9de866978b10"></script>
 <script src="assets/router.js?v=2026-12-20-45feb4af34bc"></script>
-<script src="assets/navigation.js?v=2026-12-20-98aae7b32e68"></script>
+<script src="assets/navigation.js?v=2026-12-21-a9be92cb1896"></script>
 <script src="assets/players.js?v=2026-12-20-55d0eaade0a2"></script>
 <script src="assets/reading.js?v=2026-12-20-315e2bf23f33"></script>
 <script src="assets/library.js?v=2026-12-20-b2f24802cb0a"></script>
 <script src="assets/backup.js?v=2026-12-21-eba6360b4ecb"></script>
 <script src="assets/experiments.js?v=2026-12-21-556b8440c9a8"></script>
-<script src="assets/paths.js?v=2026-12-21-d159011f71f7"></script>
+<script src="assets/paths.js?v=2026-12-21-03eaf85c1b6f"></script>
 <script src="assets/cases.js?v=2026-12-21-0822c46ff35a"></script>
 <script src="assets/lab-model.js?v=2026-12-20-baf012eb3a63"></script>
 <script src="assets/lab.js?v=2026-12-20-e1c97671f2ba"></script>

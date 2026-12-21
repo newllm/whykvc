@@ -26,6 +26,23 @@ class TraceTests(unittest.TestCase):
 
 
 class LessonTests(unittest.TestCase):
+    def test_engine_lab_outputs(self):
+        for key in ("vllm", "sglang", "llamacpp"):
+            lab = build.build_engine_lab(key)
+            for row in lab["calc"]["samples"]:
+                x, y = map(int, row[:2])
+                if key == "vllm":
+                    shared = y // 16
+                    saved = (x - 1) * shared
+                    self.assertEqual(list(map(int, row[2:4])), [shared, x * 256 - saved])
+                    self.assertAlmostEqual(float(row[4]), saved * 16 * 98304 / 1e9, places=6)
+                elif key == "sglang":
+                    hits = min(x, y) // 16 * 16
+                    self.assertEqual(list(map(int, row[2:])), [hits, 8192 - hits])
+                else:
+                    self.assertEqual(list(map(int, row[2:4])), [x // y, x // y - 8500])
+                    self.assertAlmostEqual(float(row[4]), x * 98304 / 1e9, places=3)
+
     def test_hicache_keeps_local_prefix_when_skipping_l3(self):
         sim = validation.hicache_sim
         self.assertEqual((sim.CONTEXT, sim.NEW, sim.PAGE, sim.PCIE_GBPS), (32768, 512, 64, 32))
