@@ -26,6 +26,18 @@ class TraceTests(unittest.TestCase):
 
 
 class LessonTests(unittest.TestCase):
+    def test_hicache_keeps_local_prefix_when_skipping_l3(self):
+        sim = validation.hicache_sim
+        self.assertEqual((sim.CONTEXT, sim.NEW, sim.PAGE, sim.PCIE_GBPS), (32768, 512, 64, 32))
+        rows = list(sim.samples())
+        self.assertEqual(len({(r["name"], r["rate"]) for r in rows}), 24)
+        for r in rows:
+            a, b, c = r["prefix"]
+            self.assertEqual(r["local"], sim.estimate((a, b, 0), r["rate"])["total"])
+            self.assertAlmostEqual(r["total"], r["fetch"] + r["restore"] + r["prefill"])
+            if c and r["rate"] in (0.25, 10):
+                self.assertEqual(r["total"] < r["local"], r["rate"] == 10)
+
     def test_topic_grid_rejects_wrong_answer_and_missing_point(self):
         d = build.build_doc_sim("infra")
         validation.topic("infra", d)

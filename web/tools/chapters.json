@@ -183,12 +183,13 @@
       {
         "view": "engine",
         "title": "推理引擎",
-        "note": "vLLM / llama.cpp",
+        "note": "vLLM / SGLang / llama.cpp",
         "type": "doc",
         "sections": [
           "why",
           "lifecycle",
           "vllm",
+          "sglang",
           "llamacpp",
           "compare",
           "kv",
@@ -200,17 +201,17 @@
         "menu": [
           {
             "short": "推理引擎",
-            "description": "调度 / KV 管理 / GGUF / KV offload",
-            "title": "推理引擎：vLLM 与 llama.cpp"
+            "description": "连续批处理、RadixAttention、HiCache 与 GGUF",
+            "title": "推理引擎：vLLM / SGLang / llama.cpp"
           }
         ],
         "level": "进阶",
-        "minutes": 35,
+        "minutes": 40,
         "requires": [
           "anatomy",
           "gpu"
         ],
-        "goal": "用长短请求的结束时间，解释连续批处理空出的槽位何时能复用。"
+        "goal": "对照三款引擎的请求调度、前缀复用和部署条件，解释一次选型。"
       }
     ],
     "tools": [
@@ -337,6 +338,35 @@
           "net"
         ],
         "goal": "给定请求速率和输出长度，估算 P/D 配比与 KV 传输量。"
+      },
+      {
+        "view": "hicache",
+        "title": "SGLang HiCache",
+        "note": "分层 KV / Mooncake Store",
+        "type": "doc",
+        "sections": [
+          "why",
+          "tiers",
+          "store",
+          "policy",
+          "calc",
+          "diagnose",
+          "codeSection",
+          "check"
+        ],
+        "menu": [
+          {
+            "short": "HiCache",
+            "description": "L1 / L2 / L3 匹配、预取与 Mooncake Store"
+          }
+        ],
+        "level": "深入",
+        "minutes": 30,
+        "requires": [
+          "prefix",
+          "mooncake"
+        ],
+        "goal": "比较保留本地命中时，等待 Mooncake Store 和重算剩余前缀各需多久。"
       },
       {
         "view": "kveval",

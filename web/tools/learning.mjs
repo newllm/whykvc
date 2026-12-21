@@ -89,6 +89,34 @@ export async function checkLearning(cases, mode) {
     const sections = main.querySelectorAll(".kv-sec, h2.sec-title").length;
     const expected = entries.find(entry => entry.view === ch).sections || data[ch].steps;
     check(sections === expected.length, ch + " expected " + expected.length + " sections, rendered " + sections);
+    if (ch === "engine") {
+      const headers = [...main.querySelectorAll(".engine-compare th")].map(el => el.textContent);
+      check(["vLLM", "SGLang", "llama.cpp"].every(name => headers.includes(name)), "engine columns");
+      check(main.querySelector('a[href="#hicache/5"]'), "SGLang experiment link");
+    }
+    if (ch === "hicache") {
+      const result = find(".hc-lab output");
+      const rate = find('[data-hc="rate"]');
+      const profile = find('[data-hc="profile"]');
+      const change = (el, value) => {
+        el.value = value;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      for (const r of data.hicache.calc.samples) {
+        change(rate, r.rate);
+        change(profile, r.name);
+        const cells = find(".hc-result tbody tr:last-child").cells;
+        check(cells[1].textContent === r.total.toFixed(1) + " ms" &&
+          cells[2].textContent === r.local.toFixed(1) + " ms", "HiCache sample");
+        check(result.textContent.includes(!r.prefix[2] ? "不读 L3" :
+          r.total < r.local ? "取回远端" : "重算其余"), "HiCache verdict");
+      }
+      for (const expected of ["dark", "light"]) {
+        if (document.documentElement.dataset.theme !== expected) theme.click();
+        for (const el of [rate, profile, result, find(".hc-key b")]) contrast(el);
+      }
+      check(find(".train-code [data-line]") && find(".code-file-btn"), "HiCache code reader");
+    }
     if (topics.includes(ch)) {
       const row = data[ch].experiment.samples[4];
       const controls = main.querySelectorAll("[data-axis]");
@@ -116,7 +144,7 @@ export async function checkLearning(cases, mode) {
     const next = progress.questions(ch, progress.lesson(ch));
     check(next.length === 3 && new Set(next.map(q => q.reviewStep)).size === 3, ch + " unique quiz steps");
     check(find("[data-cq]").textContent.includes(next[0].options[0]), ch + " next question");
-    if (ch === "kv") {
+    if (["kv", "hicache", "engine"].includes(ch)) {
       const field = find("#stage-summary");
       field.value = "学习验证";
       field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -130,9 +158,11 @@ export async function checkLearning(cases, mode) {
       document.addEventListener("click", capture, true);
       try {
         click("#stage-export-md");
-        check(download?.download === "whykvc-kv.md", "Markdown filename");
+        check(download?.download === "whykvc-" + ch + ".md", "Markdown filename");
         const text = await (await fetch(download.href)).text();
         check(text.includes("学习验证") && text.includes("## 本章内容"), "Markdown content");
+        if (ch === "hicache") check(text.includes("Mooncake Store") && text.includes("hicache_sim.py"), "HiCache export");
+        if (ch === "engine") check(text.includes("RadixAttention") && text.includes("llama.cpp"), "engine export");
       } finally {
         document.removeEventListener("click", capture, true);
       }

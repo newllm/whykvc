@@ -67,3 +67,17 @@
 @media(max-width:600px) {
   .topic-terms { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* HiCache: consecutive token ranges, with a text label for every range. */
+.hc-lab { margin: 14px 0; }
+.hc-strip { display: flex; height: 12px; margin: 16px 0 8px; border-radius: 6px; overflow: hidden; }
+.hc-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; }
+.hc-key span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; }
+.hc-strip i, .hc-key span::before { background: var(--tier); }
+.hc-strip i:nth-child(1), .hc-key span:nth-child(1) { --tier: var(--green); }
+.hc-strip i:nth-child(2), .hc-key span:nth-child(2) { --tier: var(--accent); }
+.hc-strip i:nth-child(3), .hc-key span:nth-child(3) { --tier: var(--accent-2); }
+.hc-strip i:nth-child(4), .hc-key span:nth-child(4) { --tier: var(--dim); }
+.hc-result td, .hc-result th { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hc-result tbody tr:last-child td { color: var(--fg); font-weight: 600; }
+.hc-lab output { color: var(--fg); }

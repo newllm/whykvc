@@ -4,7 +4,7 @@
 
 ## 1. 仓库是什么
 
-`whykvc` 用三份 KV cache 示例 + 最小训练脚本 + 三十三份纯 Python 仿真讲「推理与训练」，网页把认识 GPU（GPU / NPU 与国产算力 / CUDA）、认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎 vLLM 与 llama.cpp）、显存计算器 / 名词表（工具入口）、KV cache、推理网络（总览 / NCCL / ECN+DCQCN）、LLM 优化 / 评测组织成学习章节：
+`whykvc` 用三份 KV cache 示例 + 最小训练脚本 + 三十四份纯 Python 仿真讲「推理与训练」，网页把认识 GPU（GPU / NPU 与国产算力 / CUDA）、认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎 vLLM、SGLang 与 llama.cpp）、显存计算器 / 名词表（工具入口）、KV cache、推理网络（总览 / NCCL / ECN+DCQCN）、LLM 优化 / 评测组织成学习章节：
 
 - `example/kv_cache.py`：单请求内部的重算 vs 缓存；
 - `example/prefix_cache_demo.py`：多请求共享前缀（块池、哈希链、引用计数、LRU）；
@@ -24,15 +24,16 @@
 - `example/eval_sim.py`：纯 Python 评测账本：pass@k 无偏估计、95% Wilson 置信区间、评测 token/小时成本。
 - `example/lmcache_sim.py`：纯 Python 账本：KV 复用 vs 重算、L1/L2 分层带宽与容量、命中率→TTFT、回本带宽。
 - `example/mooncake_sim.py`：纯 Python 账本：P/D 配比、KV 命中率→prefill GPU 秒/TTFT、KV 传输 vs 重算、Store 容量。
+- `example/hicache_sim.py` 比较 SGLang HiCache 本地命中、Mooncake Store 取回和重算的首字等待。
 - `example/kveval_sim.py`：纯 Python 评估账本：host memory 容量→合成 trace 命中率→TTFT、tokens/s、P:D 配比；PCIe/TE 带宽与 prefill 速度敏感性；LMCache 同置 vs Mooncake PD 的典型接入模型（量级/教学模型，非 benchmark）。
 
 `web/` 是零依赖静态交互页，**教学主线是「思考」而不是「读文档」**：
 
 ```
-猜猜看（前测） → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎） → 显存计算器 / 名词表（工具入口） → 认识 KVCache（六章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 学习反馈
+猜猜看（前测） → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎） → 显存计算器 / 名词表（工具入口） → 认识 KVCache（七章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / HiCache / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 学习反馈
 ```
 
-另有 18 个选修专题，从前测页或「课程 → 专业专题」进入。专业专题按 chapters.json 的 professional 组注册，复用文档章节三阶段，每章各有一份 example/<chapter>_sim.py。主线仍按上述五阶段顺序，eval 结束进入学习反馈。两条路径合计 36 章、292 个探索小节、417 个术语。
+另有 18 个选修专题，从前测页或「课程 → 专业专题」进入。专业专题按 chapters.json 的 professional 组注册，复用文档章节三阶段，每章各有一份 example/<chapter>_sim.py。主线仍按上述五阶段顺序，eval 结束进入学习反馈。两条路径合计 37 章、301 个探索小节、428 个术语。
 
 ## 2. 常用命令
 
@@ -52,7 +53,7 @@ python3 -m http.server 8000
 for f in web/assets/*.js web/assets/viz/*.js web/tools/*.mjs; do node --check "$f" || exit 1; done
 
 # 4) 页面回归（headless Chrome + CDP；零 npm 依赖）
-node web/tools/smoke.mjs   # 53 路由 × 1440/760/390 + 代码 / Markdown 阅读框：active view、console error、横向溢出
+node web/tools/smoke.mjs   # 59 路由 × 1440/760/390 + 代码 / Markdown 阅读框：active view、console error、横向溢出
 ```
 
 CI（`.github/workflows/ci.yml`）用 `python3 -S web/tools/build.py` 重建，核对 data.js、traces.js、index.html 无差异，运行构建测试、语法检查、smoke。Pages 通过 workflow_call 验证同一提交，deploy 依赖 verify。Pages 部署（`.github/workflows/pages.yml`）用 `upload-pages-artifact@v5` + `deploy-pages@v5`，并在部署前按 upload 输出的 `artifact_id` 轮询（`gh api .../artifacts`）等 artifact 可见：刚上传完立刻按名字查会有竞态，报 `No artifacts named "github-pages" were found`（[actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)），**别删这一步或改回 v3/v4 组合**。
@@ -88,7 +89,7 @@ CI（`.github/workflows/ci.yml`）用 `python3 -S web/tools/build.py` 重建，�
 
 ## 6. 当前状态与路线
 
-分项进度见 [docs/ROADMAP.md](docs/ROADMAP.md)。`web/tools/learning.mjs` 在临时 Chrome 配置中验证答题、恢复、存储异常、双主题、导出和 36 章交互；`web/tools/check_kveval.py` 提供仿真基准，均由 smoke.mjs 调用。390px 表格在独立容器内横滚。学习工具、案例和推理实验室回归见 web/tools/study.mjs 与 web/tools/unit.mjs。
+分项进度见 [docs/ROADMAP.md](docs/ROADMAP.md)。`web/tools/learning.mjs` 在临时 Chrome 配置中验证答题、恢复、存储异常、双主题、导出和 37 章交互；`web/tools/check_kveval.py` 提供仿真基准，均由 smoke.mjs 调用。390px 表格在独立容器内横滚。学习工具、案例和推理实验室回归见 web/tools/study.mjs 与 web/tools/unit.mjs。
 
 - 已知缺口（可继续做）：
   - 全局前测/后测仍是跨章 10 题；每章有 4 道独立小节题，首次展示 3 题，重做轮换；

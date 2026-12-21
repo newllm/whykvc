@@ -660,7 +660,7 @@ def check_question_numbers(data: dict) -> None:
 
 def check_sim_units(data: dict) -> None:
     """The generated sim stdout must use decimal GB, not mislabeled GiB."""
-    for ch in ("gpu", "train", "transformer", "engine", "eval", "lmcache", "mooncake", "kveval"):
+    for ch in ("gpu", "train", "transformer", "engine", "eval", "lmcache", "mooncake", "hicache", "kveval"):
         out = data[ch].get("simOutput", "")
         assert "GB" in out, f"{ch}: simOutput should use GB"
         assert "GiB" not in out, f"{ch}: simOutput still contains GiB"
@@ -778,6 +778,7 @@ def main() -> None:
         "eval": build_eval(),
         "lmcache": build_lmcache(),
         "mooncake": build_mooncake(),
+        "hicache": build_doc_sim("hicache"),
         "kveval": build_kveval(),
         "glossary": build_glossary(),
         "deepseek": json.loads((WEB / "tools/deepseek.json").read_text(encoding="utf-8")),
@@ -799,6 +800,7 @@ def main() -> None:
     check_sim_units(data)
     check_glossary(data)
     validation.check_anchors(data)
+    validation.hicache(data)
     data["courseStats"] = validation.counts(data)
     validation.check_docs(data["courseStats"], data["glossary"])
     data["bankVersions"] = validation.bank_versions(data)

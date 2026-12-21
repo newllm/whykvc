@@ -5,7 +5,7 @@
     ["AI 初学者", "gpu transformer anatomy kv"],
     ["推理引擎开发", "kv prefix paged engine opt"],
     ["AI 基础设施", "gpu npu cuda nccl ecn"],
-    ["KVCache 系统", "prefix paged lmcache mooncake kveval"],
+    ["KVCache 系统", "prefix paged lmcache mooncake hicache kveval"],
     ["模型部署", "calc opt engine kveval cost"],
     ["LLM 训练", "transformer anatomy train nccl"],
     ["产品与解决方案", "anatomy gpu kveval cost"],

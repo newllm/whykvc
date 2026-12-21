@@ -1,4 +1,4 @@
-/* Document chapter: inference engines (vLLM / llama.cpp).
+/* Document chapter: inference engines (vLLM / SGLang / llama.cpp).
  * Content lives in web/tools/engine.json; example/engine_sim.py is injected
  * by build.py as data.simCode + data.simOutput. */
 (function () {
@@ -86,13 +86,9 @@
   function compareHTML(sec) {
     sec = sec || {};
     return sectionHead(sec) +
-      '<div class="table-wrap"><table class="tagtable"><thead><tr>' +
-      "<th>维度</th><th>vLLM</th><th>llama.cpp</th><th>说明</th></tr></thead><tbody>" +
-      arr(sec.rows).map((r) =>
-        "<tr><td><b>" + esc(r.dim) + "</b></td><td>" + esc(r.vllm) + "</td><td>" +
-        esc(r.llamacpp) + "</td><td>" + esc(r.note) + "</td></tr>"
-      ).join("") +
-      "</tbody></table></div>" + (sec.note ? '<p class="note">' + esc(sec.note) + "</p>" : "");
+      LK.ui.table(["维度", "vLLM", "SGLang", "llama.cpp"],
+        sec.rows.map(r => [r.dim, r.vllm, r.sglang, r.llamacpp]), "engine-compare") +
+      '<p class="note">' + esc(sec.note) + "</p>";
   }
 
   function kvHTML(sec) {
@@ -160,9 +156,13 @@
       '<h1 class="page-title">' + esc(data.title) + "</h1>" +
       '<p class="page-lead">' + esc(data.lead) + "</p>" +
       whyHTML(data.why) + lifecycleHTML(data.lifecycle) + vllmHTML(data.vllm) +
+      pointsHTML(data.sglang) +
+      '<p><a href="#hicache/5">做实验 · 从 Mooncake 取回 KV 和直接重算，哪个更快？</a></p>' +
       llamacppHTML(data.llamacpp) + compareHTML(data.compare) + kvHTML(data.kv) +
       batchingHTML(data.batching) + chooseHTML(data.choose) +
-      codeHTML(data.codeSection, data.simOutput) + checkHTML(data.check);
+      codeHTML(data.codeSection, data.simOutput) + checkHTML(data.check) +
+      '<p>官方资料　' + data.check.refs.map(r => '<a target="_blank" rel="noopener noreferrer" href="' +
+        esc(r.url) + '">' + esc(r.label) + ' ↗</a>').join("、") + '</p>';
 
     const codeEl = el.querySelector("#engine-sim-code");
     if (codeEl && LK.codeview && data.simCode) LK.codeview.mount(codeEl, data.simCode.lines);

@@ -62,8 +62,8 @@
       '<p class="note">' + esc(context.note) + "</p>" +
       '<div class="ctx-chips"><span>认识 GPU（GPU / NPU / 国产算力）</span><span>① KV cache 章</span>' +
       "<span>② Prefix 章（含多次提问）</span><span>③ PagedAttention 章</span>" +
-      "<span>④ LMCache 章</span><span>⑤ Mooncake 章</span><span>⑥ KV 系统评估章</span>" +
-      "<span>推理网络（NCCL / 无损）</span><span>认识 LLM（解剖 / 训练 / 计算器）</span>" +
+      "<span>④ LMCache 章</span><span>⑤ Mooncake 章</span><span>⑥ SGLang HiCache 章</span><span>⑦ KV 系统评估章</span>" +
+      "<span>推理网络（NCCL / 无损）</span><span>认识 LLM（结构 / 训练 / 推理引擎）</span>" +
       "<span>LLM 优化（FlashAttention / 量化 / 投机）</span><span>LLM 评测（benchmark / pass@k）</span></div>" +
       '<div class="ctx-grid">' +
       '<div class="ctx-model"><h4>LLM 信息</h4>' +
@@ -237,7 +237,7 @@
       '<div class="rm-core-head"><div><p class="kicker">KV 核心路径</p>' +
       "<h3>从 LLM 结构到显存账本</h3></div><span>约 3 小时 · 5 站</span></div>" +
       '<div class="rm-core-steps">' + core + "</div>" +
-      '<p class="rm-core-note">只学 KV 就走这条；GPU / NPU / CUDA / 训练 / 推理引擎 / 网络 / 优化 / 评测 / LMCache / Mooncake / KV 系统评估是进阶选修，按工作场景挑。</p>' +
+      '<p class="rm-core-note">只学 KV 就走这条；GPU / NPU / CUDA / 训练 / 推理引擎 / 网络 / 优化 / 评测 / LMCache / Mooncake / HiCache / KV 系统评估是进阶选修，按工作场景挑。</p>' +
       "</div>" +
       '<details class="roadmap-more">' +
       '<summary><b>完整地图 · 进阶选修</b><span>带 ✓ 的是已完成章节；也可以直接点任意章节跳转。</span></summary>' +

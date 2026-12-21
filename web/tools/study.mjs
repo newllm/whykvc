@@ -42,7 +42,7 @@ export async function checkStudy() {
   check(location.hash === "#feedback", "core ends at feedback");
   await go("#glossary");
   const core = document.querySelectorAll(".view.active .gloss-term").length;
-  check(core === 273, "core glossary");
+  check(core === window.LK_DATA.glossary.groups.reduce((n, g) => n + g.terms.length, 0), "core glossary");
   click("#gloss-scope");
   check(document.querySelectorAll(".view.active .gloss-term").length === window.LK_DATA.courseStats.terms, "extended glossary");
   click("#gloss-scope");

@@ -9,6 +9,7 @@ import chapters
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "example"))
+import hicache_sim
 import mooncake_sim as moon
 import kveval_sim as evaluation
 
@@ -32,6 +33,17 @@ def check_anchors(data):
     for key, expected in [("promptBytesGb", evaluation.PROMPT_BYTES / 1e9),
                           ("workingSetGb", evaluation.PROMPT_BYTES * evaluation.PROMPTS / 1e9)]:
         assert model[key] == expected, f"kveval.json model.{key}: expected decimal GB {expected}"
+
+
+def hicache(data):
+    spec = data["hicache"]
+    samples = list(hicache_sim.samples())
+    assert hicache_sim.KV_BYTES == data["kveval"]["model"]["kvKiB"] * 1024
+    assert hicache_sim.PREFILL_TPS == data["kveval"]["model"]["prefillTokS"]
+    assert len(samples) == len(spec["simOutput"].splitlines()) - 1 == 24
+    assert all(sum(r["prefix"]) + r["tokens"] == hicache_sim.CONTEXT for r in samples)
+    assert all(r["total"] == r["local"] for r in samples if not r["prefix"][2])
+    spec["calc"]["samples"] = samples
 
 
 def bank_versions(data):

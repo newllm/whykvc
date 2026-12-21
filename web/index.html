@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="assets/lmcache.css?v=2026-12-20-a340c8e4251e">
 <link rel="stylesheet" href="assets/mooncake.css?v=2026-12-20-8b63063c4507">
 <link rel="stylesheet" href="assets/kveval.css?v=2026-12-20-8006d1d10a1d">
-<link rel="stylesheet" href="assets/study.css?v=2026-12-20-78e7f5584b12">
+<link rel="stylesheet" href="assets/study.css?v=2026-12-21-442ae78751e0">
 </head>
 <body data-view="think">
 <a class="skip" href="#main">跳到正文</a>
@@ -50,7 +50,7 @@
           <button type="button" role="menuitem" data-view="transformer" data-short="Transformer" title="自注意力 / 缩放定律 / 为什么 LLM 胜出" aria-current="false">Transformer 与 LLM</button>
           <button type="button" role="menuitem" data-view="anatomy" data-short="LLM 结构" title="参数 / 层数 / 维度 / 运行时 / 结构仿真" aria-current="false">LLM 结构</button>
           <button type="button" role="menuitem" data-view="train" data-short="LLM 训练" title="显存账本 / 并行 / 最小训练脚本" aria-current="false">LLM 训练</button>
-          <button type="button" role="menuitem" data-view="engine" data-short="推理引擎" title="调度 / KV 管理 / GGUF / KV offload" aria-current="false">推理引擎：vLLM 与 llama.cpp</button>
+          <button type="button" role="menuitem" data-view="engine" data-short="推理引擎" title="连续批处理、RadixAttention、HiCache 与 GGUF" aria-current="false">推理引擎：vLLM / SGLang / llama.cpp</button>
         </div>
         <div role="group" aria-label="认识 KVCache" data-course>
           <span class="nav-heading">认识 KVCache</span>
@@ -59,6 +59,7 @@
           <button type="button" role="menuitem" data-view="paged" data-short="Paged" title="分页、block table 与 gather" aria-current="false">PagedAttention</button>
           <button type="button" role="menuitem" data-view="lmcache" data-short="LMCache" title="KV 管理层、分层复用、CacheGen / CacheBlend" aria-current="false">LMCache</button>
           <button type="button" role="menuitem" data-view="mooncake" data-short="Mooncake" title="Transfer Engine、Store、P:D 配比" aria-current="false">Mooncake</button>
+          <button type="button" role="menuitem" data-view="hicache" data-short="HiCache" title="L1 / L2 / L3 匹配、预取与 Mooncake Store" aria-current="false">SGLang HiCache</button>
           <button type="button" role="menuitem" data-view="kveval" data-short="评估" title="host memory × PCIe × 200G/400G 网络" aria-current="false">KV 系统评估</button>
         </div>
         <div role="group" aria-label="推理网络" data-course>
@@ -209,7 +210,15 @@
     </div>
   </section>
 
-  <!-- 3d. KV 系统评估（三段式章节） -->
+  <!-- 3d. SGLang HiCache -->
+  <section class="view" id="view-hicache">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-hicache"></aside>
+      <div class="doc-main" id="hicache-main"><div class="workshop" id="hicache-body"></div></div>
+    </div>
+  </section>
+
+  <!-- 3e. KV 系统评估（三段式章节） -->
   <section class="view" id="view-kveval">
     <div class="chapter doc-chapter">
       <aside class="stepnav" id="stepnav-kveval"></aside>
@@ -486,7 +495,7 @@
 </noscript>
 
 <!-- build.py versions local scripts and styles by content -->
-<script src="data/data.js?v=2026-12-20-4c0ced1ece80"></script>
+<script src="data/data.js?v=2026-12-21-03ea6fbe744e"></script>
 <script src="data/traces.js?v=2026-12-20-cc4aeae5fe25"></script>
 <script src="assets/codeview.js?v=2026-12-20-bfc3446df932"></script>
 <script src="assets/codereader.js?v=2026-12-20-bb41b047f7f3"></script>
@@ -497,7 +506,7 @@
 <script src="assets/ui.js?v=2026-12-20-6d72a957d7fd"></script>
 <script src="assets/progress.js?v=2026-12-20-030f5cd057d1"></script>
 <script src="assets/markdown.js?v=2026-12-20-ef918c0c9c91"></script>
-<script src="assets/workshop.js?v=2026-12-20-c1c5a869337d"></script>
+<script src="assets/workshop.js?v=2026-12-21-61c00d7e0084"></script>
 <script src="assets/reflection.js?v=2026-12-20-7ebdcd2f1f19"></script>
 <script src="assets/anatomy.js?v=2026-12-20-a30e67991574"></script>
 <script src="assets/deepseek.js?v=2026-12-20-e009304e8077"></script>
@@ -510,10 +519,11 @@
 <script src="assets/gpu.js?v=2026-12-20-b91735bbc6cc"></script>
 <script src="assets/npu.js?v=2026-12-20-0b53f469dc3f"></script>
 <script src="assets/opt.js?v=2026-12-20-174e037a95cf"></script>
-<script src="assets/engine.js?v=2026-12-20-9e7445f9d85b"></script>
+<script src="assets/engine.js?v=2026-12-21-b1779a8aa813"></script>
 <script src="assets/eval.js?v=2026-12-20-709398c1b2b3"></script>
 <script src="assets/lmcache.js?v=2026-12-20-ee37b90ad2c9"></script>
 <script src="assets/mooncake.js?v=2026-12-20-ae2fb5f3b4ef"></script>
+<script src="assets/hicache.js?v=2026-12-21-e4fbf887973a"></script>
 <script src="assets/kveval.js?v=2026-12-20-39269c5629e8"></script>
 <script src="assets/glossary.js?v=2026-12-20-b03ff9f7c879"></script>
 <script src="assets/ecn.js?v=2026-12-20-25bbf4765858"></script>
@@ -525,8 +535,8 @@
 <script src="assets/library.js?v=2026-12-20-b2f24802cb0a"></script>
 <script src="assets/backup.js?v=2026-12-21-eba6360b4ecb"></script>
 <script src="assets/experiments.js?v=2026-12-21-556b8440c9a8"></script>
-<script src="assets/paths.js?v=2026-12-20-0a6e9090d734"></script>
-<script src="assets/cases.js?v=2026-12-20-032ef0aa50fc"></script>
+<script src="assets/paths.js?v=2026-12-21-d159011f71f7"></script>
+<script src="assets/cases.js?v=2026-12-21-0822c46ff35a"></script>
 <script src="assets/lab-model.js?v=2026-12-20-baf012eb3a63"></script>
 <script src="assets/lab.js?v=2026-12-20-e1c97671f2ba"></script>
 <script src="assets/topics.js?v=2026-12-20-b06f1e33af71"></script>

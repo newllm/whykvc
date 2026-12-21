@@ -1,7 +1,7 @@
 {
-  "kicker": "术语参考 · 18 章",
-  "title": "名词表：一次查完 18 章的专有名词与缩写",
-  "lead": "按探索阅读的顺序，把 18 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
+  "kicker": "术语参考 · 19 章",
+  "title": "名词表：一次查完 19 章的专有名词与缩写",
+  "lead": "按探索阅读的顺序，把 19 个章节里的专有名词、缩写和型号名收在一页；每条只给一句话，尽量点到该章的具体数字或机制。搜「PFC」「KV/token」「昇腾」都能跨章过滤。",
   "note": "术语按「最相关的那一章」归类；同一个词在别的章出现时，只解释本章语境下的含义。想回到上下文，点每组右上角的「去读这一章」。",
   "groups": [
     {
@@ -521,8 +521,13 @@
       "chapter": "engine",
       "title": "推理引擎",
       "kicker": "认识 LLM · 第 4 章",
-      "intro": "vLLM 面向 GPU 服务器的高并发，llama.cpp 面向单机 / 端侧的 CPU+GPU 混合；KV 容量与带宽是共同约束。",
+      "intro": "vLLM 与 SGLang 常用于 GPU 推理服务，llama.cpp 面向单机 / 端侧的 CPU+GPU 混合；KV 容量与带宽是共同约束。",
       "terms": [
+        {
+          "term": "SGLang",
+          "en": "Serving engine",
+          "desc": "支持连续批处理、RadixAttention 前缀复用与 HiCache 分层缓存的推理引擎。"
+        },
         {
           "term": "推理引擎",
           "en": "Inference engine",
@@ -1002,10 +1007,69 @@
       ]
     },
     {
+      "id": "hicache",
+      "chapter": "hicache",
+      "title": "SGLang HiCache",
+      "kicker": "认识 KVCache · 第 6 章",
+      "intro": "按 HiCache 的层级命名，追踪一次跨实例复用。",
+      "terms": [
+        {
+          "term": "HiCache",
+          "en": "Hierarchical KV Cache",
+          "desc": "SGLang 把前缀复用扩展到本机主存与可选存储后端的机制。"
+        },
+        {
+          "term": "HiRadixTree",
+          "en": "Hierarchical radix tree",
+          "desc": "沿 token 前缀记录本地显存和主存中的 KV 位置，按需查询存储。"
+        },
+        {
+          "term": "L1",
+          "en": "GPU memory",
+          "desc": "本实例显存中的 KV，命中部分可直接使用。"
+        },
+        {
+          "term": "L2",
+          "en": "Host memory",
+          "desc": "本实例主存中的 KV，需要恢复到设备。"
+        },
+        {
+          "term": "L3",
+          "en": "Storage backend",
+          "desc": "可选的存储后端，能否跨实例共享取决于配置。"
+        },
+        {
+          "term": "Mooncake Store",
+          "en": "Distributed store",
+          "desc": "可为多个 SGLang 实例提供共享的 L3 存储。"
+        },
+        {
+          "term": "write_back",
+          "en": "Eviction-triggered write",
+          "desc": "上层淘汰时才向下层写入。"
+        },
+        {
+          "term": "best_effort",
+          "en": "Prefetch policy",
+          "desc": "GPU 可以开始计算时停止等待读取。"
+        },
+        {
+          "term": "wait_complete",
+          "en": "Prefetch policy",
+          "desc": "等待预取完成后再继续。"
+        },
+        {
+          "term": "timeout",
+          "en": "Prefetch policy",
+          "desc": "达到等待预算或预取完成时结束等待。"
+        }
+      ]
+    },
+    {
       "id": "kveval",
       "chapter": "kveval",
       "title": "KV 系统评估",
-      "kicker": "认识 KVCache · 第 6 章",
+      "kicker": "认识 KVCache · 第 7 章",
       "intro": "评估 LMCache/Mooncake：host memory、PCIe、200G/400G 网络与回本/成本是本章的关键词。",
       "terms": [
         {
