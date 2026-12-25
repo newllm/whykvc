@@ -4,12 +4,13 @@
 
 ## 1. 仓库是什么
 
-`whykvc` 用三份 KV cache 示例 + 最小训练脚本 + 三十七份纯 Python 仿真讲「推理与训练」，网页把认识 GPU（GPU / NPU 与国产算力 / CUDA）、认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎总览 / vLLM / SGLang / llama.cpp）、显存计算器 / 顶栏名词表、KV cache、推理网络（总览 / NCCL / ECN+DCQCN）、LLM 优化 / 评测组织成学习章节：
+`whykvc` 用三份 KV cache 示例 + 最小训练脚本 + 三十八份纯 Python 仿真讲「推理与训练」，网页把认识 GPU（GPU / NPU 与国产算力 / CUDA）、认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎总览 / vLLM / SGLang / llama.cpp）、显存计算器 / 顶栏「名词表」和「数学与算法」、KV cache、推理网络（总览 / NCCL / ECN+DCQCN）、LLM 优化 / 评测组织成学习章节：
 
 - `example/kv_cache.py`：单请求内部的重算 vs 缓存；
 - `example/prefix_cache_demo.py`：多请求共享前缀（块池、哈希链、引用计数、LRU）；
 - `example/paged_attention.py`：PagedAttention 的 block table 与 gather；
 - `example/train_tiny.py`：最小 PyTorch 训练循环（forward/loss/backward/optimizer、梯度累积、显存账本）；需要 torch，`build.py` 只读源码不执行。
+- `example/math_sim.py` 为独立的 120 个数学与算法章节提供可单独运行的实验。可传入条目 ID，例如 `python3 example/math_sim.py softmax`。
 - `example/net_sim.py`：纯 Python 模拟 NCCL ring 与 PD KV 传输，打印步数/流量/时间/TTFT。
 - `example/train_sim.py`：纯 Python 模拟训练显存账本（DP/ZeRO/TP/PP/激活重算），打印每卡峰值。
 - `example/nccl_sim.py`：纯 Python 模拟 ring/tree all-reduce、α-β 消息大小扫描、collectives 账本与 TP/decode 通信量。
@@ -31,7 +32,7 @@
 `web/` 是零依赖静态交互页，**教学主线是「思考」而不是「读文档」**：
 
 ```
-猜猜看（前测） → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎总览 / vLLM / SGLang / llama.cpp） → 显存计算器 / 顶栏名词表 → 认识 KVCache（七章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / HiCache / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 学习反馈
+猜猜看（前测） → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎总览 / vLLM / SGLang / llama.cpp） → 显存计算器 / 顶栏「名词表」和「数学与算法」 → 认识 KVCache（七章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / HiCache / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 学习反馈
 ```
 
 另有 18 个选修专题，从前测页或「课程 → 专业专题」进入。专业专题按 chapters.json 的 professional 组注册，复用文档章节三阶段，每章各有一份 example/<chapter>_sim.py。主线仍按上述五阶段顺序，eval 结束进入学习反馈。两条路径合计 40 章、319 个探索小节、452 个术语。
@@ -54,10 +55,10 @@ python3 -m http.server 8000
 for f in web/assets/*.js web/assets/viz/*.js web/tools/*.mjs; do node --check "$f" || exit 1; done
 
 # 4) 页面回归（headless Chrome + CDP；零 npm 依赖）
-node web/tools/smoke.mjs   # 68 路由 × 1440/760/390 + 代码 / Markdown 阅读框：active view、console error、横向溢出
+node web/tools/smoke.mjs   # 70 路由和 120 个算法章节 × 1440/760/390 + 代码 / Markdown 阅读框：active view、console error、横向溢出
 ```
 
-CI（`.github/workflows/ci.yml`）用 `python3 -S web/tools/build.py` 重建，核对 data.js、traces.js、index.html 无差异，运行构建测试、语法检查、smoke。Pages 通过 workflow_call 验证同一提交，deploy 依赖 verify。Pages 部署（`.github/workflows/pages.yml`）用 `upload-pages-artifact@v5` + `deploy-pages@v5`，并在部署前按 upload 输出的 `artifact_id` 轮询（`gh api .../artifacts`）等 artifact 可见：刚上传完立刻按名字查会有竞态，报 `No artifacts named "github-pages" were found`（[actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)），**别删这一步或改回 v3/v4 组合**。
+CI（`.github/workflows/ci.yml`）用 `python3 -S web/tools/build.py` 重建，核对 data.js、traces.js、math-chapters.zip、index.html 无差异，运行构建测试、语法检查、smoke。Pages 通过 workflow_call 验证同一提交，deploy 依赖 verify。Pages 部署（`.github/workflows/pages.yml`）用 `upload-pages-artifact@v5` + `deploy-pages@v5`，并在部署前按 upload 输出的 `artifact_id` 轮询（`gh api .../artifacts`）等 artifact 可见：刚上传完立刻按名字查会有竞态，报 `No artifacts named "github-pages" were found`（[actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)），**别删这一步或改回 v3/v4 组合**。
 
 只有缺少 torch 本身才允许自动回退，其他导入、运行和数值错误都必须抛出。`.github/workflows/torch.yml` 每周和手动运行真实示例及 trace。环境里没有 PyTorch 时：KV 章的 trace 用 `print_summary` 的断言公式解析生成（标注 `source: analytic`）；Prefix 章直接 import 纯标准库 demo 真实运行；Paged 章用纯记账复刻 `main()`。**不要为了「有 torch」而改示例代码。**
 
@@ -65,7 +66,8 @@ CI（`.github/workflows/ci.yml`）用 `python3 -S web/tools/build.py` 重建，�
 
 - 涉及网页、章节和生成数据时，先读 [web/AGENTS.md](web/AGENTS.md)。其中保留全部内容来源、学习闭环、章节接入、路由、UI 与无障碍要求。
 - 纯静态零前端依赖，经典脚本按顺序加载。保留 file:// 离线能力、暗亮双主题和手机布局。三阶段学习以猜测、探索、复盘为主，回答均可选。
-- 顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「名词表」是独立的顶栏按钮。「工具」包含显存计算器、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。
+- 顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「名词表」和「数学与算法」各有独立的顶栏按钮。「工具」包含显存计算器、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。
+- 顶栏「数学与算法」从 `web/tools/math.json` 构建，支持 `#math` 和 `#math/<id>`。每个条目关联一章 `#algo-<id>/think`，共享三阶段与学习记录，单独统计 120 章进度。构建时一并生成并提交 `web/data/math-chapters.zip`。
 - 显存计算器的 DeepSeek-V4.1-Flash-1017 预设由 web/tools/deepseek.json 和 web/assets/deepseek.js 维护，独立估算多机显存和通信。
 - 示例保持可单独运行。仅从 example/ 和 web/tools/ 源文件构建，禁止手改 web/data 或生成的菜单。运行构建更新 index.html 的资源版本并提交生成物。
 - 代码变更同步 README、设计文档和相关层级的 AGENTS.md。按 [路线图](docs/ROADMAP.md) 逐项验证，区分本地验证与远程发布。

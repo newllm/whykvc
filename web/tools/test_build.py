@@ -1,14 +1,17 @@
 """Regression tests for trace selection and asset versioning."""
+import ast
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import build
 import collect_traces
 import validation
+import math_sim
 
 
 class TraceTests(unittest.TestCase):
@@ -26,6 +29,44 @@ class TraceTests(unittest.TestCase):
 
 
 class LessonTests(unittest.TestCase):
+    def test_math_workbook(self):
+        with ZipFile(build.DATA / "math-chapters.zip") as archive:
+            files = [f for f in archive.namelist() if f != "README.md"]
+            self.assertEqual(len(files), len(math_sim.CASES))
+            index = archive.read("README.md").decode()
+            for filename in files:
+                key = filename.split("-", 1)[1].removesuffix(".md")
+                with self.subTest(chapter=key):
+                    self.assertIn(f"]({filename})", index)
+                    text = archive.read(filename).decode()
+                    for title in ("猜猜看", "探索阅读", "我问你答", "答案与解析", "参考总结"):
+                        self.assertIn("## " + title, text)
+                    snippet = text.split("```python\n")[1].split("```")[0]
+                    ast.parse(snippet)
+                    rows = list(math_sim.samples(key))
+                    self.assertEqual(len(rows), 6)
+                    for x, y in rows:
+                        self.assertIn(f"| {x} | {y} |", text)
+
+    def test_math_models(self):
+        def run(key, x):
+            return math_sim.CASES[key][-1](x)
+        self.assertAlmostEqual(run("rope", 2), 0.5)
+        self.assertEqual(run("top-p", 75), 3)
+        self.assertEqual(run("top-p", 76), 4)
+        self.assertAlmostEqual(run("softmax", 0), 0.5)
+        self.assertEqual(run("prefix", 35), 32)
+        self.assertEqual(run("kv-cache", 4096), 512)
+        self.assertAlmostEqual(run("pass-k", 1), 0.3)
+
+    def test_math_entries(self):
+        item = json.loads(Path(__file__).with_name("math.json").read_text())[0]["items"][0]
+        for override in ({"section": "missing:section"}, {"example": " "},
+                         {"id": "invalid/id"}, {"paper": "invalid"}, {}):
+            with self.subTest(override=override), self.assertRaises(AssertionError):
+                changed = {**item, "id": "another", **override} if override else item
+                validation.check_math([{"title": "test", "items": [item, changed]}], {item["section"]})
+
     def test_engine_lab_outputs(self):
         for key in ("vllm", "sglang", "llamacpp"):
             lab = build.build_engine_lab(key)

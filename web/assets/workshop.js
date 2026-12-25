@@ -551,7 +551,7 @@
       .join("");
     const visitedViews = p.views.filter((v) => LEARNING_VIEWS.includes(v)).length;
     const totalSteps = data.totalSteps;
-    const doneSteps = p.steps.length;
+    const doneSteps = p.steps.filter(s => !s.startsWith("algo-")).length;
     const when = (t) => (t ? new Date(t).toLocaleString() : "—");
     const lessonsContent = (window.LK_DATA && LK_DATA.lessons) || {};
     const chapterQuizRows = ALL_CHAPTERS.filter((ch) => (lessonsContent[ch] && (lessonsContent[ch].quiz || []).length))

@@ -153,9 +153,12 @@ button { font-family: inherit; }
 @media (max-width: 980px) {
   .topbar { padding: 6px 12px; gap: 6px; }
 }
+@media (max-width: 860px) {
+  .topbar .brand .sub { display: none; }
+}
 @media (max-width: 760px) {
   .course-menu { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 4px; padding: 10px; }
-  .nav-context, .topbar .brand .sub { display: none; }
+  .nav-context { display: none; }
   .tabs .nav-menu button { min-height: 40px; padding: 7px; }
   .tabs .nav-trigger, .tabs > button { padding: 6px; }
 }
@@ -165,8 +168,14 @@ button { font-family: inherit; }
   .tabs { gap: 0; }
   #study-open { padding: 6px; }
 }
-@media (max-width: 350px) {
+@media (max-width: 500px) {
   .topbar .brand .name { display: none; }
+  .tabs .nav-trigger, .tabs > button { padding-inline: 4px; }
+}
+@media (max-width: 370px) {
+  .topbar { gap: 2px; padding-inline: 4px; }
+  .tabs .nav-trigger, .tabs > button { padding-inline: 2px; gap: 2px; font-size: 12px; }
+  #study-open { padding-inline: 3px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2279,4 +2288,65 @@ html[data-theme="light"] .code-reader-doc .md-target::after { border-color: rgba
 #ds-guide .ds-refs a { display: inline-block; }
 @media(max-width: 500px) {
   .ds-stats { grid-template-columns: 1fr; }
+}
+
+/* Mathematics and algorithms */
+#view-math .tool-main { grid-column: 2; }
+#toc-math .stepnav-head { display: flex; justify-content: space-between; font-size: 13px; }
+#toc-math .stepnav-head b { font: 12px var(--mono); color: var(--dim); }
+#math-body { font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
+#math-body .gloss-search { flex-basis: 140px; }
+#math-body .gloss-toolbar { flex-wrap: nowrap; }
+#math-demo:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 36px;
+  align-items: center;
+  padding: 18px 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+#math-body input::placeholder { color: var(--dim); opacity: 1; }
+#math-demo h2 { font-size: 16px; margin: 0; }
+#math-demo p { color: var(--dim); margin: 6px 0; }
+#math-demo label { display: grid; grid-template-columns: 58px 1fr 42px; align-items: center; min-height: 32px; }
+#math-demo input { width: 100%; accent-color: var(--accent); }
+#math-demo output, .math-bar b { font: 13px var(--mono); text-align: right; }
+.math-bar { display: grid; grid-template-columns: 36px 48px auto 1fr 52px; gap: 5px; align-items: center; margin: 8px 0; font-variant-numeric: tabular-nums; }
+.math-track { height: 8px; border-radius: 5px; background: var(--line); }
+.math-track i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+#math-body :is(h2.sec-title, details) { scroll-margin-top: 78px; }
+#math-list .math-row { position: relative; border-bottom: 1px solid var(--line); }
+#math-list .math-row summary { padding-right: 112px; }
+.math-row .math-learn { position: absolute; right: 4px; top: 11px; font-size: 13px; }
+.math-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; }
+.math-actions .btn { white-space: normal; max-width: 100%; }
+.math-lab { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; font-size: 14px; }
+.math-lab select { background: var(--bg); color: var(--fg); padding: 6px; border: 1px solid var(--dim); border-radius: 6px; }
+.math-lab output { display: block; margin: 12px 0; font-weight: 650; color: var(--accent); }
+.math-lab summary { cursor: pointer; }
+[id^="view-algo-"] .workshop { overflow-wrap: anywhere; }
+[id^="view-algo-"].stage-explore .workshop { padding-bottom: 55vh; }
+.math-lab th { color: var(--dim); }
+#math-list details[open] { background: var(--panel); border-radius: 8px; }
+#math-list summary { padding: 13px 14px; cursor: pointer; color: var(--accent); }
+#math-list summary:hover { background: var(--hl); }
+#math-list summary strong { color: var(--fg); }
+.math-question { display: block; padding-left: 16px; color: var(--dim); }
+.math-answer { padding: 0 16px 16px 30px; }
+.math-answer p { margin: 0 0 12px; }
+.math-rule { border-left: 3px solid var(--accent); padding: 8px 12px; background: var(--hl); }
+.math-links { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }
+@media (max-width: 980px) {
+  #view-math #toc-math .stepnav-head { justify-content: space-between; padding: 6px 12px; }
+  #toc-math .stepnav-head > :is(span, b) { display: block; }
+  #toc-math .stepnav-toggle { width: 32px; height: 32px; transform: rotate(90deg); }
+  #math-body :is(h2.sec-title, details) { scroll-margin-top: calc(var(--tool-nav-h, 58px) + 78px); }
+}
+@media (max-width: 760px) {
+  #math-demo:not([hidden]) { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  #math-list summary { padding: 12px 8px; }
+  .math-answer { padding: 0 12px 12px; }
 }

@@ -16,7 +16,7 @@
  *   CHROME_PATH="/path/to/chrome" node web/tools/smoke.mjs
  */
 
-import { checkStudy } from "./study.mjs";
+import { checkStudy, checkAlgorithms } from "./study.mjs";
 import { checkLearning } from "./learning.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
@@ -84,6 +84,8 @@ const ROUTES = [
   "#calc",
   "#calc?presetId=deepseek-v4.1-flash-1017",
   "#glossary",
+  "#math",
+  "#math/rope",
   "#feedback",
   ...JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "web/tools/chapters.json"), "utf8"))
     .filter(g => g.id === "professional").flatMap(g => g.chapters.map(ch => "#" + ch.view + "/3")),
@@ -1036,8 +1038,8 @@ function expectedViewFor(route) {
 
 function validateRoutes() {
   const groups = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "web/tools/chapters.json"), "utf8"));
-  const chapters = groups.flatMap(group => group.chapters.map(ch => ch.view));
-  const knownViews = new Set(["think", "calc", "glossary", "feedback", ...chapters]);
+  const chapters = groups.flatMap(group => (group.chapters || []).map(ch => ch.view));
+  const knownViews = new Set(["think", "calc", "glossary", "math", "feedback", ...chapters]);
   const covered = new Set(ROUTES.map(expectedViewFor));
   for (const view of knownViews) {
     if (!covered.has(view)) throw new Error("Missing smoke route for " + view);
@@ -1152,6 +1154,13 @@ async function main() {
     for (const viewport of VIEWPORTS) {
       const { results, failures } = await runViewport(cdp, viewport, collector);
       allFailures.push(...failures);
+      collector.reset();
+      const count = await evaluate(cdp, "(" + checkAlgorithms + ")()", 90000);
+      if (collector.errors.length) {
+        printErrors(collector.errors);
+        throw new Error("Algorithm chapters logged errors");
+      }
+      log(`[${viewport.name}] PASS ${count} algorithm chapters · all stages and samples`);
       if (failures.length) {
         fail(`\n${viewport.name}: ${failures.length} failing route(s) of ${ROUTES.length}`);
       } else {

@@ -34,12 +34,13 @@
 
   const kv = D.kv;
   const MAX_GEN = TR.generated.length;
-  const { entries, order: ALL_CHAPTERS, labels: CHAPTER_LABELS } = LK.chapters;
+  const { all: entries, labels: CHAPTER_LABELS } = LK.chapters;
+  const ALL_CHAPTERS = entries.map(c => c.view);
   const CHAPTERS = entries.filter(ch => ch.type === "code").map(ch => ch.view);
   const docEntries = entries.filter(ch => ch.type === "doc");
   const DOC_CHAPTERS = docEntries.map(ch => ch.view);
   const DOC_SECTIONS = Object.fromEntries(docEntries.map(ch => [ch.view, ch.sections]));
-  const VIEWS = ["think", ...ALL_CHAPTERS, "calc", "glossary", "feedback"];
+  const VIEWS = ["think", ...ALL_CHAPTERS, "calc", "glossary", "math", "feedback"];
   const state = { view: "think", step: 0, genStep: MAX_GEN, playing: false, timer: null };
 
   const $ = (sel) => document.querySelector(sel);
@@ -673,8 +674,9 @@
   }
 
   function initStages() {
+    const saved = LK.progress.load().lessons || {};
     ALL_CHAPTERS.forEach((ch) => {
-      const l = LK.progress.lesson(ch);
+      const l = saved[ch] || {};
       state.stages[ch] = l.summary || l.reflect ? "reflect" : l.think ? "explore" : "think";
     });
   }
@@ -1162,7 +1164,7 @@
 
   function goPrevChapter(ch) {
     const i = ALL_CHAPTERS.indexOf(ch);
-    if (i <= 0) return;
+    if (i <= 0 || ch === D.algorithmChapters[0].view) return;
     const prev = ALL_CHAPTERS[i - 1];
     state.stages[prev] = "explore";
     setChapterStep(prev, chapterSteps(prev).length - 1);
@@ -1231,10 +1233,15 @@
 
   /* -------------------------------------------------------------- views */
 
-  function setView(view) {
+  function setView(view, mathId) {
     if (!VIEWS.includes(view)) view = "think";
     if (LK.codereader) LK.codereader.close({ restoreFocus: false });
-    DOC_CHAPTERS.forEach((ch) => stopDocChapter(ch));
+    if (DOC_CHAPTERS.includes(state.view)) stopDocChapter(state.view);
+    if (state.view.startsWith("algo-") && view !== state.view) {
+      // Answers are persisted by the shared lesson renderer. Release inactive exercise DOM.
+      docBody(state.view).replaceChildren();
+      el.stepNavs[state.view].replaceChildren();
+    }
     if (state.playing) stopPlay(false);
     if (CHAPTERS.includes(state.view) && state.view !== view) stopKvFlowViz(state.view);
     state.view = view;
@@ -1267,6 +1274,8 @@
       });
     } else if (DOC_CHAPTERS.includes(view)) {
       renderDocStage(view);
+    } else if (view === "math") {
+      LK.math.render(el.math, mathId);
     } else if (view === "glossary") {
       LK.glossary.render(el.glossaryBody, D.glossary);
     } else if (view === "feedback") {
@@ -1275,7 +1284,7 @@
         postTest: D.think.postTest,
         takeaway: D.reflect.takeaway,
         summary: D.reflect.feedbackSummary,
-        totalSteps: ALL_CHAPTERS.reduce((n, ch) => n + chapterSteps(ch).length, 0),
+        totalSteps: LK.chapters.order.reduce((n, ch) => n + chapterSteps(ch).length, 0),
       });
     }
   }
@@ -1404,7 +1413,8 @@
 
   function nextChapterId(ch) {
     const i = ALL_CHAPTERS.indexOf(ch);
-    return i >= 0 && ch !== "eval" ? ALL_CHAPTERS[i + 1] || null : null;
+    if (i < 0 || ch === "eval" || ch === "cluster") return null;
+    return ALL_CHAPTERS[i + 1] || null;
   }
 
   function stepNextHost(ch) {
@@ -1442,7 +1452,7 @@
     const next = nextChapterId(ch);
     if (!next) {
       // 最后一章读完进入学习反馈，形成闭环。
-      setView("feedback");
+      setView(ch.startsWith("algo-") ? "math" : "feedback");
       updateHash();
       return;
     }
@@ -1502,6 +1512,7 @@
   buildDots();
   if (LK.sectionnav) {
     LK.sectionnav.mount($("#toc-calc"), el.calcBody);
+    LK.sectionnav.mount($("#toc-math"), $("#math-list"), "math");
     LK.sectionnav.mount($("#toc-glossary"), el.glossaryBody, "glossary");
   }
   bind();

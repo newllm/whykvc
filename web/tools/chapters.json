@@ -1157,5 +1157,11 @@
         "goal": "把每卡耗电、服务容量和设施预算换算成可部署的整机数。"
       }
     ]
+  },
+  {
+    "id": "algorithms",
+    "title": "数学与算法",
+    "source": "math.json",
+    "sections": ["principle", "worked", "experiment", "codeSection", "boundary"]
   }
 ]

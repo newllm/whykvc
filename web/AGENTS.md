@@ -14,6 +14,12 @@
 - 显存计算器通过 calc.js 分派预设。DeepSeek-V4.1-Flash-1017 的数据和参考链接维护在 web/tools/deepseek.json，经 build.py 注入 LK_DATA.deepseek。由 assets/deepseek.js 计算压缩 KV、滑窗、Engram、工作区和多机流量。修改参数同步核对分享、实验对比、备份与 unit.mjs。
 - 学习工具用原生 dialog。术语首见标记不得改变代码、题目和原有控件。专注模式保留设置入口。实验结果须列出单位、假设和局限，实验室模型以 lab-model.js 为准。
 
+### 数学与算法学习路径
+
+- `chapters.json` 的 algorithms 组引用 `math.json`，由 `chapters.py` 生成 `algorithmChapters`。120 个 `algo-<id>` 章节独立于常规 40 章，不改变前测、路线图和课程反馈分母。首页 `#math`、条目 `#math/<id>` 和三阶段深链均需保留。
+- 新增算法时，在条目的 lab 写实验设置、直觉题、边界判断及理由，在 `example/math_sim.py` 用相同 ID 注册 6 档可区分输入输出。用 `math_lessons.py` 生成五个探索小节、预测题、轮换测验及 Markdown 压缩包。归因沿用关联章节。保持速查条目 ID 稳定。
+- 使用普通文档章节的导航、笔记、存储、恢复、导出与错题回看。算法路径最后一章返回数学目录。构建同时提交 `web/data/math-chapters.zip`。同步验证 `test_build.py`、`unit.mjs` 和 smoke 调用的 `checkAlgorithms`。
+
 ## 3. 单一事实来源（硬性）
 
 | 内容 | 唯一来源 |
@@ -40,6 +46,7 @@
 | Mooncake（KVCache-centric：Transfer Engine、Store、Conductor 演进、PD 配比、lesson） | `web/tools/mooncake.json` + `example/mooncake_sim.py` + `assets/mooncake.js` |
 | SGLang HiCache（连续前缀、L1/L2/L3、Mooncake Store、串行恢复实验） | `web/tools/hicache.json` + `example/hicache_sim.py` + `assets/hicache.js`，`validation.hicache` 注入 24 行实验数据 |
 | KV 系统评估（评估口径 / trace / host memory→hit→TTFT & tokens/s / 200G vs 400G、PCIe 5/6、TE 87/190 / P:D / 何时不再有成本收益（回本带宽/TCO）/ A-B 方法 / LMCache vs Mooncake 侧重点 / lesson） | `web/tools/kveval.json` + `example/kveval_sim.py` + `assets/kveval.js`；`model` / `hitCurve` 顶层字段与 sim 输出一致（合成 trace，量级模型非 benchmark） |
+| 数学与算法 | `web/tools/math.json` → `validation.check_math` → `LK_DATA.math` → `assets/math.js`。每条用稳定的 id 和 `章节:小节键`，提供问题、原理、算例，按需附 arXiv 编号。全站搜索收录正文，`unit.mjs` 核对全章覆盖。 |
 | 名词表（22 章 308 词专有名词/缩写、分组、一句话解释） | `web/tools/glossary.json` + `assets/glossary.js`；`build.py` 的 `check_glossary` 按 `GLOSSARY_CHAPTERS` 校验 22 章阅读顺序、每组覆盖一章、术语必须在该章源文件里出现 |
 | 运行状态 | `web/tools/collect_traces.py` |
 
@@ -68,7 +75,7 @@
 9. **题目与数字**：前测/后测的 `detail` 只写「背景 / 怎么想」，不得出现正确选项原文；选项顺序在写题库时打散，避免答案集中在 A/B；每章章节测验 3 题且 `section` 互不相同，不允许与 think 题重复。题面里的计算数字（如 b2 的 8/7/14、92/15/77、NCCL 的 14/224）在 `build.py` 的 `check_question_numbers` 里用示例公式断言，改题时必须同步改断言。新题优先写成「工程现象 / 数值估算 / 排障场景」，避免「某概念是什么」的定义背诵题。
 10. **容量单位**：内部统一用 byte；展示时容量用十进制 GB/MB（与 GPU 的 24GB/80GB 标称一致），缓存/块大小用 KiB/MiB，消息大小可用 GiB 但必须标清。不要给 GB 数值贴 GiB 标签；`calc.js`、`train.js`、`gpu_sim.py`、`train_sim.py` 必须一致。CPU 分桌面（双通道 ~80 GB/s）与服务器（8 通道 ~400 GB/s）两档，不能把桌面带宽说成服务器。
 11. **名词表**：顶栏「名词表」，按阅读顺序分 22 章 308 词；每组术语必须在该章源文件里出现（`check_glossary` 硬校验，`GLOSSARY_CHAPTERS` 顺序固定，含 lmcache / mooncake / hicache / kveval 四组），支持跨章搜索，组内「去读这一章」跳到该章探索阅读。
-12. **测试**：`python3 web/tools/build.py` 失败即停；`node web/tools/smoke.mjs` 跑 headless Chrome 68 路由 × 1440/760/390 + 代码 / Markdown 阅读框互动，检查 active view、console error、横向溢出；CI 跑 build + node --check + smoke。
+12. **测试**：`python3 web/tools/build.py` 失败即停；`node web/tools/smoke.mjs` 跑 headless Chrome 70 路由和 120 个算法章节 × 1440/760/390 + 代码 / Markdown 阅读框互动，检查 active view、console error、横向溢出；CI 跑 build + node --check + smoke。
 
 ### localStorage 与路由
 
@@ -77,8 +84,8 @@
   - 前/后测分数和答案、所选 GPU、访问记录都在这一个 key 里。改名前的 `learnkvc.*` 会在 `app.js` 启动时迁移到 `whykvc.*`（旧 key 仅用于迁移、不删除，新 key 不存在才拷贝；这是有意保留，不是品牌遗漏）。
 - `whykvc.theme`：`dark` / `light`。
 - `whykvc.stepnav`：`{kv,prefix,paged,lmcache,mooncake,hicache,kveval,transformer,anatomy,net,train,engine,vllm,sglang,llamacpp,nccl,cuda,ecn,gpu,npu,opt,eval}` 的章节导航折叠状态。
-- `whykvc.sectionnav`：`{calc, glossary}` 的工具小节导航折叠状态（`anatomy` 已改为章节）。
-- 路由：`#transformer/N`、`#transformer/think|explore|reflect`、`#npu/N`、`#npu/think|explore|reflect`、`#think`、`#kv/N`、`#kv/think|explore|reflect`（旧 `#kv/summary` 兼容到 `#kv/reflect`）（prefix/paged 同理）、`#lmcache/N`、`#lmcache/think|explore|reflect`、`#mooncake/N`、`#mooncake/think|explore|reflect`、`#hicache/N`、`#hicache/think|explore|reflect`、`#kveval/N`、`#kveval/think|explore|reflect`、`#net/N`、`#net/think|explore|reflect`、`#train/N`、`#train/think|explore|reflect`、`#nccl/N`、`#nccl/think|explore|reflect`、`#cuda/N`、`#cuda/think|explore|reflect`、`#ecn/N`、`#ecn/think|explore|reflect`、`#gpu/N`、`#gpu/think|explore|reflect`、`#npu/N`、`#npu/think|explore|reflect`、`#opt/N`、`#opt/think|explore|reflect`、`#eval/N`、`#eval/think|explore|reflect`、`#anatomy/N`、`#anatomy/think|explore|reflect`、`#vllm/N`、`#sglang/N`、`#llamacpp/N`（各支持 think/explore/reflect）、`#engine/N`、`#engine/think|explore|reflect`、`#calc`、`#glossary`、`#feedback`；旧链接 `#reuse` 重定向到 Prefix 章的多次提问步骤，`#reflect` 重定向到 KV 章我问你答。
+- `whykvc.sectionnav`：`{calc, glossary, math}` 的工具小节导航折叠状态（`anatomy` 已改为章节）。
+- 路由：`#transformer/N`、`#transformer/think|explore|reflect`、`#npu/N`、`#npu/think|explore|reflect`、`#think`、`#kv/N`、`#kv/think|explore|reflect`（旧 `#kv/summary` 兼容到 `#kv/reflect`）（prefix/paged 同理）、`#lmcache/N`、`#lmcache/think|explore|reflect`、`#mooncake/N`、`#mooncake/think|explore|reflect`、`#hicache/N`、`#hicache/think|explore|reflect`、`#kveval/N`、`#kveval/think|explore|reflect`、`#net/N`、`#net/think|explore|reflect`、`#train/N`、`#train/think|explore|reflect`、`#nccl/N`、`#nccl/think|explore|reflect`、`#cuda/N`、`#cuda/think|explore|reflect`、`#ecn/N`、`#ecn/think|explore|reflect`、`#gpu/N`、`#gpu/think|explore|reflect`、`#npu/N`、`#npu/think|explore|reflect`、`#opt/N`、`#opt/think|explore|reflect`、`#eval/N`、`#eval/think|explore|reflect`、`#anatomy/N`、`#anatomy/think|explore|reflect`、`#vllm/N`、`#sglang/N`、`#llamacpp/N`（各支持 think/explore/reflect）、`#engine/N`、`#engine/think|explore|reflect`、`#calc`、`#glossary`、`#math`、`#math/<id>`、`#feedback`；旧链接 `#reuse` 重定向到 Prefix 章的多次提问步骤，`#reflect` 重定向到 KV 章我问你答。
 - 所有 `localStorage` 访问必须 try/catch（`file://` 下可能抛错）。读写失败的学习记录在当前页面改用内存快照并显示提示，后续读取不得覆盖新回答。
 
 ## 5. 新增章节 checklist
@@ -112,11 +119,11 @@
 
 ### 布局与交互
 
-- 顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「名词表」是独立的顶栏按钮。「工具」包含显存计算器、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。桌面显示当前项，≤760px 隐藏附加文字。课程菜单从三列切为两列，窄屏限制在视口内。保留主题按钮、菜单键盘操作和 aria 状态。
+- 顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「名词表」和「数学与算法」各有独立的顶栏按钮。「工具」包含显存计算器、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。桌面显示当前项，≤760px 隐藏附加文字。课程菜单从三列切为两列，窄屏限制在视口内。保留主题按钮、菜单键盘操作和 aria 状态。
 - 探索阅读统一为「左侧导航 + 1000px 居中正文（28px 内边距）」；KV 三章同样是连续长页：所有 step 一次渲染成上下排列的小节，每节内联该步的 `codeRanges` 代码、讲解和可视化；点击左侧步骤是滚动定位，不是切页；滚动时左侧导航高亮、URL hash、顶部 sticky 当前进度同步；旧单步代码 pane 只在猜猜看和我问你答阶段保留（探索时隐藏），底部 timeline 也隐藏。所有章节的小节都显示「序号 / 总数」和顶部 sticky 当前进度；文档 h2 去掉自带数字、统一用序号徽标，避免与左侧导航重复；小节内不再放按钮，但顶部 sticky 和页尾卡片都提供「进入 💬 我问你答」的导航。代码片段保留源码行号，该 step 没有代码时只显示讲解；右侧 `.kv-main` 是唯一纵向滚动区。探索阅读里点代码文件名 / 页尾「讲解：」「代码：」链接打开**阅读框**：代码模式显示整份源码 + 原行号，KV 按本节 `codeRanges` 高亮并滚到起点，可切换「只看本节 / 显示全文」；Markdown 模式显示整份 `*_READING.md`（build 期 `docHTML` / `docSections`，按 `step.anchor` 定位并标「当前小节」），顶部下拉可跳小节；`role="dialog"` + `aria-modal`，Esc / ✕ / 点遮罩关闭、Tab 在框内循环、关闭后焦点回到触发按钮，切章节/阶段/路由自动关闭；暗/亮主题和 ≤760px 近全屏都要可用。猜猜看底部始终有可点的「进入探索阅读」按钮（答完显示「带着猜测进入探索阅读」，未答完显示「先跳过，进入探索阅读」），我问你答底部有「下一章」按钮；两处都不强制回答。不做滚到底/下滑自动跳转，避免误操作；章节顺序：GPU → NPU → CUDA → Transformer → LLM 结构 → 训练 → 推理引擎总览 → vLLM → SGLang → llama.cpp → KV → Prefix → Paged → LMCache → Mooncake → HiCache → KV 系统评估 → 网络 → NCCL → ECN → 优化 → 评测；最后 eval 进入学习反馈。`transformer`/`anatomy`/`net`/`train`/`engine`/`vllm`/`sglang`/`llamacpp`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt`/`eval`/`lmcache`/`mooncake`/`hicache`/`kveval` 是「左侧步骤导航（可收缩）+ 右侧整篇教程」，没有代码 pane；底部只保留上一步/下一步和计数器，步骤点不再放底部。
 - 步骤导航：左侧轨道头部显示当前章节名与「当前 / 总数」（如「CUDA 执行模型 · 2 / 9」），下面直接是三阶段（带完成状态与探索进度），探索阶段下面列出全部步骤（标题、进行中/已完成）；折叠按钮把宽度收到 36px 轨道，状态存 `whykvc.stepnav`；窄屏（≤980px）默认收起，展开后阶段为 3 列（隐藏进度文字、保留完成打勾）、步骤列表限高可滚动。非探索阶段仍显示三阶段，只隐藏步骤列表。「认识 KVCache」七章切换用「课程」菜单（其中 LMCache / Mooncake / HiCache / KV 系统评估 是文档型章节）。
 - `transformer`/`anatomy`/`net`/`train`/`engine`/`vllm`/`sglang`/`llamacpp`/`nccl`/`cuda`/`ecn`/`gpu`/`npu`/`opt`/`eval`/`lmcache`/`mooncake`/`hicache`/`kveval` 已是章节，使用章节左栏：三阶段 + 教程小节列表（每章 6–11 节）；探索阶段点击小节滚动到对应 `h2`，滚动时同步高亮/计数；折叠状态与 KV 章共用一个 `whykvc.stepnav`。
-- 显存计算器与名词表仍是工具，沿用章节导航的轨道语言（`assets/sectionnav.js`）：200px 左栏（面板底色 + 右边框 + 「小节导航 / 当前 / 总数 / 折叠按钮」）、编号 01…；滚动高亮、点击跳转、换预设/拉滑杆后自动重建；折叠到 36px 只留编号，状态存 `whykvc.sectionnav`；≤980px 默认收起成顶部条，展开后列表限高滚动。
+- 显存计算器、名词表和「数学与算法」的速查目录均为工具页，沿用章节导航的轨道语言（`assets/sectionnav.js`）：200px 左栏（面板底色 + 右边框 + 「小节导航 / 当前 / 总数 / 折叠按钮」）、编号 01…；滚动高亮、点击跳转、换预设/拉滑杆后自动重建；折叠到 36px 只留编号，状态存 `whykvc.sectionnav`；≤980px 默认收起成顶部条，展开后列表限高滚动。
 - 交互优先用「步进 / 滑杆 / 按钮」，不要自动播放惊吓用户；播放到末尾要停止并可重播。
 - 步骤切换要同步：左侧导航高亮 + 代码高亮/自动滚动 + 讲解卡 + 可视化 + 底部计数器 + URL hash。
 - 图表/动画用原生 DOM/SVG/CSS；不做无意义的持续动画。
@@ -134,6 +141,6 @@
 
 - **零依赖**：不引 React/Vue、npm 包、CDN、外部字体；只用原生 HTML/CSS/JS。
 - **经典 `<script>`**（不是 ES module），保证 `file://` 直接打开可用；数据用 `window.LK_DATA` / `window.LK_TRACES` 注入，不用 `fetch`。
-- 新页面/新脚本保持顺序加载：`data.js → traces.js → codeview.js → codereader.js → viz/*.js → model/ui/progress/markdown → workshop/reflection → anatomy/deepseek/calc/transformer/train/net/nccl/cuda/gpu/npu/opt/engine/eval/lmcache/mooncake/hicache/kveval/glossary/ecn → sectionnav.js → router/navigation/players/reading → library/backup/experiments/paths/cases/lab-model/lab/topics/study → app.js`。
+- 新页面/新脚本保持顺序加载：`data.js → traces.js → codeview.js → codereader.js → viz/*.js → model/ui/progress/markdown → workshop/reflection → anatomy/deepseek/calc/transformer/train/net/nccl/cuda/gpu/npu/opt/engine/eval/lmcache/mooncake/hicache/kveval/math/glossary/ecn → sectionnav.js → router/navigation/players/reading → library/backup/experiments/paths/cases/lab-model/lab/topics/study → app.js`。
 - **静态资源带版本号**：`web/index.html` 里 CSS/data/JS 的 URL 都带 `?v=YYYY-MM-DD-内容摘要`。改 `web/assets/**` 或 `web/data/**` 后必须运行 build.py，由 version_assets 自动更新变动资源的日期和 SHA-256 前 12 位，并提交 index.html，否则 GitHub Pages 缓存会让新旧 HTML/JS 混用（例如旧 app.js 把无 `data-view` 的下拉触发器当 tab，点出 `#undefined`）。
 - 文案中文、代码标识英文；新加的大段说明写进 `web/DESIGN.md` 或 `web/README.md`，不要只藏在代码注释里。

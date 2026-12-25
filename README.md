@@ -2,12 +2,14 @@
 
 <!-- course-stats --> 共 40 章 · 319 个探索小节 · 452 个术语
 
-用一个仓库讲清 **LLM 推理与训练**：3 份最小可运行的 KV cache 示例、37 份纯 Python 仿真、1 个零依赖交互式学习页，外加 Docker / macOS 跑真实 LLM 的实操。
+另有独立的数学与算法学习路径，共 120 章、600 个探索小节。
+
+用一个仓库讲清 **LLM 推理与训练**：3 份最小可运行的 KV cache 示例、38 份纯 Python 仿真、1 个零依赖交互式学习页，外加 Docker / macOS 跑真实 LLM 的实操。
 
 每个结论都有可执行代码和断言；不需要 LLM 权重，clone 下来就能跑。
 
 - **开始学习**：[在线交互页（前测 + 学习路线图）](https://newllm.github.io/whykvc/web/#think) · [本地打开](web/index.html#think)（双击即可，离线可用）
-- **分章入口（在线）**：[认识 GPU](https://newllm.github.io/whykvc/web/#gpu) · [认识 LLM](https://newllm.github.io/whykvc/web/#transformer) · [认识 KVCache](https://newllm.github.io/whykvc/web/#kv) · [推理网络](https://newllm.github.io/whykvc/web/#net) · [LLM 优化](https://newllm.github.io/whykvc/web/#opt) · [LLM 评测](https://newllm.github.io/whykvc/web/#eval) · [名词表](https://newllm.github.io/whykvc/web/#glossary) · [学习反馈](https://newllm.github.io/whykvc/web/#feedback)
+- **分章入口（在线）**：[认识 GPU](https://newllm.github.io/whykvc/web/#gpu) · [认识 LLM](https://newllm.github.io/whykvc/web/#transformer) · [认识 KVCache](https://newllm.github.io/whykvc/web/#kv) · [推理网络](https://newllm.github.io/whykvc/web/#net) · [LLM 优化](https://newllm.github.io/whykvc/web/#opt) · [LLM 评测](https://newllm.github.io/whykvc/web/#eval) · [名词表](https://newllm.github.io/whykvc/web/#glossary) · [数学与算法](https://newllm.github.io/whykvc/web/#math) · [学习反馈](https://newllm.github.io/whykvc/web/#feedback)
 
 [![whykvc 交互式学习页：KV cache 探索页](docs/images/reader.png)](https://newllm.github.io/whykvc/web/#kv/explore)
 
@@ -78,13 +80,15 @@ python3 web/tools/build.py
 - [vLLM](web/index.html#vllm/think) · 用物理块数验证公共前缀节省了多少 KV。
 - [SGLang](web/index.html#sglang/think) · 从前缀树分叉和副本状态解释多轮命中。
 - [llama.cpp](web/index.html#llamacpp/think) · 调整总上下文与槽位数，给输入和输出留足空间。
+- [数学与算法](web/index.html#math) · 12 组、120 章。可从[向量点积](web/index.html#algo-dot/think)开始，也可直接做 [RoPE 实验](web/index.html#algo-rope/3)或学习[注意力](web/index.html#algo-attention/think)。每章含 3 道预测题、5 个探索小节和 4 道轮换测验题。
+- [下载全部算法章节](web/data/math-chapters.zip) · 解压后打开 README.md 按主题选读。每章的 Python 代码可以单独运行，也可以在仓库根目录执行 `python3 example/math_sim.py rope`。
 - [名词表](web/index.html#glossary) · 从顶栏直接查术语并返回对应章节。
 
 在「工具 → 显存计算器」中选择 [DeepSeek-V4.1-Flash-1017](web/index.html#calc?presetId=deepseek-v4.1-flash-1017)，可比较 H100、H200、B200 的显存余量，切换独立副本、预填充与解码分离、跨机专家并行，查看 vLLM 和 SGLang 的部署建议以及链路预算。
 
-详见[使用说明](web/README.md#我的学习)、[实验口径](web/DESIGN.md#学习工具与实验边界)和[验收报告](docs/IMPLEMENTATION.md)。
+详见[使用说明](web/README.md#我的学习)、[实验口径](web/DESIGN.md#学习工具与实验边界)、[数学与算法设计](web/DESIGN.md#数学与算法)和[验收报告](docs/IMPLEMENTATION.md)。
 
-「课程」菜单分 5 个主线分组 + 前测/后测，共 22 个主线章节和 18 个选修专题（另有两个工具页：「工具」中的显存计算器与顶栏独立的名词表）。每章都按「**猜猜看 → 探索阅读 → 我问你答**」推进：先猜，再用代码/仿真验证，最后用自己的话总结。
+「课程」菜单分 5 个主线分组 + 前测/后测，共 22 个主线章节和 18 个选修专题（另有显存计算器、名词表和单独统计的数学与算法学习路径）。每章都按「**猜猜看 → 探索阅读 → 我问你答**」推进：先猜，再用代码/仿真验证，最后用自己的话总结。
 
 | 入口 | 章节 | 核心问题 | 配套 |
 | --- | --- | --- | --- |
@@ -95,6 +99,7 @@ python3 web/tools/build.py
 | LLM 优化 | 优化地图（FlashAttention / 量化 / 投机解码 / 调度 / 选型） | 先找瓶颈，再选 2–3 个高杠杆技术 | `opt_sim.py` |
 | LLM 评测 | pass@k / 置信区间 / BigCodeBench / SWE-bench / ClassEval / harness | 怎么测代码模型：能力、统计与成本 | `eval_sim.py` |
 | 显存计算器 | 估算显存，比较一次性加载和多轮续聊的首字等待与出字速度 | 从「工具」进入，不进三段式 | `anatomy.json`、`deepseek.json` |
+| 数学与算法 | 按主题检索原理和算例，进入独立章节做实验 | 温度和 Top-p 怎样改变生成结果？ | `math.json`、`math_sim.py`、`math.js` |
 | 名词表 | 工具页：22 章 308 词专有名词/缩写（含 LMCache / Mooncake / HiCache / KV 系统评估 四组），按阅读顺序分组、可跨章搜索 | 从顶栏「名词表」进入，不进三段式 | `glossary.json` |
 
 - 核心路径（约 3 小时）：LLM 结构 → 单请求 KV cache → Prefix cache → PagedAttention → 显存计算器；完整路线图 5 阶段 / 22 章，GPU / NPU / CUDA / 训练 / 推理引擎 / 网络 / 优化 / 评测 / LMCache / Mooncake / HiCache / KV 系统评估 为进阶选修（共 15 章）。
@@ -102,7 +107,7 @@ python3 web/tools/build.py
 - 每章「我问你答」按「前后对照 → 易错红线 → 归因 → 一句话总结 → 快问快答 → 开放思考 → 参考总结」组织，答案与参考默认折叠；**所有回答都可跳过，完成本章不校验任何一项**。学习反馈页汇总章节测验得分；「导出 Markdown」会把已填写的总结/反思/归因/测验/开放思考与整章内容写成一个 `.md` 文件。
 - 探索阅读里点代码文件名、页尾「代码：」或「讲解：」链接弹出**阅读框**：代码模式给整份源码 + 原行号，KV 小节自动高亮并定位到本节，可切换「只看本节 / 显示全文」；Markdown 模式给整份 `*_READING.md`（渲染后的标题/表格/代码），按当前小节定位并标「当前小节」，顶部下拉可跳小节。Esc、✕ 或点遮罩关闭。
 - 移动端（≤980px）代码 pane 默认折叠为「展开代码」抽屉，不占正文空间。
-- 路由：`#think`、`#gpu`、`#kv`、`#lmcache`、`#mooncake`、`#kveval`、`#net`、`#anatomy`、`#train`、`#opt`、`#eval`、`#glossary`、`#feedback`；章节内可深链到步骤/小节，如 `#cuda/3`、`#ecn/7`、`#lmcache/6`、`#kveval/9`。
+- 路由：`#think`、`#gpu`、`#kv`、`#lmcache`、`#mooncake`、`#kveval`、`#net`、`#anatomy`、`#train`、`#opt`、`#eval`、`#glossary`、`#math`、`#math/<id>`、`#feedback`；章节内可深链到步骤/小节，如 `#cuda/3`、`#ecn/7`、`#lmcache/6`、`#kveval/9`。
 - LMCache / Mooncake / HiCache / KV 系统评估是文档型三段式章节（9 / 9 / 8 / 11 节教程 + 仿真 + 交互），数据源是 `web/tools/lmcache.json` / `mooncake.json` / `hicache.json` / `kveval.json`，来源与模型边界写在各自 JSON 的 `check.refs` / `model`；四章的 `think` 都带 `step` 映射、`lesson.open` 开放思考 1 题，所有回答都可选；评估章覆盖网络 200G vs 400G、PCIe 5/6 与「什么时候不再有成本收益」的回本/TCO 判断，仿真与模型里的数字都按「量级 / 教学模型」理解，不是 benchmark。
 - 页面零依赖、经典 `<script>`，双击 `web/index.html` 即可离线使用。
 
@@ -115,7 +120,7 @@ python3 web/tools/build.py
 │   ├── prefix_cache_demo.py  # 多请求共享前缀：块池 + 哈希 + 引用计数 + LRU
 │   ├── paged_attention.py    # PagedAttention：block table + gather
 │   ├── train_tiny.py         # 最小 PyTorch 训练循环（需要 torch）
-│   ├── *_sim.py              # 37 份纯 Python 仿真，主线 19 份，专业专题 18 份
+│   ├── *_sim.py              # 38 份纯 Python 仿真，主线 19 份，专业专题 18 份，数学与算法共用 1 份
 │   └── *_READING.md          # KV 三章的逐段阅读导图
 ├── web/                      # 零依赖交互式学习页
 │   ├── index.html
@@ -136,7 +141,7 @@ python3 web/tools/build.py
 | [`example/KV_CACHE_READING.md`](example/KV_CACHE_READING.md) | 无 cache / cached attention、mask 与绝对位置、GQA、滑动窗口、reorder/fork |
 | [`example/PREFIX_CACHE_READING.md`](example/PREFIX_CACHE_READING.md) | 块池、链式哈希、引用计数、LRU + 叶子淘汰、与 vLLM / SGLang 的对应 |
 | [`example/PAGED_ATTENTION_READING.md`](example/PAGED_ATTENTION_READING.md) | block table、gather、内部碎片、与 vLLM 的对应 |
-| [`web/README.md`](web/README.md) | 交互页：前测/后测、22 个主线章节和 18 个选修专题、名词表、图表/仿真、导航与数据管线 |
+| [`web/README.md`](web/README.md) | 交互页：前测/后测、22 个主线章节和 18 个选修专题、名词表、数学与算法、图表/仿真、导航与数据管线 |
 | [`AGENTS.md`](AGENTS.md) | 开发约定：单一事实来源、章节 checklist、UI/验收、数据管线 |
 | [`web/DESIGN.md`](web/DESIGN.md) | 设计稿：信息架构、三段式机制、交互与验收 |
 | [`docker/vllm/README.md`](docker/vllm/README.md) | Docker 跑 vLLM：PagedAttention 参数、块池日志与指标 |
@@ -165,7 +170,7 @@ python3 web/tools/test_build.py                  # 验证缺包回退、错误�
 node web/tools/unit.mjs                           # 学习记录、实验模型、案例与导入回滚
 python3 -S web/tools/build.py                    # 生成与 CI 一致的提交版本，含 index.html 资源版本
 for f in web/assets/*.js web/assets/viz/*.js web/tools/*.mjs; do node --check "$f" || exit 1; done
-node web/tools/smoke.mjs                          # headless Chrome：68 路由 × 3 视口，含学习闭环和双主题
+node web/tools/smoke.mjs                          # headless Chrome：70 路由和 120 个算法章节 × 3 视口，含学习闭环和双主题
 ```
 
 仓库为纯静态页，`file://` 直接打开即可；所有示例可独立运行且输出确定性。

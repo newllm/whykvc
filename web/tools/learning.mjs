@@ -69,6 +69,15 @@ export async function checkLearning(cases, mode) {
     Storage.prototype[method] = () => { throw new DOMException("simulated " + mode); };
   }
 
+  if (mode === "normal") {
+    await go("math/softmax");
+    for (const expected of ["dark", "light"]) {
+      if (document.documentElement.dataset.theme !== expected) theme.click();
+      for (const selector of ["#math-softmax summary", ".math-question", ".math-rule", ".math-bar", "#math-softmax a"]) {
+        contrast(find(selector));
+      }
+    }
+  }
   await go("think");
   const entries = data.chapterGroups.flatMap(group => group.chapters);
   const order = entries.map(entry => entry.view);

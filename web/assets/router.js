@@ -42,6 +42,17 @@ window.LK.createRouter = function ({ state, VIEWS, ALL_CHAPTERS, STAGE_NAMES, ch
       updateHash();
       return;
     }
+    if (hash.startsWith("math/")) {
+      const id = hash.slice(5);
+      if (window.LK.math.has(id)) {
+        setView("math", id);
+        window.LK.study.track("#" + hash);
+      } else {
+        setView("math");
+        updateHash();
+      }
+      return;
+    }
     if (hash.startsWith("calc?")) {
       window.LK.calc.restore(hash.slice(5));
       setView("calc");

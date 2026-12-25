@@ -4,8 +4,10 @@
   const ROADMAP = window.LK_DATA?.chapterGroups || [];
   const entries = ROADMAP.flatMap(group => group.chapters);
   const ALL_CHAPTERS = entries.map(ch => ch.view);
-  const CHAPTER_LABELS = Object.fromEntries(entries.map(ch => [ch.view, ch.title]));
-  LK.chapters = { entries, order: ALL_CHAPTERS, labels: CHAPTER_LABELS };
+  const algorithms = window.LK_DATA.algorithmChapters;
+  const all = entries.concat(algorithms);
+  const CHAPTER_LABELS = Object.fromEntries(all.map(ch => [ch.view, ch.title]));
+  LK.chapters = { entries, algorithms, all, order: ALL_CHAPTERS, labels: CHAPTER_LABELS };
 
   // 按键保留最后一次快照。写入失败后不能再读回磁盘里的旧进度。
   const snapshots = new Map();
@@ -57,7 +59,7 @@
       if (p[kind] && (changed(kind) || qs.some(q => !Number.isInteger(p[kind].answers?.[q.id]) ||
         q.options[p[kind].answers[q.id]] === undefined))) p[kind] = null;
     }
-    for (const ch of ALL_CHAPTERS) {
+    for (const ch of Object.keys(p.lessons || {})) {
       const l = p.lessons?.[ch];
       if (!l) continue;
       if (changed(ch + ".quiz")) Object.assign(l, { quizAnswers: {}, quizScore: null, quizSubmitted: false, quizRound: 0 });

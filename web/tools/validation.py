@@ -14,6 +14,24 @@ import mooncake_sim as moon
 import kveval_sim as evaluation
 
 
+def check_math(groups, sections):
+    """Keep article links stable and reject missing explanations or broken reading targets."""
+    assert groups and len({g["title"] for g in groups}) == len(groups), "math groups"
+    seen = set()
+    for group in groups:
+        assert group["title"].strip() and group["items"], "empty math group"
+        for item in group["items"]:
+            key = item["id"]
+            assert re.fullmatch(r"[a-z][a-z0-9-]*", key) and key not in seen, key
+            seen.add(key)
+            for field in ("title", "question", "rule", "example"):
+                assert item[field].strip(), f"math {key}: {field}"
+            assert item["section"] in sections, f"math {key}: {item['section']}"
+            if "paper" in item:
+                assert re.fullmatch(r"[0-9]{4}\.[0-9]{4,5}", item["paper"]), key
+    print(f"math      : {len(groups)} groups, {len(seen)} entries")
+
+
 def check_anchors(data):
     preset = next(p for p in data["anatomy"]["presets"] if p["id"] == "qwen30b")
     defaults = data["mooncake"]["calc"]["defaults"]

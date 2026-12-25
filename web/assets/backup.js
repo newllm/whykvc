@@ -39,7 +39,7 @@
     check(input.version === 2 && Array.isArray(input.views) && input.views.every(string) &&
       Array.isArray(input.steps) && input.steps.every(string) && string(input.gpu));
     check(new Set(input.steps).size === input.steps.length && new Set(input.views).size === input.views.length);
-    check(input.views.every(view => library.catalog.has(view) || ["think", "feedback", "calc", "glossary"].includes(view)));
+    check(input.views.every(view => library.catalog.has(view) || ["think", "feedback", "calc", "glossary", "math"].includes(view)));
     check(input.steps.every(step => {
       const [view, index, extra] = step.split(":");
       return extra === undefined && (library.byHash.has("#" + view + "/" + index) ||
@@ -57,7 +57,11 @@
         }
       }
     }
-    for (const key of Object.keys(data.bankVersions)) check(string(input.bankVersions[key]));
+    for (const key of Object.keys(data.bankVersions)) {
+      // Backups made before the algorithm track have no question revisions for these lessons.
+      if (key.startsWith("algo-") && !input.lessons?.[key.split(".")[0]]) continue;
+      check(string(input.bankVersions[key]));
+    }
     const p = progress.migrate(input);
     raw.progress = p;
     for (const key of ["pre", "post"]) {

@@ -2,6 +2,8 @@
 
 <!-- course-stats --> 共 40 章 · 319 个探索小节 · 452 个术语
 
+另有独立的数学与算法学习路径，共 120 章、600 个探索小节。
+
 把「阅读导图」和「示例代码」合并成同一个页面：**左侧步骤导航（可收缩）、右侧上代码 / 下讲解（上下阅读），底部保留前后步与计数器**，每一步都能看到「代码执行到哪一行、内部状态变成什么样」，还能改参数、看计数器、回放动画。
 
 **v2（本轮）把主线从「读」改成「想」**：先让用户预测、归因，再把代码与 trace 作为证据揭晓，最后要求用自己的话总结。知识不是目标，思考、反思、总结才是。
@@ -35,7 +37,7 @@
 
 ## 3. 信息架构
 
-当前入口顺序是「猜猜看 → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎总览 / vLLM / SGLang / llama.cpp） → 工具 → 显存计算器 / 顶栏名词表 → 认识 KVCache（七章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / HiCache / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 反馈」；多次提问与归因不再单独成页：
+当前入口顺序是「猜猜看 → 认识 GPU（GPU / NPU 与国产算力 / CUDA 执行模型，三章三段式） → 认识 LLM（Transformer 与 LLM / LLM 结构 / LLM 训练 / 推理引擎总览 / vLLM / SGLang / llama.cpp） → 工具 → 显存计算器 / 顶栏「名词表」和「数学与算法」 → 认识 KVCache（七章三段式：单请求 / Prefix / Paged / LMCache / Mooncake / HiCache / KV 系统评估） → 推理网络（总览 / NCCL 学习章节 / ECN + DCQCN，三章三段式） → LLM 优化 → LLM 评测（三段式） → 后测 → 反馈」；多次提问与归因不再单独成页：
 
 | 视图 | 作用 | 内容来源 |
 | --- | --- | --- |
@@ -126,7 +128,7 @@
 - **顺序**：反思 → 归因 → 我的总结 → 章节测验 → 参考总结 → 完成/导出；参考总结不再提前出现在测验之前。
 - **路线图**：顶部新增「KV 核心路径」（LLM 结构 → KV → Prefix → Paged → 显存计算器，约 3 小时）以及「进阶选修」说明；22 章不再等价推荐。
 - **数字与单位**：容量内部统一 byte，展示用十进制 GB/MB；`calc.js`、`train.js`、`gpu_sim.py`、`train_sim.py` 一致；CPU 分桌面（2ch ~80 GB/s）与服务器（8ch ~400 GB/s）两档；PD 公式补齐 attention 项；CUDA 的「两个数量级」改为约 17.8×。`build.py` 的 `check_question_bank` / `check_question_numbers` / `check_sim_units` 拦截回归。
-- **测试与交互**：`.github/workflows/ci.yml` 跑 build + `node --check` + `web/tools/smoke.mjs`（68 路由 × 1440/760/390，active view / console error / 横向溢出）；修复 paged 物理块点击与复用高亮、反馈页 `stage: "summary"` 的跳转。
+- **测试与交互**：`.github/workflows/ci.yml` 跑 build + `node --check` + `web/tools/smoke.mjs`（70 路由和 120 个算法章节 × 1440/760/390，active view / console error / 横向溢出）；修复 paged 物理块点击与复用高亮、反馈页 `stage: "summary"` 的跳转。
 
 ## 3.62 KV 三章改为上下阅读（v3.1）
 
@@ -138,6 +140,18 @@
 - 按钮顺序按完整地图：GPU → NPU → CUDA → Transformer → LLM 结构 → 训练 → 推理引擎总览 → vLLM → SGLang → llama.cpp → KV → Prefix → Paged → LMCache → Mooncake → HiCache → KV 系统评估 → 网络 → NCCL → ECN → 优化 → 评测；最后 eval 进入学习反馈。
 - ≤980px：左侧步骤导航在顶部，连续长页继续；代码片段横向可滚，不出现代码区内部纵向滚动条。
 - 验收：1440px 下 KV 探索只有一个 `.kv-main` 纵向滚动条；左侧步骤点击/滚动定位到对应 `.kv-sec`；760px 下导航折叠、长页仍可滚动；无横向溢出。
+
+## 数学与算法
+
+`#math` 同时提供速查和独立的算法学习路径。12 个主题下的 120 个条目先展示一个问题，展开后给出原理、算例和关联小节。全站搜索通过 `#math/<id>` 打开并定位条目。页内筛选只保留匹配的分组，小节导航同步重建。未知条目回到完整列表。
+
+`web/tools/math.json` 中的 `section` 使用 `章节:小节键`。构建时检查 ID 唯一性、正文、目标小节和可选的 arXiv 编号。运行时 `assets/math.js` 通过 `LK.library.byId` 解析小节序号。新增章节时检查相关条目，`unit.mjs` 校验全部章节有对应链接。
+
+`chapters.json` 用 algorithms 组注册数据源和小节顺序。`chapters.py` 将每个条目展开成一个文档章节，路由为 `#algo-<id>/think|explore|reflect` 和 `#algo-<id>/N`。沿用原生三阶段导航、进度、答题、章节笔记、错题回看与个人 Markdown 导出。算法路径单独计数，最后一章返回目录，保留原有 40 章的学习反馈口径。旧备份没有算法记录时可以继续导入。
+
+`math_lessons.py` 读取 `example/math_sim.py` 的六档计算结果，生成问题与原理、手算、控制变量实验、Python 复算、适用边界五节。每章有 3 道预测题和 4 道轮换测验题，数值选项取自实验。归因使用关联课程的场景。实验是控制其他条件的简化模型，用于解释局部机制。构建同时生成固定时间戳的 `data/math-chapters.zip`，含目录与 120 份独立讲义，不包含学习者的答案。
+
+页首实验固定三个候选词和分数 [2, 1, 0]，用正温度缩放并减去最大值后归一化，再按降序保留累计概率达到 Top-p 的最短前缀，重新归一化。文字和条形图同步显示截取前后的概率。实验只展示分布变化，不进行随机抽样。
 
 ## 3.63 名词表：22 章 308 词术语与缩写（v3.2）
 
@@ -385,7 +399,7 @@ LLM 训练是三段式章节（`#train`）：猜猜看 3 题 → 探索 6 节（
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「名词表」是独立的顶栏按钮。「工具」包含显存计算器、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。桌面触发按钮带当前项，≤760px 隐藏附加文字，课程分组由三列改为两列。菜单同步 aria-current、aria-expanded，支持方向键和 Home/End，按 Esc 返回触发按钮，选中或点击外部关闭。
+顶栏保持单行。「课程」包含前测、专业专题、反馈和五组主线章节。「名词表」和「数学与算法」各有独立的顶栏按钮。「工具」包含显存计算器、全站搜索、公式手册和推理实验室。「我的学习」常显进度、复习、笔记，其余功能放在「更多」。桌面触发按钮带当前项，≤760px 隐藏附加文字，课程分组由三列改为两列。菜单同步 aria-current、aria-expanded，支持方向键和 Home/End，按 Esc 返回触发按钮，选中或点击外部关闭。
 
 移动端（< 980px）：左侧导航默认收起成 38px 轨道；展开后章节排成 3 列、三阶段排成 3 列（隐藏进度文字、保留完成打勾），步骤列表限高滚动；KV 代码区默认折叠成抽屉（header 45px，展开 42vh），可视化与讲解上下堆叠；`net`/`train` 是导航在上、教程内容占剩余高度（`auto minmax(0,1fr)`），底部无 timeline。
 
@@ -558,10 +572,11 @@ web/
 │   ├── hicache.js      # SGLang HiCache 分层复用与共享存储实验
 │   ├── kveval.js / kveval.css # KV 系统评估：口径、host memory × PCIe × 网络、回本/TCO
 │   ├── train.js           # LLM 训练章节
+│   ├── math.js            # 数学与算法、温度与 Top-p
 │   ├── glossary.js        # 名词表：按章节渲染 + 跨章搜索
 │   └── viz/               # KV 三章的代码步骤可视化（kv.js / prefix.js / paged.js）
 ├── data/
-│   ├── data.js            # 生成：代码 + 文档 HTML + steps + lessons + glossary（提交）
+│   ├── data.js            # 生成：代码 + 文档 HTML + steps + lessons + glossary + math（提交）
 │   └── traces.js          # 生成：第 1/2/3 章状态快照 + reuse（提交）
 └── tools/
     ├── build.py           # data.js / traces.js 的唯一生成入口
@@ -574,6 +589,7 @@ web/
     ├── engine.json / vllm.json / sglang.json / llamacpp.json / eval.json
     ├── nccl.json / cuda.json / ecn.json / gpu.json / npu.json / transformer.json / opt.json
     ├── lmcache.json / mooncake.json / hicache.json / kveval.json
+    ├── math.json          # 数学与算法的条目和关联小节
     └── glossary.json      # 主线与专题术语（构建校验出处）
 ```
 

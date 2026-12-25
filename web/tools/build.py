@@ -14,6 +14,7 @@ Run:  python3 web/tools/build.py
 from __future__ import annotations
 
 import ast
+import copy
 import hashlib
 import html
 import json
@@ -31,6 +32,7 @@ DATA = WEB / "data"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import validation  # noqa: E402
+import math_lessons  # noqa: E402
 import chapters  # noqa: E402
 import collect_traces  # noqa: E402
 
@@ -582,7 +584,7 @@ def check_question_bank(data: dict) -> None:
         dist = Counter(q["answer"] for q in qs)
         assert max(dist.values()) <= 4, f"{label}: answer positions too concentrated: {dist}"
 
-    lengths = {c["view"]: len(c.get("sections") or data[c["view"]]["steps"]) for c in chapters.CHAPTERS}
+    lengths = {c["view"]: len(c.get("sections") or data[c["view"]]["steps"]) for c in chapters.CHAPTERS + chapters.ALGORITHMS}
     _check_question_shape("synthesis", data["synthesis"])
     for q in data["synthesis"]:
         sources = set()
@@ -751,7 +753,7 @@ def version_assets(web: Path, page_html: str | None = None) -> None:
             return match[0]
         return f'{attr}="{path}?v={date.today().isoformat()}-{digest}"'
 
-    result = re.sub(r'(src|href)="((?:assets|data)/[^"?]+\.(?:js|css))(?:\?v=[^"]*)?"', version, source)
+    result = re.sub(r'(src|href)="((?:assets|data)/[^"?]+\.(?:js|css|zip))(?:\?v=[^"]*)?"', version, source)
     if result != original:
         page.write_text(result, encoding="utf-8")
 
@@ -791,6 +793,7 @@ def main() -> None:
         "hicache": build_doc_sim("hicache"),
         "kveval": build_kveval(),
         "glossary": build_glossary(),
+        "math": copy.deepcopy(chapters.MATH),
         "deepseek": json.loads((WEB / "tools/deepseek.json").read_text(encoding="utf-8")),
     }
     for key in chapters.TOPICS:
@@ -805,10 +808,16 @@ def main() -> None:
     page = chapters.topic_views(page)
     chapters.validate(data, page)
     page = chapters.navigation(page)
+    math_lessons.build(data)
     check_question_bank(data)
     check_question_numbers(data)
     check_sim_units(data)
     check_glossary(data)
+    validation.check_math(data["math"], {
+        ch["view"] + ":" + key
+        for ch in chapters.CHAPTERS
+        for key in (ch["sections"] if ch["type"] == "doc" else [s["id"] for s in data[ch["view"]]["steps"]])
+    })
     validation.check_anchors(data)
     validation.hicache(data)
     data["courseStats"] = validation.counts(data)
@@ -830,6 +839,7 @@ def main() -> None:
         + ";\n",
         encoding="utf-8",
     )
+    math_lessons.workbook(data, DATA / "math-chapters.zip")
     version_assets(WEB, page)
     kv = data["kv"]
     print(f"data.js   : {len(kv['lines'])} lines, {len(kv['steps'])} steps")

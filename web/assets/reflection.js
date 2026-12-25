@@ -252,7 +252,8 @@
       })
       .join("");
 
-    const thinkTitle = chapter === "net" ? "先猜，再去看网络" : chapter === "train" ? "先猜，再算这笔账" : "先猜，再进代码";
+    const algorithm = chapter.startsWith("algo-");
+    const thinkTitle = algorithm ? "先预测，再动手验证" : chapter === "net" ? "先猜，再去看网络" : chapter === "train" ? "先猜，再算这笔账" : "先猜，再进代码";
     el.innerHTML =
       '<div class="doc-kicker">' + esc(CHAPTER_LABELS[chapter]) + " · 🤔 猜猜看</div>" +
       LK.library.guide(chapter) +
@@ -387,6 +388,8 @@
           '<details class="thinkbox"><summary>对照参考</summary><p>' + esc(q.ref) + "</p></details></div>"
       ).join("") +
       '<h3 class="sec-title">🧩 归因（可选）：这一步是谁的工作？</h3>' +
+      (chapter.startsWith("algo-") ? '<p class="hint">回到关联章节「' +
+        esc(CHAPTER_LABELS[LK_DATA[chapter].related.split(":")[0]]) + '」的应用场景，区分各层的职责。</p>' : "") +
       '<div id="stage-attr"></div>' +
       '<h3 class="sec-title">📝 一句话总结（可选）：带走核心结论</h3>' +
       '<div class="rprompt"><label for="stage-summary">我的总结</label>' +
@@ -483,6 +486,7 @@
       saveLesson(chapter, { summaryText: ta.value });
       exportChapterMarkdown(chapter);
     });
+    if (chapter === LK.chapters.algorithms.at(-1).view) el.querySelector("#stage-next-chapter").textContent = "返回算法目录";
     el.querySelector("#stage-next-chapter").addEventListener("click", () => {
       if (LK.nextChapter) LK.nextChapter(chapter);
     });

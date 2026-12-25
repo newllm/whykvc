@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>whykvc · 启发式阅读器</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="assets/style.css?v=2026-12-21-13e8c65afc5c">
+<link rel="stylesheet" href="assets/style.css?v=2026-12-25-3f4a6bc818cf">
 <link rel="stylesheet" href="assets/nccl.css?v=2026-12-20-98d31c37e39b">
 <link rel="stylesheet" href="assets/cuda.css?v=2026-12-20-6b0871d28d22">
 <link rel="stylesheet" href="assets/gpu.css?v=2026-12-20-7369c9755cdf">
@@ -94,6 +94,7 @@
       </div>
     </div>
     <button type="button" data-view="glossary" aria-current="false">名词表</button>
+    <button type="button" data-view="math" aria-current="false">数学与算法</button>
   </nav>
   <button class="theme-btn" id="study-open" aria-haspopup="dialog" aria-controls="study">我的学习</button>
   <button class="theme-btn" id="theme-toggle" aria-pressed="false" title="切换亮/暗主题">☀ 亮色</button>
@@ -464,6 +465,726 @@
       <div class="doc-main" id="cluster-main"><div class="workshop" id="cluster-body"></div></div>
     </div>
   </section>
+  <section class="view" id="view-algo-dot">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-dot"></aside>
+      <div class="doc-main" id="algo-dot-main"><div class="workshop" id="algo-dot-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-norm">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-norm"></aside>
+      <div class="doc-main" id="algo-norm-main"><div class="workshop" id="algo-norm-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-gemm">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-gemm"></aside>
+      <div class="doc-main" id="algo-gemm-main"><div class="workshop" id="algo-gemm-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-tensor">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-tensor"></aside>
+      <div class="doc-main" id="algo-tensor-main"><div class="workshop" id="algo-tensor-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-weighted-sum">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-weighted-sum"></aside>
+      <div class="doc-main" id="algo-weighted-sum-main"><div class="workshop" id="algo-weighted-sum-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-rank">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-rank"></aside>
+      <div class="doc-main" id="algo-rank-main"><div class="workshop" id="algo-rank-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-conditional">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-conditional"></aside>
+      <div class="doc-main" id="algo-conditional-main"><div class="workshop" id="algo-conditional-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-expectation">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-expectation"></aside>
+      <div class="doc-main" id="algo-expectation-main"><div class="workshop" id="algo-expectation-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-softmax">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-softmax"></aside>
+      <div class="doc-main" id="algo-softmax-main"><div class="workshop" id="algo-softmax-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-entropy">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-entropy"></aside>
+      <div class="doc-main" id="algo-entropy-main"><div class="workshop" id="algo-entropy-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-cross-entropy">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-cross-entropy"></aside>
+      <div class="doc-main" id="algo-cross-entropy-main"><div class="workshop" id="algo-cross-entropy-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-kl">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-kl"></aside>
+      <div class="doc-main" id="algo-kl-main"><div class="workshop" id="algo-kl-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-bayes">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-bayes"></aside>
+      <div class="doc-main" id="algo-bayes-main"><div class="workshop" id="algo-bayes-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-zipf">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-zipf"></aside>
+      <div class="doc-main" id="algo-zipf-main"><div class="workshop" id="algo-zipf-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-bpe">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-bpe"></aside>
+      <div class="doc-main" id="algo-bpe-main"><div class="workshop" id="algo-bpe-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-unigram">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-unigram"></aside>
+      <div class="doc-main" id="algo-unigram-main"><div class="workshop" id="algo-unigram-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-embedding">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-embedding"></aside>
+      <div class="doc-main" id="algo-embedding-main"><div class="workshop" id="algo-embedding-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-ngram">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-ngram"></aside>
+      <div class="doc-main" id="algo-ngram-main"><div class="workshop" id="algo-ngram-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-rnn">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-rnn"></aside>
+      <div class="doc-main" id="algo-rnn-main"><div class="workshop" id="algo-rnn-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-ssm">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-ssm"></aside>
+      <div class="doc-main" id="algo-ssm-main"><div class="workshop" id="algo-ssm-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-lm">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-lm"></aside>
+      <div class="doc-main" id="algo-lm-main"><div class="workshop" id="algo-lm-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-attention">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-attention"></aside>
+      <div class="doc-main" id="algo-attention-main"><div class="workshop" id="algo-attention-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-mask">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-mask"></aside>
+      <div class="doc-main" id="algo-mask-main"><div class="workshop" id="algo-mask-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-gqa">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-gqa"></aside>
+      <div class="doc-main" id="algo-gqa-main"><div class="workshop" id="algo-gqa-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-mla">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-mla"></aside>
+      <div class="doc-main" id="algo-mla-main"><div class="workshop" id="algo-mla-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-rope">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-rope"></aside>
+      <div class="doc-main" id="algo-rope-main"><div class="workshop" id="algo-rope-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-position">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-position"></aside>
+      <div class="doc-main" id="algo-position-main"><div class="workshop" id="algo-position-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-normalization">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-normalization"></aside>
+      <div class="doc-main" id="algo-normalization-main"><div class="workshop" id="algo-normalization-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-residual">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-residual"></aside>
+      <div class="doc-main" id="algo-residual-main"><div class="workshop" id="algo-residual-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-activation">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-activation"></aside>
+      <div class="doc-main" id="algo-activation-main"><div class="workshop" id="algo-activation-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-ffn">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-ffn"></aside>
+      <div class="doc-main" id="algo-ffn-main"><div class="workshop" id="algo-ffn-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-moe">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-moe"></aside>
+      <div class="doc-main" id="algo-moe-main"><div class="workshop" id="algo-moe-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-balance">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-balance"></aside>
+      <div class="doc-main" id="algo-balance-main"><div class="workshop" id="algo-balance-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-window">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-window"></aside>
+      <div class="doc-main" id="algo-window-main"><div class="workshop" id="algo-window-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-grad">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-grad"></aside>
+      <div class="doc-main" id="algo-grad-main"><div class="workshop" id="algo-grad-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-backprop">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-backprop"></aside>
+      <div class="doc-main" id="algo-backprop-main"><div class="workshop" id="algo-backprop-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-sgd">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-sgd"></aside>
+      <div class="doc-main" id="algo-sgd-main"><div class="workshop" id="algo-sgd-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-adamw">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-adamw"></aside>
+      <div class="doc-main" id="algo-adamw-main"><div class="workshop" id="algo-adamw-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-schedule">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-schedule"></aside>
+      <div class="doc-main" id="algo-schedule-main"><div class="workshop" id="algo-schedule-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-clip">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-clip"></aside>
+      <div class="doc-main" id="algo-clip-main"><div class="workshop" id="algo-clip-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-dropout">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-dropout"></aside>
+      <div class="doc-main" id="algo-dropout-main"><div class="workshop" id="algo-dropout-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-accumulation">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-accumulation"></aside>
+      <div class="doc-main" id="algo-accumulation-main"><div class="workshop" id="algo-accumulation-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-mixed">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-mixed"></aside>
+      <div class="doc-main" id="algo-mixed-main"><div class="workshop" id="algo-mixed-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-checkpoint">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-checkpoint"></aside>
+      <div class="doc-main" id="algo-checkpoint-main"><div class="workshop" id="algo-checkpoint-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-scaling">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-scaling"></aside>
+      <div class="doc-main" id="algo-scaling-main"><div class="workshop" id="algo-scaling-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-flops">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-flops"></aside>
+      <div class="doc-main" id="algo-flops-main"><div class="workshop" id="algo-flops-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-sft">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-sft"></aside>
+      <div class="doc-main" id="algo-sft-main"><div class="workshop" id="algo-sft-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-lora">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-lora"></aside>
+      <div class="doc-main" id="algo-lora-main"><div class="workshop" id="algo-lora-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-qlora">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-qlora"></aside>
+      <div class="doc-main" id="algo-qlora-main"><div class="workshop" id="algo-qlora-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-distill">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-distill"></aside>
+      <div class="doc-main" id="algo-distill-main"><div class="workshop" id="algo-distill-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-reward">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-reward"></aside>
+      <div class="doc-main" id="algo-reward-main"><div class="workshop" id="algo-reward-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-rlhf">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-rlhf"></aside>
+      <div class="doc-main" id="algo-rlhf-main"><div class="workshop" id="algo-rlhf-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-ppo">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-ppo"></aside>
+      <div class="doc-main" id="algo-ppo-main"><div class="workshop" id="algo-ppo-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-dpo">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-dpo"></aside>
+      <div class="doc-main" id="algo-dpo-main"><div class="workshop" id="algo-dpo-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-grpo">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-grpo"></aside>
+      <div class="doc-main" id="algo-grpo-main"><div class="workshop" id="algo-grpo-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-greedy">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-greedy"></aside>
+      <div class="doc-main" id="algo-greedy-main"><div class="workshop" id="algo-greedy-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-temperature">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-temperature"></aside>
+      <div class="doc-main" id="algo-temperature-main"><div class="workshop" id="algo-temperature-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-top-k">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-top-k"></aside>
+      <div class="doc-main" id="algo-top-k-main"><div class="workshop" id="algo-top-k-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-top-p">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-top-p"></aside>
+      <div class="doc-main" id="algo-top-p-main"><div class="workshop" id="algo-top-p-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-beam">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-beam"></aside>
+      <div class="doc-main" id="algo-beam-main"><div class="workshop" id="algo-beam-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-speculative">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-speculative"></aside>
+      <div class="doc-main" id="algo-speculative-main"><div class="workshop" id="algo-speculative-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-mtp">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-mtp"></aside>
+      <div class="doc-main" id="algo-mtp-main"><div class="workshop" id="algo-mtp-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-rag">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-rag"></aside>
+      <div class="doc-main" id="algo-rag-main"><div class="workshop" id="algo-rag-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-bm25">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-bm25"></aside>
+      <div class="doc-main" id="algo-bm25-main"><div class="workshop" id="algo-bm25-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-hnsw">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-hnsw"></aside>
+      <div class="doc-main" id="algo-hnsw-main"><div class="workshop" id="algo-hnsw-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-rrf">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-rrf"></aside>
+      <div class="doc-main" id="algo-rrf-main"><div class="workshop" id="algo-rrf-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-patch">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-patch"></aside>
+      <div class="doc-main" id="algo-patch-main"><div class="workshop" id="algo-patch-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-cross-attention">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-cross-attention"></aside>
+      <div class="doc-main" id="algo-cross-attention-main"><div class="workshop" id="algo-cross-attention-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-contrastive">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-contrastive"></aside>
+      <div class="doc-main" id="algo-contrastive-main"><div class="workshop" id="algo-contrastive-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-agent">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-agent"></aside>
+      <div class="doc-main" id="algo-agent-main"><div class="workshop" id="algo-agent-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-quant">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-quant"></aside>
+      <div class="doc-main" id="algo-quant-main"><div class="workshop" id="algo-quant-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-gptq">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-gptq"></aside>
+      <div class="doc-main" id="algo-gptq-main"><div class="workshop" id="algo-gptq-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-awq">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-awq"></aside>
+      <div class="doc-main" id="algo-awq-main"><div class="workshop" id="algo-awq-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-smoothquant">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-smoothquant"></aside>
+      <div class="doc-main" id="algo-smoothquant-main"><div class="workshop" id="algo-smoothquant-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-flash">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-flash"></aside>
+      <div class="doc-main" id="algo-flash-main"><div class="workshop" id="algo-flash-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-roofline">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-roofline"></aside>
+      <div class="doc-main" id="algo-roofline-main"><div class="workshop" id="algo-roofline-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-amdahl">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-amdahl"></aside>
+      <div class="doc-main" id="algo-amdahl-main"><div class="workshop" id="algo-amdahl-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-split-k">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-split-k"></aside>
+      <div class="doc-main" id="algo-split-k-main"><div class="workshop" id="algo-split-k-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-occupancy">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-occupancy"></aside>
+      <div class="doc-main" id="algo-occupancy-main"><div class="workshop" id="algo-occupancy-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-coalescing">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-coalescing"></aside>
+      <div class="doc-main" id="algo-coalescing-main"><div class="workshop" id="algo-coalescing-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-graph">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-graph"></aside>
+      <div class="doc-main" id="algo-graph-main"><div class="workshop" id="algo-graph-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-decode-bound">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-decode-bound"></aside>
+      <div class="doc-main" id="algo-decode-bound-main"><div class="workshop" id="algo-decode-bound-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-kv-cache">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-kv-cache"></aside>
+      <div class="doc-main" id="algo-kv-cache-main"><div class="workshop" id="algo-kv-cache-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-prefix">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-prefix"></aside>
+      <div class="doc-main" id="algo-prefix-main"><div class="workshop" id="algo-prefix-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-radix">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-radix"></aside>
+      <div class="doc-main" id="algo-radix-main"><div class="workshop" id="algo-radix-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-lru">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-lru"></aside>
+      <div class="doc-main" id="algo-lru-main"><div class="workshop" id="algo-lru-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-paged">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-paged"></aside>
+      <div class="doc-main" id="algo-paged-main"><div class="workshop" id="algo-paged-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-cow">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-cow"></aside>
+      <div class="doc-main" id="algo-cow-main"><div class="workshop" id="algo-cow-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-tier">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-tier"></aside>
+      <div class="doc-main" id="algo-tier-main"><div class="workshop" id="algo-tier-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-batch">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-batch"></aside>
+      <div class="doc-main" id="algo-batch-main"><div class="workshop" id="algo-batch-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-chunk">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-chunk"></aside>
+      <div class="doc-main" id="algo-chunk-main"><div class="workshop" id="algo-chunk-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-pd">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-pd"></aside>
+      <div class="doc-main" id="algo-pd-main"><div class="workshop" id="algo-pd-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-apc">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-apc"></aside>
+      <div class="doc-main" id="algo-apc-main"><div class="workshop" id="algo-apc-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-slots">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-slots"></aside>
+      <div class="doc-main" id="algo-slots-main"><div class="workshop" id="algo-slots-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-cachegen">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-cachegen"></aside>
+      <div class="doc-main" id="algo-cachegen-main"><div class="workshop" id="algo-cachegen-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-cacheblend">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-cacheblend"></aside>
+      <div class="doc-main" id="algo-cacheblend-main"><div class="workshop" id="algo-cacheblend-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-hicache">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-hicache"></aside>
+      <div class="doc-main" id="algo-hicache-main"><div class="workshop" id="algo-hicache-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-locality">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-locality"></aside>
+      <div class="doc-main" id="algo-locality-main"><div class="workshop" id="algo-locality-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-parallel">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-parallel"></aside>
+      <div class="doc-main" id="algo-parallel-main"><div class="workshop" id="algo-parallel-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-pipeline">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-pipeline"></aside>
+      <div class="doc-main" id="algo-pipeline-main"><div class="workshop" id="algo-pipeline-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-zero">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-zero"></aside>
+      <div class="doc-main" id="algo-zero-main"><div class="workshop" id="algo-zero-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-collectives">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-collectives"></aside>
+      <div class="doc-main" id="algo-collectives-main"><div class="workshop" id="algo-collectives-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-ring">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-ring"></aside>
+      <div class="doc-main" id="algo-ring-main"><div class="workshop" id="algo-ring-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-tree">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-tree"></aside>
+      <div class="doc-main" id="algo-tree-main"><div class="workshop" id="algo-tree-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-ecn">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-ecn"></aside>
+      <div class="doc-main" id="algo-ecn-main"><div class="workshop" id="algo-ecn-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-rdma">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-rdma"></aside>
+      <div class="doc-main" id="algo-rdma-main"><div class="workshop" id="algo-rdma-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-transfer">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-transfer"></aside>
+      <div class="doc-main" id="algo-transfer-main"><div class="workshop" id="algo-transfer-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-dma">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-dma"></aside>
+      <div class="doc-main" id="algo-dma-main"><div class="workshop" id="algo-dma-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-storage">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-storage"></aside>
+      <div class="doc-main" id="algo-storage-main"><div class="workshop" id="algo-storage-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-ppl">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-ppl"></aside>
+      <div class="doc-main" id="algo-ppl-main"><div class="workshop" id="algo-ppl-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-pass-k">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-pass-k"></aside>
+      <div class="doc-main" id="algo-pass-k-main"><div class="workshop" id="algo-pass-k-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-f1">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-f1"></aside>
+      <div class="doc-main" id="algo-f1-main"><div class="workshop" id="algo-f1-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-wilson">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-wilson"></aside>
+      <div class="doc-main" id="algo-wilson-main"><div class="workshop" id="algo-wilson-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-bootstrap">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-bootstrap"></aside>
+      <div class="doc-main" id="algo-bootstrap-main"><div class="workshop" id="algo-bootstrap-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-latency">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-latency"></aside>
+      <div class="doc-main" id="algo-latency-main"><div class="workshop" id="algo-latency-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-goodput">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-goodput"></aside>
+      <div class="doc-main" id="algo-goodput-main"><div class="workshop" id="algo-goodput-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-little">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-little"></aside>
+      <div class="doc-main" id="algo-little-main"><div class="workshop" id="algo-little-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-cost">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-cost"></aside>
+      <div class="doc-main" id="algo-cost-main"><div class="workshop" id="algo-cost-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-histogram">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-histogram"></aside>
+      <div class="doc-main" id="algo-histogram-main"><div class="workshop" id="algo-histogram-body"></div></div>
+    </div>
+  </section>
+  <section class="view" id="view-algo-pue">
+    <div class="chapter doc-chapter">
+      <aside class="stepnav" id="stepnav-algo-pue"></aside>
+      <div class="doc-main" id="algo-pue-main"><div class="workshop" id="algo-pue-body"></div></div>
+    </div>
+  </section>
   <!-- topics:end -->
 
   <!-- 4i. 名词表（术语参考工具页） -->
@@ -471,6 +1192,40 @@
     <div class="tool-layout">
       <aside class="tool-toc" id="toc-glossary" aria-label="名词表章节导航"></aside>
       <div class="tool-main"><div class="workshop" id="glossary-body"></div></div>
+    </div>
+  </section>
+
+  <section class="view scrollable" id="view-math" aria-labelledby="math-title">
+    <div class="tool-layout">
+      <aside class="tool-toc" id="toc-math" aria-label="数学与算法分类"></aside>
+      <div class="tool-main"><div class="workshop" id="math-body">
+        <h1 class="page-title" id="math-title">大模型中的数学与算法</h1>
+        <p class="page-lead">从一次点积到整套推理服务。先试着回答每个问题，展开看计算过程，再到相关章节验证。</p>
+        <div class="math-actions">
+          <a class="btn primary" id="math-start" href="#math">开始学习</a>
+          <span id="math-progress"></span>
+          <a href="data/math-chapters.zip?v=2026-12-25-59958cd2c2cf" download>下载全部章节（Markdown）</a>
+        </div>
+        <div class="gloss-toolbar">
+          <label class="gloss-search"><span>搜索</span>
+            <input id="math-q" type="search" autocomplete="off" spellcheck="false" placeholder="交叉熵、RoPE、Top-p…" aria-label="搜索数学与算法">
+          </label>
+          <span class="gloss-total" id="math-count" role="status"></span>
+        </div>
+        <section id="math-demo" aria-labelledby="math-prompt">
+          <div>
+            <h2 id="math-prompt">温度升高后，会多保留几个候选词？</h2>
+            <p>给「窗外在」的三个候选词打分 2、1、0。先用温度调整 Softmax，再按 Top-p 截取并重新归一化。</p>
+            <label>温度 T <input type="range" id="math-temp" min="0.2" max="2" step="0.1" value="1"><output for="math-temp"></output></label>
+            <label>Top-p <input type="range" id="math-p" min="0.1" max="1" step="0.05" value="0.9"><output for="math-p"></output></label>
+          </div>
+          <div>
+            <div id="math-dist" aria-live="polite"></div>
+            <a href="#math/softmax">看 Softmax 计算</a> · <a href="#math/top-p">看 Top-p 算例</a>
+          </div>
+        </section>
+        <div id="math-list"></div>
+      </div></div>
     </div>
   </section>
 
@@ -519,7 +1274,7 @@
 </noscript>
 
 <!-- build.py versions local scripts and styles by content -->
-<script src="data/data.js?v=2026-12-21-df018df65a2f"></script>
+<script src="data/data.js?v=2026-12-25-c69d533a622f"></script>
 <script src="data/traces.js?v=2026-12-20-cc4aeae5fe25"></script>
 <script src="assets/codeview.js?v=2026-12-20-bfc3446df932"></script>
 <script src="assets/codereader.js?v=2026-12-20-bb41b047f7f3"></script>
@@ -528,10 +1283,10 @@
 <script src="assets/viz/paged.js?v=2026-12-21-5bdd4981c9f6"></script>
 <script src="assets/model.js?v=2026-12-21-378015bf0873"></script>
 <script src="assets/ui.js?v=2026-12-20-6d72a957d7fd"></script>
-<script src="assets/progress.js?v=2026-12-20-030f5cd057d1"></script>
-<script src="assets/markdown.js?v=2026-12-20-ef918c0c9c91"></script>
-<script src="assets/workshop.js?v=2026-12-21-61c00d7e0084"></script>
-<script src="assets/reflection.js?v=2026-12-20-7ebdcd2f1f19"></script>
+<script src="assets/progress.js?v=2026-12-25-e607603109c8"></script>
+<script src="assets/markdown.js?v=2026-12-25-640d15cfd217"></script>
+<script src="assets/workshop.js?v=2026-12-25-e76a7963bd2d"></script>
+<script src="assets/reflection.js?v=2026-12-25-935dcf3e505d"></script>
 <script src="assets/anatomy.js?v=2026-12-20-a30e67991574"></script>
 <script src="assets/deepseek.js?v=2026-12-20-e009304e8077"></script>
 <script src="assets/calc.js?v=2026-12-21-2bfc3f71482a"></script>
@@ -549,22 +1304,23 @@
 <script src="assets/mooncake.js?v=2026-12-20-ae2fb5f3b4ef"></script>
 <script src="assets/hicache.js?v=2026-12-21-e4fbf887973a"></script>
 <script src="assets/kveval.js?v=2026-12-20-39269c5629e8"></script>
+<script src="assets/math.js?v=2026-12-25-fb368ed90ce4"></script>
 <script src="assets/glossary.js?v=2026-12-20-b03ff9f7c879"></script>
 <script src="assets/ecn.js?v=2026-12-20-25bbf4765858"></script>
 <script src="assets/sectionnav.js?v=2026-12-20-9de866978b10"></script>
-<script src="assets/router.js?v=2026-12-20-45feb4af34bc"></script>
-<script src="assets/navigation.js?v=2026-12-21-a9be92cb1896"></script>
+<script src="assets/router.js?v=2026-12-25-b57d6de14ba3"></script>
+<script src="assets/navigation.js?v=2026-12-25-23baa6e381e4"></script>
 <script src="assets/players.js?v=2026-12-20-55d0eaade0a2"></script>
 <script src="assets/reading.js?v=2026-12-20-315e2bf23f33"></script>
-<script src="assets/library.js?v=2026-12-20-b2f24802cb0a"></script>
-<script src="assets/backup.js?v=2026-12-21-eba6360b4ecb"></script>
+<script src="assets/library.js?v=2026-12-25-79a4ce50eba1"></script>
+<script src="assets/backup.js?v=2026-12-25-f1a67469a048"></script>
 <script src="assets/experiments.js?v=2026-12-21-556b8440c9a8"></script>
 <script src="assets/paths.js?v=2026-12-21-03eaf85c1b6f"></script>
 <script src="assets/cases.js?v=2026-12-21-0822c46ff35a"></script>
 <script src="assets/lab-model.js?v=2026-12-20-baf012eb3a63"></script>
 <script src="assets/lab.js?v=2026-12-20-e1c97671f2ba"></script>
 <script src="assets/topics.js?v=2026-12-20-b06f1e33af71"></script>
-<script src="assets/study.js?v=2026-12-20-268d7464ed9c"></script>
-<script src="assets/app.js?v=2026-12-20-87342891a3a1"></script>
+<script src="assets/study.js?v=2026-12-25-7066fab5be72"></script>
+<script src="assets/app.js?v=2026-12-25-91c588b7d8c2"></script>
 </body>
 </html>

@@ -100,6 +100,13 @@
   function chapterContentMarkdown(chapter) {
     const data = window.LK_DATA && LK_DATA[chapter];
     if (!data) return "";
+    if (chapter.startsWith("algo-")) {
+      const s = data.sections;
+      return [s.principle.question, s.principle.text, s.worked.text, s.experiment.text,
+        s.experiment.axis + " → " + s.experiment.metric, "```text", data.simOutput, "```",
+        s.codeSection.run, "```python", ...data.simCode.lines, "```", s.boundary.text,
+        data.paper ? "[原论文](https://arxiv.org/abs/" + data.paper + ")" : ""].join("\n");
+    }
     if (data.steps) {
       return data.steps
         .map((s, i) => "### " + (i + 1) + ". " + s.title + "\n\n" + (s.hint ? "> " + s.hint + "\n\n" : "") + htmlToMarkdown(s.bodyHTML) + "\n")

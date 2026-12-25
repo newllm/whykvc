@@ -4,7 +4,16 @@ import re
 from html import escape
 from pathlib import Path
 
-GROUPS = json.loads(Path(__file__).with_name("chapters.json").read_text(encoding="utf-8"))
+REGISTRY = json.loads(Path(__file__).with_name("chapters.json").read_text(encoding="utf-8"))
+GROUPS = [g for g in REGISTRY if g["id"] != "algorithms"]
+ALGORITHM_GROUP, = [g for g in REGISTRY if g["id"] == "algorithms"]
+ALGORITHM_KEYS = ALGORITHM_GROUP["sections"]
+MATH = json.loads(Path(__file__).with_name(ALGORITHM_GROUP["source"]).read_text(encoding="utf-8"))
+ALGORITHMS = [
+    dict(view="algo-" + item["id"], title=item["title"], group=g["title"], type="doc",
+         sections=ALGORITHM_KEYS, goal=item["question"], requires=[])
+    for g in MATH for item in g["items"]
+]
 CHAPTERS = [ch for group in GROUPS for ch in group["chapters"]]
 ORDER = [ch["view"] for ch in CHAPTERS]
 TOPICS = [ch["view"] for group in GROUPS if group["id"] == "professional" for ch in group["chapters"]]
@@ -70,8 +79,8 @@ def topic_views(page):
     start, end = "  <!-- topics:start -->", "  <!-- topics:end -->"
     assert page.count(start) == page.count(end) == 1 and page.index(start) < page.index(end)
     views = []
-    for key in TOPICS:
-        assert re.fullmatch("[a-z][a-z0-9]*", key)
+    for key in TOPICS + [c["view"] for c in ALGORITHMS]:
+        assert re.fullmatch("[a-z][a-z0-9-]*", key)
         views.append(f"""  <section class="view" id="view-{key}">
     <div class="chapter doc-chapter">
       <aside class="stepnav" id="stepnav-{key}"></aside>

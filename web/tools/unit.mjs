@@ -43,11 +43,23 @@ assert.equal(courseStats.chapters, window.LK.chapters.order.length);
 console.log("PASS model, units, migration and quiz revisions");
 
 context.URLSearchParams = URLSearchParams;
-for (const name of ["ui", "deepseek", "calc", "library", "cases", "backup", "experiments"]) run("assets/" + name + ".js");
+for (const name of ["ui", "deepseek", "calc", "math", "library", "cases", "backup", "experiments"]) run("assets/" + name + ".js");
 const { library, calc, backup, cases } = window.LK;
-assert.equal(library.byHash.size, courseStats.steps);
-assert.equal(library.byId.size, courseStats.steps);
-for (const chapter of window.LK.chapters.order) {
+const mathEntries = window.LK_DATA.math.flatMap(g => g.items);
+const related = new Set(mathEntries.map(item => library.byId.get(item.section).view));
+assert.deepEqual(related, new Set(window.LK.chapters.order));
+const sample = window.LK.math.distribution;
+assert.equal(sample(1, 0.6)[0].prob, 1);
+assert.ok(sample(2, 0.6)[1].prob > 0);
+for (const t of [0.2, 1, 2]) {
+  const rows = sample(t, 1);
+  assert.ok(Math.abs(rows.reduce((sum, r) => sum + r.prob, 0) - 1) < 1e-12);
+  assert.ok(Math.abs(rows[0].prob / rows[1].prob - Math.exp(1 / t)) < 1e-9);
+}
+const totalSteps = courseStats.steps + window.LK.chapters.algorithms.reduce((s, ch) => s + ch.sections.length, 0);
+assert.equal(library.byHash.size, totalSteps);
+assert.equal(library.byId.size, totalSteps);
+for (const { view: chapter } of window.LK.chapters.all) {
   const prompts = new Set();
   for (let quizRound = 0; quizRound < 4; quizRound++) {
     const qs = progress.questions(chapter, { quizRound });
@@ -138,6 +150,15 @@ assert.equal(calc.compare({ config: bad, price: 9 }).cost, null);
 }
 const valid = backup.snapshot();
 assert.ok(backup.parse(valid));
+const original = JSON.parse(valid);
+for (const key of Object.keys(original.progress.bankVersions)) {
+  if (key.startsWith("algo-")) delete original.progress.bankVersions[key];
+}
+assert.equal(backup.parse(JSON.stringify(original)).progress.lessons.kv.summaryText, "保留");
+const invalid = JSON.parse(valid);
+invalid.progress.lessons["algo-dot"] = { thinkAnswers: { 0: 5 } };
+assert.throws(() => backup.parse(JSON.stringify(invalid)));
+console.log("PASS algorithm catalog, rotating questions and backup compatibility");
 for (const patch of [{ version: 3 }, { pre: { score: 10, answers: {} } },
   { notebook: { bogus: "x" } }, { cases: { 1: { values: [] } } },
   { lessons: { kv: { quizSubmitted: true, quizAnswers: { 0: 99 } } } },

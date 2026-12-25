@@ -51,7 +51,7 @@ jobs:
           python3 -S web/tools/build.py
           python3 web/tools/test_build.py
           node web/tools/unit.mjs
-          git diff --exit-code -- web/data/data.js web/data/traces.js web/index.html
+          git diff --exit-code -- web/data/data.js web/data/traces.js web/data/math-chapters.zip web/index.html
 
       - name: Syntax-check web JavaScript
         shell: bash

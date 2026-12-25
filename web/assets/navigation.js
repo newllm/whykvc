@@ -65,7 +65,7 @@ window.LK.createMenus = function ({ ALL_CHAPTERS, chapterStepIndex }) {
 
   function syncNavGroups(view) {
     directTabs.forEach(tab => {
-      const active = tab.dataset.view === view;
+      const active = tab.dataset.view === view || (tab.dataset.view === "math" && view.startsWith("algo-"));
       tab.classList.toggle("active", active);
       tab.setAttribute("aria-current", String(active));
     });
@@ -85,7 +85,7 @@ window.LK.createMenus = function ({ ALL_CHAPTERS, chapterStepIndex }) {
         b.classList.toggle("active", b === active);
         b.setAttribute("aria-current", b === active ? "true" : "false");
       });
-      const isCourse = g.menu.id === "menu-course" && ALL_CHAPTERS.includes(view);
+      const isCourse = g.menu.id === "menu-course" && ALL_CHAPTERS.includes(view) && !view.startsWith("algo-");
       const short = isCourse && (!active || active.dataset.short === "总览")
         ? window.LK.chapters.labels[view] : active?.dataset.short;
       g.trigger.classList.toggle("active", !!short);

@@ -2,7 +2,7 @@
 (function () {
   const { LK, LK_DATA: data } = window;
   const { esc } = LK.ui;
-  const { entries, labels } = LK.chapters;
+  const { all: entries, labels } = LK.chapters;
   const catalog = new Map(entries.map(ch => [ch.view, ch]));
   const sections = entries.flatMap(({ view, sections }) => {
     const d = data[view];
@@ -18,6 +18,10 @@
   const chapterLink = view => '<a href="#' + view + '/think">' + esc(labels[view]) + '</a>';
   function guide(view) {
     const ch = catalog.get(view);
+    if (view.startsWith("algo-")) {
+      return '<div class="study-guide"><a href="#math">数学与算法</a> · ' + esc(ch.group) +
+        '<p>' + esc(ch.goal) + '</p><a href="#' + view + '/1">直接阅读原理与算例 →</a></div>';
+    }
     const next = entries.filter(c => c.requires.includes(view)).map(c => c.view);
     const d = data[view];
     const code = ch.sections ? ch.sections.indexOf("codeSection") + 1 : { kv: 6, prefix: 6, paged: 7 }[view];
@@ -104,13 +108,19 @@
     const q = query.trim().toLowerCase();
     if (!q) return [];
     if (!index) index = [
+      ...data.math.flatMap(group => group.items.map(item => ({
+        title: item.title, label: "数学与算法", href: "#math/" + item.id,
+        text: flatten([group.title, item.question, item.rule, item.example]),
+      }))),
       ...formulas.map(f => ({ ...f, text: f.equation + " " + f.derivation })),
       ...terms.map(t => ({ title: t.term, view: t.view, href: "#" + t.view + "/1", text: flatten([t.en, t.aliases, t.desc]) })),
+      ...data.algorithmChapters.map(c => ({ title: c.title, view: c.view, href: "#" + c.view + "/think",
+        label: "算法章节", text: c.goal })),
       ...sections.map(s => ({ ...s, text: content(s) })),
     ];
     return index.map(row => {
       const pos = row.text.toLowerCase().indexOf(q);
-      const rank = row.title.toLowerCase().includes(q) ? 3 : pos >= 0 ? 2 : labels[row.view].toLowerCase().includes(q) ? 1 : 0;
+      const rank = row.title.toLowerCase().includes(q) ? 3 : pos >= 0 ? 2 : (row.label || labels[row.view]).toLowerCase().includes(q) ? 1 : 0;
       return { ...row, rank, excerpt: row.text.slice(Math.max(0, pos - 30), Math.max(0, pos) + 90) };
     }).filter(r => r.rank).sort((a, b) => b.rank - a.rank);
   }

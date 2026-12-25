@@ -61,6 +61,8 @@
     return resumeHTML(p) + '<div class="study-actions"><b>' + scores(p) + '</b><button class="btn ghost" data-tab="复习">' +
       wrong.length + ' 道错题 →</button><button class="btn ghost" data-download="report">导出学习报告</button></div>' +
       '<h3>已完成 ' + finished + ' / ' + entries.length + ' 章</h3>' +
+      '<p><a href="#math">数学与算法 · 已完成 ' + LK.chapters.algorithms.filter(c => p.lessons?.[c.view]?.summary).length +
+        ' / ' + LK.chapters.algorithms.length + ' 章 →</a></p>' +
       entries.map(({ view }) => {
         const l = p.lessons?.[view];
         const count = p.steps.filter(s => s.startsWith(view + ":")).length;
@@ -87,7 +89,7 @@
   function review(p) {
     const wrong = lib.mistakes(p);
     if (!wrong.length) return '<p>已提交的测验中没有错题。这里会汇总前测、后测和各章快问快答。</p>';
-    const groups = entries.map(c => ({ ...c, rows: wrong.filter(r => r.view === c.view) }))
+    const groups = LK.chapters.all.map(c => ({ ...c, rows: wrong.filter(r => r.view === c.view) }))
       .filter(c => c.rows.length).sort((a, b) => b.rows.length - a.rows.length);
     return '<p>先复习「' + esc(groups[0].title) + '」。按各章答错的题数排序，只统计各项测验最近一次提交。</p>' +
       groups.map(c => '<h3>' + esc(c.title) + ' · ' + c.rows.length + ' 题</h3>' +
@@ -97,8 +99,8 @@
   }
   function results(q) {
     const rows = lib.search(q);
-    return '<p>' + (q.trim() ? rows.length + ' 条结果' : '输入关键词，查找章节、正文、术语、公式与示例代码。') +
-      '</p>' + rows.map(r => '<article><a href="' + r.href + '">' + esc(labels[r.view]) + ' · ' + esc(r.title) +
+    return '<p>' + (q.trim() ? rows.length + ' 条结果' : '输入关键词，查找章节、正文、术语、数学与算法、公式与示例代码。') +
+      '</p>' + rows.map(r => '<article><a href="' + r.href + '">' + esc(r.label || labels[r.view]) + ' · ' + esc(r.title) +
         '</a><p>' + esc(r.excerpt) + '</p></article>').join("");
   }
   function notebook(p) {
@@ -140,8 +142,11 @@
   }
   function report(p, notesOnly) {
     const lines = [notesOnly ? "# 阅读笔记" : "# whykvc 学习报告"];
-    if (!notesOnly) lines.push(scores(p), "已读小节 " + p.steps.length + " / " + data.courseStats.steps);
-    for (const { view, title } of entries) {
+    const algorithmSteps = p.steps.filter(s => s.startsWith("algo-")).length;
+    if (!notesOnly) lines.push(scores(p), "课程已读小节 " + (p.steps.length - algorithmSteps) + " / " + data.courseStats.steps,
+      "数学与算法已读小节 " + algorithmSteps);
+    for (const { view, title } of LK.chapters.all) {
+      if (view.startsWith("algo-") && !p.views.includes(view) && !p.lessons?.[view]) continue;
       const l = p.lessons?.[view] || {};
       const notes = lib.sections.filter(s => s.view === view && p.notebook?.[s.id]);
       if (notesOnly && !notes.length) continue;
